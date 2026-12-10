@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package com.weinaoa.bilicharm
+
+import com.weinaoa.bilicharm.hypermodifier.runtime.ModuleSettings
+
+/** Publish host settings; the imported runtime owns material state, refresh and observers. */
+internal object SoftGlassRuntime {
+    fun update(config: Config) {
+        if(config.b("HOME_GLASS_BOTTOM_BAR")) ModuleSettings.publish(SoftGlassParameters.from(config))
+    }
+}

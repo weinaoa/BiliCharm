@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">BiliCharm</string>
+    <string name="module_description">为哔哩哔哩提供界面美化与功能增强</string>
+    <string name="live_medal_ready">直播间：%1$d\n点赞次数：%2$d\n\n点击下方按钮即可点赞点亮。</string>
+</resources>

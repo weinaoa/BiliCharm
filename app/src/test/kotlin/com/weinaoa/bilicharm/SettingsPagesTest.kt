@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+package com.weinaoa.bilicharm
+
+object SettingsPagesTest {
+    @JvmStatic fun main(args: Array<String>) {
+        check(SettingsPageBottomInsets.resolve(edge = true, navigation = 24, keyboard = 0) == SettingsPageBottomInsets(0, 24))
+        check(SettingsPageBottomInsets.resolve(edge = false, navigation = 24, keyboard = 0) == SettingsPageBottomInsets(24, 0))
+        for (edge in listOf(false, true)) {
+            check(SettingsPageBottomInsets.resolve(edge, navigation = 24, keyboard = 300) == SettingsPageBottomInsets(300, 0))
+            check(SettingsPageBottomInsets.resolve(edge, navigation = 0, keyboard = 0) == SettingsPageBottomInsets(0, 0))
+        }
+        val pages = SettingsPages.allPages()
+        check(pages.distinct() == pages)
+        check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))
+        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("底栏", "我的"))
+        check(SettingsPages.categories.filter { it.group == "系统" }.map { it.title } == listOf("系统栏", "媒体通知"))
+        check(SettingsPages.categories.filter { it.group == "优化" }.map { it.title } == listOf("视频", "直播", "弹幕", "评论区"))
+        check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏 • 悬浮底栏")
+        fun depth(page: String): Int = if (page == "home") 1 else SettingsPages.parent(page)?.let { depth(it) + 1 } ?: 2
+        check(pages.all { depth(it) <= 3 }) { "Feature parameters must not create fourth-level pages" }
+        val controls = pages.flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }
+        val fields = Config.FIELDS.filterNot { it.key == "PLAYER_LONG_PRESS_SPEED" }
+        val schema = fields.map { it.key }
+        check(controls.distinct() == controls && controls.toSet() == schema.toSet())
+        check(SettingsSearch.entries().none { it.field.key == "PLAYER_LONG_PRESS_SPEED" })
+        fields.forEach { field ->
+            val page = SettingsPages.pageFor(field)
+            check(page in pages)
+            check(SettingsSearch.entries().single { it.field.key == field.key }.page == page)
+            check(SettingsPages.groups(page).sumOf { it.keys.count { key -> key == field.key } } == 1)
+        }
+        val features = mapOf("HOME_GLASS_BOTTOM_BAR" to "悬浮底栏设置",
+            "LIVE_MEDAL" to "粉丝勋章设置", "ENABLED" to "弹幕合并设置", CommentFilter.ENABLED to "评论过滤设置")
+        for ((master, destination) in features) {
+            val parent = SettingsPages.pageFor(Config.FIELDS.single { it.key == master })
+            val card = SettingsPages.groups(parent).single { master in it.keys }
+            check(card.links.single().let { it.page == destination && it.title == card.title + "具体设置" })
+            check(SettingsPages.parent(destination) == parent && depth(destination) == 3)
+            check(SettingsPages.links(destination).isEmpty())
+            check(SettingsPages.requiredMaster(destination) == master)
+        }
+        val playback = SettingsPages.groups("视频播放").single { it.title == "倍速" }
+        check(playback.links.isEmpty() && "长按倍速设置" !in pages)
+        check(playback.keys == listOf("PLAYER_TRIPLE_SPEED_MENU", "PLAYER_LONG_PRESS_SPEED_VALUE", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP"))
+        check(SettingsPages.groups("媒体通知").single().keys == listOf("LIVE_MEDIA_NOTIFICATION", MediaIslandShare.SETTING))
+        for ((query, key) in listOf("系统媒体通知" to "LIVE_MEDIA_NOTIFICATION", "超级岛拖拽分享" to MediaIslandShare.SETTING)) {
+            val entry = SettingsSearch.find(query).first()
+            check(entry.field.key == key && entry.category == "系统 › 媒体通知")
+        }
+        check(SettingsPages.path("导航栏适配说明") == "系统 › 系统栏 › 导航栏适配说明")
+        for ((page, master, parameter) in listOf(
+            Triple("底栏", "HOME_CUSTOM_BOTTOM_BAR", "HOME_BOTTOM_ITEMS"),
+            Triple("视频播放", "FULLSCREEN_GESTURE", "FULLSCREEN_GESTURE_REVERSE")
+        )) {
+            val card = SettingsPages.groups(page).single { master in it.keys }
+            check(parameter in card.keys && card.links.isEmpty())
+            check(SettingsSearch.entries().single { it.field.key == parameter }.page == page)
+        }
+        check("原生底栏设置" !in pages && "全屏手势设置" !in pages)
+        check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "APP_THEME" }) == "home")
+        check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "DANMAKU_AIRBORNE" }) == "弹幕合并")
+        check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "REPORT_STATS" }) == "弹幕合并设置")
+        check(SettingsPages.path("弹幕合并设置") == "优化 › 弹幕 › 弹幕合并设置")
+        check(SettingsPages.path("评论过滤设置") == "优化 › 评论区 › 评论过滤设置")
+        check(SettingsPages.path("运行诊断") == "模块 › 运行诊断")
+        check(SettingsPages.groups("运行诊断").isEmpty())
+        for (key in listOf("ADVANCED_USER", "REPORT_STATS", "REPORT_DETAILS", "THRESHOLD"))
+            check(SettingsPages.visible(Config.FIELDS.single { it.key == key }, false, null))
+        val advanced = Config.FIELDS.single { it.key == "MAX_DIST" }
+        check(!SettingsPages.visible(advanced, false, null))
+        check(SettingsPages.visible(advanced, true, null) && SettingsPages.visible(advanced, false, "MAX_DIST"))
+        check(SettingsSearch.find("我的 列表").single().page == "我的")
+        check(SettingsSearch.find("长按播放倍数").first().page == "视频播放")
+        val draft = SettingsDraft(Config())
+        draft.edit("HOME_GLASS_BOTTOM_BAR", true)
+        draft.edit("HOME_GLASS_ICON_STYLE", "bilibili_default")
+        pages.forEach { SettingsPages.groups(it) }
+        check(draft.dirty() && !draft.committed().b("HOME_GLASS_BOTTOM_BAR"))
+        draft.discard()
+        check(!draft.dirty() && draft.current().values == Config().values)
+        println("User layout: all ${schema.size} fields unique, feature switch/detail cards, three-level depth, prerequisites, search and drafts verified")
+    }
+}

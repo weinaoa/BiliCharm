@@ -1,0 +1,390 @@
+package com.weinaoa.bilicharm
+
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import java.lang.reflect.Method
+import java.util.*
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.*
+import io.github.libxposed.api.XposedModule
+
+class BiliCharmModule : XposedModule() {
+    private val installed: AtomicBoolean = AtomicBoolean()
+    private val errorLogged: AtomicBoolean = AtomicBoolean()
+
+    private val logged: AtomicInteger = AtomicInteger()
+
+    private val callbacks: MutableSet<Method> = HashSet()
+
+    @Volatile private var options = Merger.Options(Config())
+
+    private val settingsError: AtomicBoolean = AtomicBoolean()
+
+    @Volatile private var previousConfig: String = ""
+
+    @Volatile private var mergeReady: Boolean = false
+    @Volatile private var gestureReady: Boolean = false
+    @Volatile private var settingsReady: Boolean = false
+
+    @Volatile private var runtimeError: String = ""
+
+    private val background: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor(lambda@ { r -> var t: Thread = Thread(r, "BiliCharm-settings")
+        t.setDaemon(true)
+        return@lambda t })
+
+    private val reports: ArrayBlockingQueue<String> = ArrayBlockingQueue(16)
+
+    override fun onPackageReady(p: io.github.libxposed.api.XposedModuleInterface.PackageReadyParam) {
+        if (!"tv.danmaku.bili".equals(p.getPackageName())) {
+            return
+        }
+        HookRuntime.initialize(this)
+        log(((((("MODERN_API_READY " + getApiVersion()) + " ") + getFrameworkName()) + " ") + getFrameworkVersion()))
+        android.util.Log.i("BiliCharm", ((((("MODERN_API_READY " + getApiVersion()) + " ") + getFrameworkName()) + " ") + getFrameworkVersion()))
+        val onCreate = object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val started = (param.thisObject as? Application) ?: (param.args.firstOrNull() as? Application)
+                started?.let(::initializeApplication)
+            }
+        }
+        try {
+            val entry = android.app.Instrumentation::class.java.getMethod("callApplicationOnCreate", Application::class.java)
+            HookRuntime.hookMethod(entry, onCreate)
+            val applicationClass = p.applicationInfo.className?.let(p.classLoader::loadClass) ?: Application::class.java
+            val method = generateSequence(applicationClass) { it.superclass }
+                .takeWhile(Application::class.java::isAssignableFrom)
+                .mapNotNull { owner -> owner.declaredMethods.firstOrNull { it.name == "onCreate" && it.parameterCount == 0 } }
+                .firstOrNull()
+            if (method != null) HookRuntime.hookMethod(method, onCreate)
+        } catch (e: ReflectiveOperationException) {
+            log("APPLICATION_STARTUP_UNSUPPORTED: $e")
+        }
+    }
+
+    private fun initializeApplication(application: Application) {
+        val context = application.baseContext ?: return
+        if (context.packageName != "tv.danmaku.bili" || !installed.compareAndSet(false, true)) return
+        HostDex(context, moduleApplicationInfo.sourceDir).use { installApplication(application, context, it) }
+    }
+
+    private fun installApplication(application: Application, context: Context, dex: HostDex) {
+        HostHome.resolve(dex)
+        HostSettings.onChanged(this@BiliCharmModule::applySettings)
+        readSettings(context)
+        DiagnosticLogs.attach(application) {
+            val c = options.config
+            listOf("IMMERSIVE_STATUS_BAR", "NAVIGATION_EDGE_TO_EDGE", "STATUS_BAR_PROTECTION", "HOME_HIDE_BOTTOM_BAR",
+                "HOME_GLASS_BOTTOM_BAR", "FULLSCREEN_GESTURE", "PLAYER_LONG_PRESS_SPEED", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP")
+                .joinToString(" ") { "$it=${c.b(it)}" }
+        }
+        try { PlaybackDiagnostics.install(application) }
+        catch (error: Throwable) { DiagnosticLogs.record("DIAGNOSTICS_ERROR", error.javaClass.name) }
+        background.scheduleWithFixedDelay(lambda@ { readSettings(context)
+            reportRuntime(context)
+            run {
+                var i: Int = 0
+                while ((i < 16)) {
+                    var json: String? = reports.poll()
+                    if ((json == null)) {
+                        break
+                    }
+                    HostStats.record(context, json)
+                    try {
+                        var b: Bundle = Bundle()
+                        b.putString("json", json)
+                        context.getContentResolver().call(SettingsProvider.URI, "report", null, b)
+                    } catch (ignored: Throwable) {
+
+                    }
+                    i++
+                }
+            } }, 2, 2, TimeUnit.SECONDS)
+        try {
+            BiliSettingsHook.install(application, dex)
+            settingsReady = true
+        } catch (e: Throwable) {
+            log(("SETTINGS_ENTRY_UNSUPPORTED: " + e))
+        }
+        try {
+            LiveMedalHook.install(dex)
+        } catch (e: Throwable) {
+            log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) }
+        } catch (e: Throwable) {
+            log("MEDIA_ISLAND_VIDEO_UNSUPPORTED: $e")
+        }
+        try {
+            LiveMediaNotificationHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("LIVE_MEDIA_UNSUPPORTED: $e")
+        }
+        try {
+            LiveMoreDrawerHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("LIVE_MORE_DRAWER_UNSUPPORTED: $e")
+        }
+
+        val compatibility = java.util.function.Supplier { options.config }
+        val opusBottomDock = ComposeOpusHook(compatibility)
+        fun installAdapter(name: String, attach: () -> Boolean) {
+            val status = try {
+                if (attach()) "READY" else "NOT_APPLICABLE"
+            } catch (failure: Throwable) {
+                "UNSUPPORTED: $failure"
+            }
+            log("${name}_$status")
+        }
+
+        installAdapter("VIDEO_NATIVE_INSETS") { TheseusWindowInsetsHook(compatibility).install(dex) }
+        installAdapter("COMPOSE_COMMENTS") { ComposeCommentHook(compatibility).install(application, dex) }
+        installAdapter("COMPOSE_OPUS") { opusBottomDock.install(application, dex) }
+        installAdapter("COMPOSE_HOME") {
+            ComposeHomeHook.install(dex) && ComposeHomeScroll(compatibility).install(application)
+        }
+
+        try {
+            ImmersiveStatusBarHook(lambda@ { options.config }).install(application, dex)
+        } catch (e: Throwable) {
+            log(("IMMERSIVE_STATUS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            CustomBottomBarHook(lambda@ { options.config }).install(application)
+        } catch (e: Throwable) {
+            log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            HomeBottomBarHook(lambda@ { options.config }).install(application, dex)
+        } catch (e: Throwable) {
+            log(("HOME_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            DetailBottomBarHook(lambda@ { options.config }).install(application)
+        } catch (e: Throwable) {
+            log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            NavigationBarHook(compatibility, opusBottomDock::handlesNavigation).install(application, dex)
+        } catch (e: Throwable) {
+            log(("NAVIGATION_EDGE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            if ((android.os.Build.VERSION.SDK_INT >= 33)) {
+                HomeGlassHook(lambda@ { options.config }).install(application, dex)
+            }
+        } catch (e: Throwable) {
+            log(("HOME_GLASS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            if ((android.os.Build.VERSION.SDK_INT >= 33)) {
+                DetailFloatingBarHook(lambda@ { options.config }).install(application, dex)
+            }
+        } catch (e: Throwable) {
+            log(("DETAIL_FLOATING_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            AirborneHook.install(dex, lambda@ { options.config })
+        } catch (e: Throwable) {
+            log(("AIRBORNE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            PlayerSpeedHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("PLAYER_SPEED_UNSUPPORTED: $e")
+        }
+        try {
+            CommentTimeHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("COMMENT_TIME_UNSUPPORTED: ${e.javaClass.simpleName}")
+        }
+        try {
+            CommentFilterHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("COMMENT_FILTER_UNSUPPORTED: ${e.javaClass.simpleName}")
+        }
+        try {
+            MinePageStyleHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("MINE_STYLE_UNSUPPORTED: ${e.javaClass.simpleName}")
+        }
+        try {
+            install(dex)
+            mergeReady = true
+        } catch (e: Throwable) {
+            runtimeError = ("弹幕接口不兼容：" + e.javaClass.getSimpleName())
+            log(("INCOMPATIBLE: " + e))
+        }
+        try {
+            FullscreenGestureHook(lambda@ { options.config }).install(dex)
+            gestureReady = true
+        } catch (e: Throwable) {
+            runtimeError += (" 手势接口不兼容：" + e.javaClass.getSimpleName())
+            log(("GESTURE_UNSUPPORTED: " + e))
+        }
+        reportRuntime(context)
+        try {
+            LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("LIVE_GESTURE_UNSUPPORTED: $e")
+        }
+    }
+
+    private fun reportRuntime(context: Context) {
+        if (((android.os.Build.VERSION.SDK_INT >= 28) && !"tv.danmaku.bili".equals(Application.getProcessName()))) {
+            return
+        }
+        statusSummary = (((((("框架：libxposed API " + getApiVersion()) + "\n弹幕接口：") + ((if (mergeReady) "已加载" else "未就绪"))) + " · 手势接口：") + ((if (gestureReady) "已加载" else "未就绪"))) + ((if (runtimeError.isEmpty()) "" else ("\n" + runtimeError))))
+        try {
+            var status: Bundle = Bundle()
+            status.putBoolean("mergeReady", mergeReady)
+            status.putBoolean("gestureReady", gestureReady)
+            status.putString("error", runtimeError)
+            status.putString("version", BuildConfig.VERSION_NAME)
+            status.putInt("pid", android.os.Process.myPid())
+            status.putBoolean("settingsReady", settingsReady)
+            status.putString("gestureTrace", FullscreenGestureHook.lastTrace)
+            status.putLong("gestureSeen", FullscreenGestureHook.lastTraceTime)
+            context.getContentResolver().call(SettingsProvider.URI, "runtime", null, status)
+        } catch (ignored: Throwable) {
+
+        }
+    }
+
+    private fun readSettings(context: Context) {
+        try {
+            applySettings(HostSettings.read(context))
+            settingsError.set(false)
+        } catch (e: Throwable) {
+            if (settingsError.compareAndSet(false, true)) {
+                log(("Settings unavailable; keeping previous/default config: " + e.javaClass.getSimpleName()))
+            }
+        }
+    }
+
+    @Synchronized private fun applySettings(config: Config) {
+        var json: String = SettingsStore.encode(config)
+        if (json.equals(previousConfig)) {
+            return
+        }
+        options = Merger.Options(config)
+        previousConfig = json
+        errorLogged.set(false)
+        if (!config.b("REPORT_STATS")) {
+            reports.clear()
+        }
+        AirborneHook.onConfigChanged(config)
+        log("CONFIG_UPDATED")
+    }
+
+    @Throws(Exception::class)
+    private fun install(dex: HostDex) {
+        val request = PREFIX + "DmSegMobileReq"
+        val async = dex.rpc(request)
+        val sync = dex.rpc(request, PREFIX + "DmSegMobileReply", async.declaringClass)
+        val reply = sync.returnType
+        val moss = sync.declaringClass
+        require(async.declaringClass == moss)
+        val cacheRequest = PREFIX + "DmSegCacheReq"
+        val cacheAsync = runCatching { dex.rpc(cacheRequest, owner = moss) }
+            .onFailure { log("DANMAKU_CACHE_ASYNC_UNAVAILABLE: $it") }.getOrNull()
+        val cacheSync = runCatching { dex.rpc(cacheRequest, reply.name, moss) }
+            .onFailure { log("DANMAKU_CACHE_SYNC_UNAVAILABLE: $it") }.getOrNull()
+        reply.getMethod("getElemsList")
+        reply.getMethod("toBuilder")
+        var handles: MutableList<MethodHook.Unhook> = ArrayList()
+        try {
+            var asyncHook: MethodHook = object : MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if ((param.args[1] == null)) {
+                        return
+                    }
+                    try {
+                        hookCallback(param.args[1], reply)
+                    } catch (e: Throwable) {
+                        error(e)
+                    }
+                }
+            }
+            handles.add(HookRuntime.hookMethod(async, asyncHook))
+            var syncHook: MethodHook = object : MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if ((!param.hasThrowable() && reply.isInstance(param.getResult()))) {
+                        param.setResult(transform(param.getResult()))
+                    }
+                }
+            }
+            handles.add(HookRuntime.hookMethod(sync, syncHook))
+            cacheSync?.let { handles.add(HookRuntime.hookMethod(it, syncHook)) }
+            cacheAsync?.let { handles.add(HookRuntime.hookMethod(it, asyncHook)) }
+        } catch (e: Throwable) {
+            for (handle in handles) {
+
+                handle.unhook()
+            }
+            throw IllegalStateException("Hook installation rolled back", e)
+        }
+        log(((("HOOK_READY DMMoss; enabled=" + options.enabled()) + "; fuzzy=") + options.fuzzy()))
+    }
+
+    @Throws(Exception::class)
+    @Synchronized private fun hookCallback(handler: Any?, reply: Class<*>) {
+        var onNext: Method = (handler)!!.javaClass.getMethod("onNext", Any::class.java)
+        if (callbacks.contains(onNext)) {
+            return
+        }
+        HookRuntime.hookMethod(onNext, object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (reply.isInstance(param.args[0])) {
+                    param.args[0] = transform(param.args[0])
+                }
+            }
+        })
+        callbacks.add(onNext)
+        log(("CALLBACK_READY " + (handler)!!.javaClass.getName()))
+    }
+
+    private fun transform(reply: Any?): Any? {
+        if (!options.enabled()) {
+            try {
+                return AirborneHook.decorate(reply, options.config)
+            } catch (e: Exception) {
+                return reply
+            }
+        }
+        try {
+            var snapshot: Merger.Options = options
+            var report: ProtoAdapter.Report = ProtoAdapter.process(reply, snapshot)
+            var result: Any? = report.reply()
+            if (snapshot.config.b("REPORT_STATS")) {
+                reports.offer(Diagnostics.json(report))
+            }
+            if ((logged.getAndIncrement() < 10)) {
+                var count: Method = (reply)!!.javaClass.getMethod("getElemsCount")
+                log(((("MERGE " + count.invoke(reply)) + " -> ") + count.invoke(result)))
+            }
+            return AirborneHook.decorate(result, snapshot.config)
+        } catch (e: Throwable) {
+            error(e)
+            return reply
+        }
+    }
+
+    private fun error(e: Throwable) {
+        if (errorLogged.compareAndSet(false, true)) {
+            log(("BYPASS: " + e))
+        }
+    }
+
+    companion object {
+        @Volatile @JvmField var statusSummary: String = "模块正在加载"
+
+        private val PREFIX: String = "com.bapis.bilibili.community.service.dm.v1."
+
+        @JvmStatic private fun log(message: String) {
+            HookRuntime.log(("[BiliCharm] " + message))
+        }
+    }
+}

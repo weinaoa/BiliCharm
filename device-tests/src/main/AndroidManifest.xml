@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.weinaoa.bilicharm" /><package android:name="tv.danmaku.bili" /></queries>
+    <application android:label="BiliCharm device checks" android:allowBackup="false" />
+    <instrumentation android:name=".SettingsStorageChecks" android:targetPackage="com.weinaoa.bilicharm.checks" android:functionalTest="true" />
+    <instrumentation android:name=".HostPipelineChecks" android:targetPackage="com.weinaoa.bilicharm.checks" android:functionalTest="true" />
+    <instrumentation android:name=".DetailBackdropChecks" android:targetPackage="com.weinaoa.bilicharm.checks" android:functionalTest="true" />
+</manifest>

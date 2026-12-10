@@ -1,0 +1,714 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Source	Traditional Chinese	English
+必须是布尔值	必須是布林值	 must be a boolean
+必须是整数	必須是整數	 must be an integer
+范围 	範圍 	range 
+文本过长或格式错误	文字過長或格式錯誤	 text is too long or has an invalid format
+标记位置必须为 prefix / suffix / off	標記位置必須為 prefix / suffix / off	Marker position must be prefix / suffix / off
+主题无效	主題無效	Invalid theme
+界面语言无效	介面語言無效	Invalid interface language
+版本号过长	版本號過長	Version tag is too long
+我的页面样式无效	我的頁面樣式無效	Invalid My page style
+标记样式无效	標記樣式無效	Invalid marker style
+模块	模組	Module
+界面主题	介面主題	Interface theme
+仅改变模块界面的外观	僅改變模組介面的外觀	Changes only the module interface
+界面语言	介面語言	Interface language
+简体中文、繁體中文、English；保存并重启后生效	簡體中文、繁體中文、English；儲存並重啟後生效	Simplified Chinese, Traditional Chinese or English; save and restart to apply
+隐藏图标	隱藏圖示	Hide launcher icon
+隐藏桌面图标，仍可从 B 站设置进入模块	隱藏桌面圖示，仍可從 B 站設定進入模組	Hide the desktop icon; module settings remain available inside Bilibili
+忽略更新	忽略更新	Ignore updates
+只忽略选定版本，之后的新版本仍可检查	只忽略選定版本，之後的新版本仍可檢查	Ignore only a selected version; later versions can still be checked
+首页	首頁	Home
+滑动时收起底栏	滑動時收起底欄	Hide bottom bar while scrolling
+上滑收起，下滑恢复；支持主界面与详情页	上滑收起，下滑恢復；支援主介面與詳情頁	Scroll up to hide and down to restore; works on the main screen and detail pages
+自定义原生底栏	自定義原生底欄	Customize native bottom bar
+调整主界面入口与顺序，关闭后恢复原排列	調整主介面入口與順序，關閉後恢復原排列	Choose main-screen tabs and their order; turn off to restore the original layout
+原生入口与顺序	原生入口與順序	Native tabs and order
+选择已有入口，至少保留两个页面	選擇已有入口，至少保留兩個頁面	Choose existing tabs; keep at least two pages
+自定义悬浮底栏入口	自定義懸浮底欄入口	Customize floating bar tabs
+单独设置，不影响原生底栏配置	單獨設定，不影響原生底欄配置	Configured separately from the native bottom bar
+悬浮底栏图标	懸浮底欄圖示	Floating bar icons
+选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号	選擇 B 站預設圖示、B 站當前圖示（含裝扮）或 HyperModifier 圖示；入口名稱保持 B 站原文，釋出按鈕統一使用加號	Choose default Bilibili icons, current Bilibili skin icons, or HyperModifier icons; the publish button uses a plus sign
+悬浮入口与顺序	懸浮入口與順序	Floating tabs and order
+至少保留两个页面，独立按钮不重复显示	至少保留兩個頁面，獨立按鈕不重複顯示	Keep at least two pages; the separate button is not duplicated
+右侧独立按钮	右側獨立按鈕	Separate right button
+将一个已有入口单独放在右侧	將一個已有入口單獨放在右側	Place an existing action separately on the right
+独立按钮背景颜色	獨立按鈕背景顏色	Separate button background
+默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮	預設使用 HyperModifier 的粉色背景，也可跟隨裝扮或自定義；需啟用右側獨立按鈕	Use HyperModifier pink, the Bilibili skin, or a custom color; requires the separate button
+自定义独立按钮背景颜色	自定義獨立按鈕背景顏色	Custom separate button background
+用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮	用調色盤或 #RRGGBB 色號選擇顏色，需選擇自定義顏色並啟用右側獨立按鈕	Choose a color or enter #RRGGBB; requires a custom background and the separate button
+详情选中颜色	詳情選中顏色	Detail-page selection color
+用于动态详情的选中图文；主界面颜色遵循所选图标方案	用於動態詳情的選中圖文；主介面顏色遵循所選圖示方案	Colors selected actions in dynamic details; main-screen colors follow the icon scheme
+自定义选中颜色	自定義選中顏色	Custom selection color
+用调色盘或 #RRGGBB 色号选择颜色	用調色盤或 #RRGGBB 色號選擇顏色	Choose a color or enter #RRGGBB
+悬浮底栏	懸浮底欄	Floating bottom bar
+主界面与详情页使用悬浮胶囊，需 Android 13+	主介面與詳情頁使用懸浮膠囊，需 Android 13+	Floating capsules on the main screen and detail pages; requires Android 13+
+柔光玻璃参数	柔光玻璃引數	Soft glass parameters
+固定预览，调节模糊、折射、颜色与尺寸	固定預覽，調節模糊、折射、顏色與尺寸	Pinned preview for blur, refraction, colors and dimensions
+背景模糊与玻璃特效	背景模糊與玻璃特效	Background blur and glass effects
+使用半透明模糊背景和玻璃折射；关闭后使用纯色底栏	使用半透明模糊背景和玻璃折射；關閉後使用純色底欄	Translucent blur and glass refraction; turn off for a solid background
+界面	介面	Interface
+沉浸导航栏	沉浸導航欄	Immersive navigation bar
+背景延伸到小白条后方，按钮保留安全距离	背景延伸到小白條後方，按鈕保留安全距離	Extend the background behind the gesture handle while keeping buttons clear
+播放	播放	Playback
+沉浸状态栏	沉浸狀態列	Immersive status bar
+视频与直播延伸到顶部，控件避让	影片與直播延伸到頂部，控制元件避讓	Extend videos and live rooms to the top while keeping controls clear
+状态栏渐变保护	狀態列漸變保護	Status bar gradient protection
+沉浸状态栏开启时生效；提高图标对比度，关闭后保持完全透明	沉浸狀態列開啟時生效；提高圖示對比度，關閉後保持完全透明	Improve icon contrast with the immersive status bar; turn off for full transparency
+倍速菜单增加 3.0 倍	倍速選單增加 3.0 倍	Add 3.0x to the speed menu
+在普通视频原生倍速菜单中增加 3.0 档位	在普通影片原生倍速選單中增加 3.0 檔位	Add a 3.0x option to the native video speed menu
+自定义长按倍速	自定義長按倍速	Custom long-press speed
+长按画面临时加速，松手恢复原先倍速	長按畫面臨時加速，鬆手恢復原先倍速	Hold the picture to speed up temporarily; release to restore the previous speed
+长按上滑锁定倍速	長按上滑鎖定倍速	Swipe up to lock long-press speed
+长按加速后上滑，松手锁定；锁定后再次长按下滑，松手恢复 1.0 倍。回滑可撤销本次操作，退出视频后清除锁定	長按加速後上滑，鬆手鎖定；鎖定後再次長按下滑，鬆手恢復 1.0 倍。回滑可撤銷本次操作，退出影片後清除鎖定	Hold and swipe up to lock; hold again and swipe down to restore 1.0x. Reversing the swipe cancels the action; leaving the video clears the lock
+长按播放倍数	長按播放倍數	Long-press playback speed
+可跟随 B 站默认倍速，或选择 1.5～5.0 倍	可跟隨 B 站預設倍速，或選擇 1.5～5.0 倍	Use Bilibili’s default speed or choose 1.5x–5.0x
+跟随 B 站默认	跟隨 B 站預設	Bilibili default
+长按提示显示具体倍数	長按提示顯示具體倍數	Show the speed in the long-press hint
+将“倍速播放中”改为播放器当前的临时倍数，如“3.0 倍速播放中”	將“倍速播放中”改為播放器當前的臨時倍數，如“3.0 倍速播放中”	Show the actual temporary speed, such as “Playing at 3.0x”, instead of the generic speed hint
+评论	評論	Comments
+评论区时间精确显示	評論區時間精確顯示	Precise comment timestamps
+视频与动态评论显示到秒；一小时内保留原格式，今天省略日期，今年省略年份	影片與動態評論顯示到秒；一小時內保留原格式，今天省略日期，今年省略年份	Show seconds in video and dynamic comments; preserve the original format within one hour, omit today's date and this year's year
+启用评论过滤	啟用評論過濾	Enable comment filtering
+适用于视频、动态及楼中楼；免过滤条件优先，其余开启项命中任意一项即过滤。保存并重启后生效	適用於影片、動態及樓中樓；免過濾條件優先，其餘開啟項命中任意一項即過濾。儲存並重啟後生效	Works on videos, dynamics and nested replies. Exemptions take priority; otherwise any enabled matching rule filters the comment. Save and restart to apply
+我的	我的	My
+修改我的页面样式	修改我的頁面樣式	Change My page style
+将“我的”页面服务入口改为按钮或列表；跟随原样式时保留客户端布局，保存并重启生效	將“我的”頁面服務入口改為按鈕或列表；跟隨原樣式時保留客戶端佈局，儲存並重啟生效	Display service entries as buttons or a list; Original preserves the client layout. Save and restart to apply
+合并	合併	Merge
+显示高级设置	顯示高階設定	Show advanced settings
+收起时仍使用已保存的高级参数	收起時仍使用已儲存的高階引數	Saved advanced parameters still apply when hidden
+空降	空降	Timestamp jump
+弹幕时间跳转（空降）	彈幕時間跳轉（空降）	Danmaku timestamp jump
+点击带下划线的时间点，跳到对应进度	點選帶下劃線的時間點，跳到對應進度	Tap an underlined timestamp to seek to that position
+手势	手勢	Gestures
+滑动切换全屏	滑動切換全屏	Swipe to toggle fullscreen
+视频及横屏开播的直播：画面中部单指上滑进入全屏，下滑退出。直播全屏手势需要配合禁止上下滑切换直播间	影片及橫屏開播的直播：畫面中部單指上滑進入全屏，下滑退出。直播全屏手勢需要配合禁止上下滑切換直播間	Videos and landscape live rooms: swipe up in the middle to enter fullscreen and down to exit. Live rooms also require disabling vertical room switching
+反转全屏手势方向	反轉全屏手勢方向	Reverse fullscreen gesture
+下滑进入全屏，上滑退出	下滑進入全屏，上滑退出	Swipe down to enter fullscreen and up to exit
+直播	直播	Live
+禁止上下滑切换直播间	禁止上下滑切換直播間	Disable vertical room switching
+关闭滑动切房，保留弹幕列表滚动	關閉滑動切房，保留彈幕列表滾動	Disable room-swiping while preserving danmaku scrolling
+系统媒体通知	系統媒體通知	System media notification
+超级岛拖拽分享	超級島拖曳分享	Drag to share from HyperIsland
+在支持的小米系统上，从媒体岛拖出视频或直播间链接；直播需开启系统媒体通知	在支援的小米系統上，從媒體島拖出影片或直播間連結；直播需開啟系統媒體通知	On supported Xiaomi devices, drag a video or live room link from the media island. Live streams require system media notifications.
+直播后台播放使用系统媒体卡片，支持暂停和恢复	直播後臺播放使用系統媒體卡片，支援暫停和恢復	Use a system media card for background live playback, with pause and resume
+禁止左滑打开更多直播	禁止左滑開啟更多直播	Disable the left-swipe live drawer
+只禁止左滑进入，仍可点击更多直播打开；保留列表滚动与关闭操作	只禁止左滑進入，仍可點選更多直播開啟；保留列表滾動與關閉操作	Disable swiping into More Live; its button, scrolling and close action remain available
+显示点亮勋章入口	顯示點亮勳章入口	Show the medal activation action
+在竖屏直播间顶部显示手动点赞入口	在豎屏直播間頂部顯示手動點贊入口	Add a manual like action at the top of portrait live rooms
+每次提交的点赞数	每次提交的點贊數	Likes submitted each time
+点亮勋章时使用，默认 50 次	點亮勳章時使用，預設 50 次	Used to activate a medal; default 50 likes
+点赞后刷新直播间	點贊後重新整理直播間	Refresh live room after liking
+请求成功后重新进入，更新勋章显示	請求成功後重新進入，更新勳章顯示	Re-enter after a successful request to refresh the medal
+启用弹幕合并与处理	啟用彈幕合併與處理	Enable danmaku merging and processing
+合并重复弹幕，应用屏蔽、替换与显示规则	合併重複彈幕，應用遮蔽、替換與顯示規則	Merge repeated danmaku and apply blocking, replacement and display rules
+合并时间窗口（秒）	合併時間視窗（秒）	Merge time window (seconds)
+与组内最早弹幕的最大时间差；0 仅合并同一时刻，-1 停止合并	與組內最早彈幕的最大時間差；0 僅合併同一時刻，-1 停止合併	Maximum time from the first item in a group; 0 merges only simultaneous items, -1 disables merging
+合并相似文本	合併相似文字	Merge similar text
+关闭后仅合并整理后相同的文本	關閉後僅合併整理後相同的文字	When off, merge only text that is identical after normalization
+字符差异上限	字元差異上限	Character difference limit
+字符出现次数的差异；越大越宽松，0 关闭此项及拼音匹配	字元出現次數的差異；越大越寬鬆，0 關閉此項及拼音匹配	Difference in character counts; higher is more permissive. 0 disables this and pinyin matching
+相似度下限（%）	相似度下限（%）	Minimum similarity (%)
+越低越宽松；大于 100 关闭此项匹配	越低越寬鬆；大於 100 關閉此項匹配	Lower is more permissive; values above 100 disable this matching method
+按拼音匹配	按拼音匹配	Match by pinyin
+忽略声调；需启用相似匹配且字符差异上限大于 0	忽略聲調；需啟用相似匹配且字元差異上限大於 0	Ignore tones; requires similar-text matching and a character difference limit above 0
+忽略末尾标点	忽略末尾標點	Ignore trailing punctuation
+让“好看”和“好看！”可以匹配	讓“好看”和“好看！”可以匹配	Allow text to match with or without trailing punctuation
+整理空格	整理空格	Normalize spaces
+合并连续空格，去除中文字符间的空格	合併連續空格，去除中文字元間的空格	Collapse repeated spaces and remove spaces between Chinese characters
+统一全角与半角	統一全形與半形	Normalize fullwidth characters
+减少字母、数字及部分标点的宽度差异	減少字母、數字及部分標點的寬度差異	Reduce width differences in letters, numbers and punctuation
+减少语义误合并	減少語義誤合併	Reduce semantic mismatches
+相似匹配跳过不足 6 字的短句，以及数字或否定词不同的文本	相似匹配跳過不足 6 字的短句，以及數字或否定詞不同的文字	Skip similarity matching for text shorter than 6 characters or containing different numbers or negations
+相似匹配检查上限	相似匹配檢查上限	Similarity candidate limit
+每条最多检查的候选组数；降低可提速，也可能漏合并	每條最多檢查的候選組數；降低可提速，也可能漏合併	Maximum groups checked per item; lowering improves speed but may miss merges
+例外	例外	Exceptions
+合并不同位置弹幕	合併不同位置彈幕	Merge across danmaku positions
+允许滚动、顶部和底部弹幕互相合并	允許滾動、頂部和底部彈幕互相合並	Allow scrolling, top and bottom danmaku to merge together
+处理底部固定弹幕	處理底部固定彈幕	Process fixed bottom danmaku
+关闭后保留这类弹幕原样	關閉後保留這類彈幕原樣	When off, preserve this type unchanged
+处理高级弹幕	處理高階彈幕	Process advanced danmaku
+只处理模式 7 的文本，保留坐标与动画	只處理模式 7 的文字，保留座標與動畫	Process only the text of mode 7, preserving coordinates and animation
+处理字幕池弹幕	處理字幕池彈幕	Process subtitle-pool danmaku
+字幕可能依赖精确时序，默认关闭	字幕可能依賴精確時序，預設關閉	Subtitles may depend on precise timing; off by default
+文本替换规则	文字替換規則	Text replacement rules
+每行“正则 => 替换文本”，箭头两侧留空格；支持 $1、$&、$$	每行“正則 => 替換文字”，箭頭兩側留空格；支援 $1、$&、$$	One “regex => replacement” per line, with spaces around the arrow; supports $1, $& and $$
+连续应用替换规则	連續應用替換規則	Continue through replacement rules
+命中后继续处理；关闭时仅用首条命中规则	命中後繼續處理；關閉時僅用首條命中規則	Continue after a match; turn off to use only the first matching rule
+替换未合并弹幕	替換未合併彈幕	Replace unmerged danmaku
+关闭时单条弹幕显示原文，替换仍用于匹配	關閉時單條彈幕顯示原文，替換仍用於匹配	When off, single items keep their original text; replacement still applies to matching
+保留规则（白名单）	保留規則（白名單）	Preservation rules (allowlist)
+每行一个正则，保留原文与样式；同时命中黑名单仍会屏蔽	每行一個正則，保留原文與樣式；同時命中黑名單仍會遮蔽	One regex per line; preserve text and style. A matching block rule still takes precedence
+屏蔽规则（黑名单）	遮蔽規則（黑名單）	Blocking rules (blocklist)
+每行一个正则；关键词可写 literal:关键词，忽略大小写	每行一個正則；關鍵詞可寫 literal:關鍵詞，忽略大小寫	One regex per line; literal:keyword matches plain text, ignoring case
+显示	顯示	Display
+条数标记位置	條數標記位置	Count marker position
+在文字前、后显示，或关闭	在文字前、後顯示，或關閉	Place the marker before or after the text, or turn it off
+条数标记样式	條數標記樣式	Count marker style
+选择标记的显示形式	選擇標記的顯示形式	Choose how the count is displayed
+条数标记门槛	條數標記門檻	Count marker threshold
+条数大于此值才显示；设为 2 时从 3 条开始	條數大於此值才顯示；設為 2 時從 3 條開始	Show only when the count exceeds this value; 2 starts showing at 3 items
+放大热门合并弹幕	放大熱門合併彈幕	Enlarge popular merged danmaku
+合并超过 5 条时放大，受字号上限限制	合併超過 5 條時放大，受字號上限限制	Enlarge groups above 5 items, subject to the font-size limit
+放大字号上限	放大字號上限	Maximum enlarged font size
+限制主动放大的字号，不缩小原有大字	限制主動放大的字號，不縮小原有大字	Limit enlargement without shrinking existing large text
+优先保留固定位置	優先保留固定位置	Prefer fixed positions
+混合位置合并时，依次优先底部、顶部、滚动	混合位置合併時，依次優先底部、頂部、滾動	For mixed-position groups, prefer bottom, then top, then scrolling
+代表位置（%）	代表位置（%）	Representative position (%)
+选取组内成员的时间与样式；0 最早，100 最晚	選取組內成員的時間與樣式；0 最早，100 最晚	Choose a member's time and style; 0 is earliest and 100 is latest
+缩小文字的密度门槛	縮小文字的密度門檻	Density threshold for shrinking text
+估算密度超过此值时缩小；越低越易触发，0 关闭	估算密度超過此值時縮小；越低越易觸發，0 關閉	Shrink above this estimated density; lower triggers more easily, 0 disables it
+减少弹幕的密度门槛	減少彈幕的密度門檻	Density threshold for dropping items
+估算密度超过此值时省略部分弹幕；0 关闭	估算密度超過此值時省略部分彈幕；0 關閉	Drop some items above this estimated density; 0 disables it
+固定弹幕转滚动门槛	固定彈幕轉滾動門檻	Width threshold for scrolling fixed items
+估算宽度超过此值时转为滚动；非屏幕像素，0 关闭	估算寬度超過此值時轉為滾動；非螢幕畫素，0 關閉	Switch to scrolling above this estimated width, not screen pixels; 0 disables it
+提高已处理弹幕权重	提高已處理彈幕權重	Raise processed danmaku weight
+权重至少设为 10，供 B 站智能屏蔽参考	權重至少設為 10，供 B 站智慧遮蔽參考	Set weight to at least 10 for Bilibili's smart filtering
+弹幕统计	彈幕統計	Danmaku statistics
+记录处理统计	記錄處理統計	Record processing statistics
+本机记录弹幕数量与耗时，重复请求重复计数	本機記錄彈幕數量與耗時，重複請求重複計數	Store counts and processing time locally; repeated requests are counted again
+保存最近合并明细	儲存最近合併明細	Save recent merge details
+需开启统计；保存最近响应的最多 20 组合并文本	需開啟統計；儲存最近響應的最多 20 組合並文字	Requires statistics; keep up to 20 merged text groups from the latest response
+替换规则格式：正则 => 替换文本（箭头两侧留空格）	替換規則格式：正則 => 替換文字（箭頭兩側留空格）	Replacement format: regex => replacement (spaces around the arrow)
+不存在捕获组 $	不存在捕獲組 $	No capture group $
+最多 100 条替换规则	最多 100 條替換規則	At most 100 replacement rules
+最多 100 条规则	最多 100 條規則	At most 100 rules
+系统	系統	System
+系统栏	系統欄	System bars
+状态栏沉浸 • 导航栏沉浸	狀態列沉浸 • 導航欄沉浸	Status bar immersion • Navigation bar immersion
+系统媒体通知 • 超级岛拖拽分享	系統媒體通知 • 超級島拖曳分享	System media notification • HyperIsland drag to share
+外观	外觀	Appearance
+底栏	底欄	Bottom bar
+滑动收起 • 原生底栏 • 悬浮底栏	滑動收起 • 原生底欄 • 懸浮底欄	Scroll to hide • Native bar • Floating bar
+页面样式	頁面樣式	Page style
+视频播放	影片播放	Video playback
+视频	影片	Video
+倍速 • 全屏手势	倍速 • 全屏手勢	Playback speed • Fullscreen gestures
+优化	最佳化	Enhancements
+直播交互 • 粉丝勋章	直播互動 • 粉絲勳章	Live interaction • Fan medals
+弹幕合并	彈幕合併	Danmaku merging
+弹幕	彈幕	Danmaku
+弹幕合并 • 弹幕时间跳转	彈幕合併 • 彈幕時間跳轉	Danmaku merging • Timestamp jump
+评论区	評論區	Comments
+时间显示 • 评论过滤	時間顯示 • 評論過濾	Timestamps • Comment filtering
+配置备份	配置備份	Configuration backup
+导入 • 导出	匯入 • 匯出	Import • Export
+运行诊断	執行診斷	Runtime diagnostics
+运行状态 • 日志	執行狀態 • 日誌	Runtime status • Logs
+更新	更新	Updates
+检查更新 • 忽略更新	檢查更新 • 忽略更新	Check updates • Ignore updates
+关于	關於	About
+隐藏图标 • 版本 • 仓库 • 参考项目 • 交流	隱藏圖示 • 版本 • 倉庫 • 參考專案 • 交流	Launcher icon • Version • Repository • Credits • Community
+具体设置	具體設定	Detailed settings
+版本提醒	版本提醒	Version reminders
+桌面图标	桌面圖示	Launcher icon
+状态栏	狀態列	Status bar
+导航栏	導航欄	Navigation bar
+导航栏适配说明	導航欄適配說明	Navigation bar compatibility
+适配说明	適配說明	Compatibility guide
+支持的页面与底部安全距离	支援的頁面與底部安全距離	Supported pages and bottom clearance
+滑动收起	滑動收起	Scroll to hide
+原生底栏	原生底欄	Native bottom bar
+原生底栏设置	原生底欄設定	Native bottom bar settings
+入口显示与排列顺序	入口顯示與排列順序	Tab visibility and order
+悬浮底栏设置	懸浮底欄設定	Floating bottom bar settings
+材质、图标、入口与配色	材質、圖示、入口與配色	Material, icons, tabs and colors
+入口与顺序	入口與順序	Tabs and order
+背景材质	背景材質	Background material
+图标	圖示	Icons
+入口与按钮	入口與按鈕	Tabs and buttons
+选中颜色	選中顏色	Selection color
+独立按钮颜色	獨立按鈕顏色	Separate button color
+倍速	倍速	Playback speed
+长按倍速	長按倍速	Long-press speed
+长按倍速设置	長按倍速設定	Long-press speed settings
+长按倍数、上滑锁定与提示	長按倍數、上滑鎖定與提示	Speed, swipe-up lock and hints
+全屏手势	全屏手勢	Fullscreen gestures
+全屏手势设置	全屏手勢設定	Fullscreen gesture settings
+切换全屏的手势方向	切換全屏的手勢方向	Direction for toggling fullscreen
+长按倍数	長按倍數	Long-press speed
+锁定与提示	鎖定與提示	Lock and hint
+手势方向	手勢方向	Gesture direction
+直播交互	直播互動	Live interaction
+媒体通知	媒體通知	Media notification
+粉丝勋章	粉絲勳章	Fan medals
+粉丝勋章设置	粉絲勳章設定	Fan medal settings
+点赞数量与点赞后刷新	點贊數量與點贊後重新整理	Like count and refresh after liking
+点亮勋章	點亮勳章	Activate medal
+弹幕合并设置	彈幕合併設定	Danmaku merge settings
+匹配规则、显示样式与处理统计	匹配規則、顯示樣式與處理統計	Matching rules, display and processing statistics
+弹幕时间跳转	彈幕時間跳轉	Danmaku timestamp jump
+设置模式	設定模式	Settings mode
+合并规则	合併規則	Merge rules
+文字整理	文字整理	Text normalization
+处理范围	處理範圍	Processing scope
+屏蔽与保留	遮蔽與保留	Block and preserve
+文本替换	文字替換	Text replacement
+条数标记	條數標記	Count marker
+字号与位置	字號與位置	Font size and position
+弹幕密度	彈幕密度	Danmaku density
+处理统计	處理統計	Processing statistics
+时间显示	時間顯示	Timestamps
+评论过滤	評論過濾	Comment filtering
+评论过滤设置	評論過濾設定	Comment filter settings
+用户、正文、类型、等级与免过滤条件	使用者、正文、型別、等級與免過濾條件	Users, text, types, levels and exemptions
+用户黑名单	使用者黑名單	User blocklist
+正文关键词	正文關鍵詞	Text keywords
+评论类型	評論型別	Comment types
+用户等级	使用者等級	User levels
+UID 白名单	UID 白名單	UID allowlist
+免过滤条件	免過濾條件	Exemptions
+尚未检查	尚未檢查	Not checked yet
+搜索设置	搜尋設定	Search settings
+搜索	搜尋	Search
+搜索名称、说明、选项或关键词	搜尋名稱、說明、選項或關鍵詞	Search names, descriptions, options or keywords
+清空搜索	清空搜尋	Clear search
+关闭	關閉	Close
+输入关键词查找设置	輸入關鍵詞查詢設定	Enter a keyword to find settings
+没有找到相关设置	沒有找到相關設定	No matching settings
+设置尚未保存	設定尚未儲存	Unsaved settings
+本次修改尚未保存，保存并重启 B 站后生效。	本次修改尚未儲存，儲存並重啟 B 站後生效。	Your changes have not been saved. Save and restart Bilibili to apply them.
+保存并重启	儲存並重啟	Save & restart
+放弃修改	放棄修改	Discard changes
+继续编辑	繼續編輯	Keep editing
+返回	返回	Back
+BiliCharm	BiliCharm	BiliCharm
+保存并重启 B 站	儲存並重啟 B 站	Save and restart Bilibili
+免过滤优先于所有过滤规则。保留主评论时，其内部回复仍独立判断。	免過濾優先於所有過濾規則。保留主評論時，其內部回覆仍獨立判斷。	Exemptions take priority over all filters. Keeping a main comment does not exempt its replies from separate checks.
+当前使用悬浮底栏；本页配置会在关闭悬浮底栏后使用。	當前使用懸浮底欄；本頁配置會在關閉懸浮底欄後使用。	The floating bar is currently in use; these settings apply after it is turned off.
+匹配测试	匹配測試	Matching test
+测试两条弹幕	測試兩條彈幕	Test two danmaku items
+处理记录	處理記錄	Processing records
+模块运行	模組執行	Module runtime
+加载状态	載入狀態	Load status
+运行日志	執行日誌	Runtime logs
+标记问题、复制或导出最近的运行日志	標記問題、複製或匯出最近的執行日誌	Mark a problem, copy or export recent runtime logs
+适配范围 · B 站 8.95 竖屏	適配範圍 · B 站 8.95 豎屏	Supported pages · Bilibili 8.95 portrait
+主界面	主介面	Main screen
+背景延伸到小白条后方，底栏按钮与列表末项保留安全距离。	背景延伸到小白條後方，底欄按鈕與列表末項保留安全距離。	Extend the background behind the gesture handle, keeping bar buttons and the last list item clear.
+视频简介	影片簡介	Video description
+简介与推荐列表延伸到底部，末项可停在小白条上方。	簡介與推薦列表延伸到底部，末項可停在小白條上方。	Extend description and recommendations to the bottom; the last item can stop above the gesture handle.
+视频评论	影片評論	Video comments
+输入框避开系统手势区，保留原有输入与表情面板。	輸入框避開系統手勢區，保留原有輸入與表情面板。	Keep the input clear of system gestures and preserve the original keyboard and emoji panel.
+动态详情	動態詳情	Dynamic details
+正文背景延伸到底部，输入入口与操作按钮留在安全区。	正文背景延伸到底部，輸入入口與操作按鈕留在安全區。	Extend the content background to the bottom while keeping input and action buttons in the safe area.
+直播间	直播間	Live room
+背景延伸到底部，输入框、礼物、聊天与活动卡片同步避让。	背景延伸到底部，輸入框、禮物、聊天與活動卡片同步避讓。	Extend the background to the bottom while keeping input, gifts, chat and event cards clear.
+设置页	設定頁	Settings pages
+B 站与小工具设置的列表延伸到底部，末项保留安全距离。	B 站與小工具設定的列表延伸到底部，末項保留安全距離。	Extend Bilibili and module settings lists to the bottom with clearance for the last item.
+其它竖屏页面	其它豎屏頁面	Other portrait pages
+通用处理预留底部安全距离，尚未全部逐项适配。	通用處理預留底部安全距離，尚未全部逐項適配。	Generic bottom clearance is provided; individual adaptation is not complete for every page.
+单独开启后，主界面、动态详情与视频评论上滑收起、下滑恢复，原生与悬浮底栏均适用。	單獨開啟後，主介面、動態詳情與影片評論上滑收起、下滑恢復，原生與懸浮底欄均適用。	When enabled separately, scroll up to hide and down to restore on the main screen, dynamic details and video comments; works with native and floating bars.
+键盘、全屏与多窗口	鍵盤、全屏與多視窗	Keyboard, fullscreen and multi-window
+键盘弹出、横屏全屏、画中画或分屏时交回 B 站原有布局。	鍵盤彈出、橫屏全屏、畫中畫或分屏時交回 B 站原有佈局。	Restore Bilibili's own layout with the keyboard, landscape fullscreen, picture-in-picture or split screen.
+关闭沉浸导航栏	關閉沉浸導航欄	Turn off immersive navigation
+恢复原有布局；已开启的悬浮底栏仍保持导航栏透明。	恢復原有佈局；已開啟的懸浮底欄仍保持導航欄透明。	Restore the original layout; an enabled floating bar still keeps the navigation bar transparent.
+安全距离与状态栏	安全距離與狀態列	Clearance and status bar
+底部安全距离由系统提供；视频与直播顶部由“沉浸状态栏”单独控制。	底部安全距離由系統提供；影片與直播頂部由“沉浸狀態列”單獨控制。	Bottom clearance comes from the system; video and live-room top spacing is controlled separately by the immersive status bar.
+需要 Android 13 或更高版本	需要 Android 13 或更高版本	Requires Android 13 or later
+先开启悬浮底栏，再开启背景模糊与玻璃特效	先開啟懸浮底欄，再開啟背景模糊與玻璃特效	Enable the floating bar, then background blur and glass effects
+开启背景模糊与玻璃特效后可调节	開啟背景模糊與玻璃特效後可調節	Enable background blur and glass effects to adjust this
+固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿	固定預覽，調節模糊、折射、配色與尺寸；應用後加入設定草稿	Pinned preview for blur, refraction, colors and dimensions; apply to the settings draft
+视频及横屏开播的直播：画面中部单指	影片及橫屏開播的直播：畫面中部單指	Videos and landscape live rooms: swipe with one finger in the center to 
+上滑进入全屏，下滑退出	上滑進入全屏，下滑退出	swipe up to enter fullscreen and down to exit
+。直播全屏手势需要配合禁止上下滑切换直播间	。直播全屏手勢需要配合禁止上下滑切換直播間	. Live-room gestures also require disabling vertical room switching
+示例：	示例：	Example: 
+不限	不限	No limit
+ 倍	 倍	x
+调节与预览	調節與預覽	Adjust and preview
+前缀	字首	Prefix
+后缀	字尾	Suffix
+繁體中文	繁體中文	繁體中文
+简体中文	簡體中文	简体中文
+未忽略任何版本	未忽略任何版本	No versions ignored
+浅色	淺色	Light
+深色	深色	Dark
+跟随系统	跟隨系統	System default
+B 站默认图标	B 站預設圖示	Default Bilibili icons
+B 站当前图标（含装扮）	B 站當前圖示（含裝扮）	Current Bilibili icons (including skin)
+HyperModifier 图标	HyperModifier 圖示	HyperModifier icons
+Bilibili 粉	Bilibili 粉	Bilibili pink
+自定义	自定義	Custom
+跟随装扮	跟隨裝扮	Follow Bilibili skin
+ 项	 項	 items
+未设置	未設定	Not configured
+已设置	已設定	Configured
+取消	取消	Cancel
+最低保留等级	最低保留等級	Minimum retained level
+不限等级	不限等級	Any level
+关闭独立按钮	關閉獨立按鈕	Disable separate button
+Bilibili 粉 · #FB7299	Bilibili 粉 · #FB7299	Bilibili pink · #FB7299
+自定义颜色	自定義顏色	Custom color
+前缀 — 	字首 — 	Prefix — 
+这段好看	這段好看	This part is great
+后缀 — 这段好看	字尾 — 這段好看	Suffix — This part is great
+输入	輸入	 input
+应用	應用	Apply
+启用	啟用	Enable
+数量阈值	數量閾值	 count threshold
+输入数量	輸入數量	Enter a count
+赞数超过此值时保留评论	贊數超過此值時保留評論	Keep comments with more likes than this value
+回复数超过此值时保留主评论	回覆數超過此值時保留主評論	Keep main comments with more replies than this value
+请输入有效的非负整数	請輸入有效的非負整數	Enter a valid non-negative integer
+上移	上移	Move up
+下移	下移	Move down
+勾选要显示的入口，用上下箭头排序。至少保留两个页面入口；无法添加 B 站未提供的入口。	勾選要顯示的入口，用上下箭頭排序。至少保留兩個頁面入口；無法新增 B 站未提供的入口。	Select the tabs to display and use the arrows to reorder them. Keep at least two page tabs; unavailable Bilibili tabs cannot be added.
+确定	確定	OK
+代码	程式碼	Color code
+颜色调色盘	顏色調色盤	Color palette
+色相	色相	Hue
+饱和度	飽和度	Saturation
+亮度	亮度	Brightness
+保存或重启失败：	儲存或重啟失敗：	Could not save or restart: 
+整个模块的配置	整個模組的配置	Module configuration
+导出配置到文件	匯出配置到檔案	Export configuration to a file
+导出当前已保存的全部设置	匯出當前已儲存的全部設定	Export all currently saved settings
+从配置文件导入	從配置檔案匯入	Import from a configuration file
+载入后点击“保存并重启”生效	載入後點選“儲存並重啟”生效	Load, then select Save & restart to apply
+配置仅保存在本机。文件不含账号凭据、统计记录或直播点赞记录。导入文件未提供的字段保留当前值；文件上限为 512 KB。	配置僅儲存在本機。檔案不含賬號憑據、統計記錄或直播點贊記錄。匯入檔案未提供的欄位保留當前值；檔案上限為 512 KB。	Configuration stays on this device. Exports exclude account credentials, statistics and live-like history. Missing fields keep their current values; maximum file size is 512 KB.
+无法打开链接：	無法開啟連結：	Could not open link: 
+版本	版本	Version
+适配版本	適配版本	Supported version
+官方哔哩哔哩 8.95.0；悬浮底栏需要 Android 13 及以上。	官方嗶哩嗶哩 8.95.0；懸浮底欄需要 Android 13 及以上。	Official Bilibili 8.95.0; floating bars require Android 13 or later.
+项目	專案	Project
+仓库	倉庫	Repository
+交流	交流	Community
+参考项目	參考專案	Credits
+Pakku · 弹幕合并	Pakku · 彈幕合併	Pakku · Danmaku merging
+bilibili 页面净化大师 · 评论过滤参考	bilibili 頁面淨化大師 · 評論過濾參考	bilibili-cleaner · Comment filtering
+PiliPlus · 播放手势与交互参考	PiliPlus · 播放手勢與互動參考	PiliPlus · Playback gestures and interaction
+哔哩漫游 · 设置入口与重启参考	嗶哩漫遊 · 設定入口與重啟參考	BiliRoaming · Settings entry and restart
+HyperModifier · 玻璃底栏参考	HyperModifier · 玻璃底欄參考	HyperModifier · Glass bottom bar
+LightMemo · 悬浮材质与动画参考	LightMemo · 懸浮材質與動畫參考	LightMemo · Floating material and animation
+Bilibili Evolved · 弹幕空降参考	Bilibili Evolved · 彈幕空降參考	Bilibili Evolved · Danmaku timestamp jump
+bili-medal-sign · 勋章点赞参考	bili-medal-sign · 勳章點贊參考	bili-medal-sign · Medal likes
+许可与功能边界	許可與功能邊界	Licensing and feature scope
+主许可证	主許可證	Main license
+第三方许可与来源	第三方許可與來源	Third-party licenses and sources
+保留原始许可、署名及附加条件；部分兼容性仍待确认。	保留原始許可、署名及附加條件；部分相容性仍待確認。	Original licenses, attribution and additional terms are retained; some compatibility questions remain open.
+第三方来源与许可	第三方來源與許可	Third-party sources and licenses
+兼容性核对说明	相容性核對說明	Compatibility review
+Bilibili Evolved 原始声明	Bilibili Evolved 原始宣告	Bilibili Evolved original notice
+本地处理	本地處理	Local processing
+配置、统计和合并明细只保存于本机。弹幕按服务端响应处理，不跨分段；已缓存弹幕需重新加载。直播功能仅在手动点击后提交点赞，不发弹幕、不发送心跳。	配置、統計和合並明細只儲存於本機。彈幕按服務端響應處理，不跨分段；已快取彈幕需重新載入。直播功能僅在手動點選後提交點贊，不發彈幕、不傳送心跳。	Configuration, statistics and merge details stay on this device. Processing follows server responses without merging across segments; cached danmaku must be reloaded. Live likes are submitted only after a manual tap; no chat or heartbeat is sent.
+版本更新	版本更新	Version updates
+当前版本	當前版本	Current version
+检查更新	檢查更新	Check for updates
+查看发布页面	檢視釋出頁面	View release page
+正在检查更新…	正在檢查更新…	Checking for updates…
+尚无可读取的公开发布信息，可打开仓库查看	尚無可讀取的公開發布資訊，可開啟倉庫檢視	No publicly readable release information; open the repository to check
+请求过于频繁，请稍后再试	請求過於頻繁，請稍後再試	Too many requests; try again later
+当前已是最新版本	當前已是最新版本	You are up to date
+发现新版本	發現新版本	New version available
+查看更新	檢視更新	View update
+忽略此版本	忽略此版本	Ignore this version
+稍后	稍後	Later
+取消忽略	取消忽略	Stop ignoring
+先检查更新，发现新版本后可选择忽略。	先檢查更新，發現新版本後可選擇忽略。	Check for updates first; a newer version can then be ignored.
+全部字段均可识别。	全部欄位均可識別。	All fields are recognized.
+以下字段未支持，将跳过：\n	以下欄位未支援，將跳過：\n	Unsupported fields will be skipped:\n
+配置检查通过	配置檢查透過	Configuration validated
+\n载入后，文件中支持的设置会覆盖本次编辑中的对应项；文件未包含的设置保持当前值。点击“保存并重启”后生效。	\n載入後，檔案中支援的設定會覆蓋本次編輯中的對應項；檔案未包含的設定保持當前值。點選“儲存並重啟”後生效。	\nSupported settings will replace this draft's values. Missing fields stay unchanged. Select Save & restart to apply.
+载入待保存设置	載入待儲存設定	Load into the draft
+已载入，点击“保存并重启”后生效	已載入，點選“儲存並重啟”後生效	Loaded; select Save & restart to apply
+未导入，原设置已保留	未匯入，原設定已保留	Not imported; existing settings are unchanged
+知道了	知道了	Got it
+已导出	已匯出	Exported
+无法打开配置文件	無法開啟配置檔案	Could not open the configuration file
+操作失败：	操作失敗：	Operation failed: 
+第一条弹幕	第一條彈幕	First danmaku item
+第二条弹幕（1 秒后）	第二條彈幕（1 秒後）	Second danmaku item (1 second later)
+测试弹幕匹配（两条均为滚动弹幕）	測試彈幕匹配（兩條均為滾動彈幕）	Test matching (both items scroll)
+测试	測試	Test
+输出 	輸出 	Output 
+ 条；屏蔽 	 條；遮蔽 	 items; blocked 
+ 条\n	 條\n	 items\n
+测试结果	測試結果	Test result
+暂无处理记录。保存并开启弹幕处理和统计后，重新打开有弹幕的视频，等待几秒再点击“刷新统计”。	暫無處理記錄。儲存並開啟彈幕處理和統計後，重新開啟有彈幕的影片，等待幾秒再點選“重新整理統計”。	No processing records. Enable processing and statistics, save, reopen a video with danmaku, wait a few seconds, then refresh statistics.
+累计收到 	累計收到 	Received 
+ 份报告	 份報告	 reports in total
+ 条弹幕	 條彈幕	 danmaku items
+最近报告：	最近報告：	Latest report: 
+最近一次弹幕数据响应	最近一次彈幕資料響應	Latest danmaku response
+输入 	輸入 	Input 
+  /  输出 	  /  輸出 	  /  output 
+  /  耗时 	  /  耗時 	  /  time 
+合并减少 	合併減少 	Merged away 
+ · 黑名单 	 · 黑名單 	 · blocked 
+ · 密度丢弃 	 · 密度丟棄 	 · dropped for density 
+\n白名单 	\n白名單 	\nAllowlisted 
+ · 跳过类型 	 · 跳過型別 	 · skipped type 
+ · 替换命中 	 · 替換命中 	 · replacement matches 
+\n放大 	\n放大 	\nEnlarged 
+ · 缩小 	 · 縮小 	 · shrunk 
+ · 转滚动 	 · 轉滾動 	 · converted to scrolling 
+\n最大合并数 	\n最大合併數 	\nLargest merge group 
+ · 最大估算密度 	 · 最大估算密度 	 · peak estimated density 
+\n候选数达到上限 	\n候選數達到上限 	\nCandidate limit reached 
+灰色：处理前；粉色：处理后。每格表示 10 秒，最多展示 20 分钟，超出部分计入最后一格。	灰色：處理前；粉色：處理後。每格表示 10 秒，最多展示 20 分鐘，超出部分計入最後一格。	Gray: before processing; pink: after processing. Each bin is 10 seconds, up to 20 minutes; later data is included in the last bin.
+最近合并明细	最近合併明細	Recent merge details
+报告格式异常：	報告格式異常：	Invalid report format: 
+统计操作	統計操作	Statistics actions
+刷新统计	重新整理統計	Refresh statistics
+清空统计与明细	清空統計與明細	Clear statistics and details
+每次收到弹幕数据记一份报告，预加载或重复请求可能重复计数；繁忙时可能漏记。统计不代表视频数量。合并明细需单独开启，所有记录保存在本机。	每次收到彈幕資料記一份報告，預載入或重複請求可能重複計數；繁忙時可能漏記。統計不代表影片數量。合併明細需單獨開啟，所有記錄儲存在本機。	Each danmaku response produces one report. Prefetching and repeated requests may be counted again; busy periods may lose reports. Counts do not represent videos. Merge details must be enabled separately; all records stay on this device.
+最近响应的处理前后弹幕数量图	最近響應的處理前後彈幕數量圖	Danmaku counts before and after the latest response
+峰值 	峰值 	Peak 
+启用评论用户黑名单	啟用評論使用者黑名單	Enable comment author blocklist
+按评论作者 UID 精确匹配；与昵称、正文过滤分别控制	按評論作者 UID 精確匹配；與暱稱、正文過濾分別控制	Match author UIDs exactly, independently of nickname and text filtering
+评论用户黑名单	評論使用者黑名單	Comment author blocklist
+每行一个数字 UID，空行忽略；从用户个人空间地址可取得 UID	每行一個數字 UID，空行忽略；從使用者個人空間地址可取得 UID	One numeric UID per line; blank lines are ignored. Find a UID in the user's profile URL
+启用昵称关键词过滤	啟用暱稱關鍵詞過濾	Enable nickname keyword filtering
+作者昵称命中任意一行即过滤，独立于等级过滤	作者暱稱命中任意一行即過濾，獨立於等級過濾	Filter when an author's nickname matches any line, independently of user-level filtering
+昵称关键词黑名单	暱稱關鍵詞黑名單	Nickname keyword blocklist
+每行一个关键词或 /正则/；忽略大小写、全半角；回车输入下一条	每行一個關鍵詞或 /正則/；忽略大小寫、全半形；回車輸入下一條	One keyword or /regex/ per line; ignore case and character width. Press Enter for a new rule
+启用评论内容过滤	啟用評論內容過濾	Enable comment text filtering
+正文命中任意一行即过滤，支持表情原文如 [笑哭]	正文命中任意一行即過濾，支援表情原文如 [笑哭]	Filter text matching any line, including original emoji tokens
+评论内容黑名单	評論內容黑名單	Comment text blocklist
+每行一个关键词或 /正则/；忽略大小写、全半角，正则支持跨行；回车输入下一条	每行一個關鍵詞或 /正則/；忽略大小寫、全半形，正則支援跨行；回車輸入下一條	One keyword or /regex/ per line; ignore case and character width. Regex supports line breaks; press Enter for a new rule
+过滤召唤 AI 的评论	過濾召喚 AI 的評論	Filter comments calling AI accounts
+按实际提及的已知 AI 账号 UID 判断，普通回复前缀不算额外提及	按實際提及的已知 AI 賬號 UID 判斷，普通回覆字首不算額外提及	Use actual mentions of known AI account UIDs; ordinary reply prefixes do not count as extra mentions
+过滤已知 AI 账号的评论	過濾已知 AI 賬號的評論	Filter comments from known AI accounts
+匹配固定的已知账号 UID 名单；不根据文字推断是否由 AI 生成	匹配固定的已知賬號 UID 名單；不根據文字推斷是否由 AI 生成	Match a fixed list of known account UIDs; text is not used to infer AI authorship
+过滤带货评论	過濾帶貨評論	Filter promotional comments
+匹配参考项目的带货链接及领券特征；免过滤条件优先	匹配參考專案的帶貨連結及領券特徵；免過濾條件優先	Match promotional links and coupon patterns from the reference project; exemptions take priority
+过滤只有表情的评论	過濾只有表情的評論	Filter emoji-only comments
+识别宿主表情和 Unicode 表情；图片或笔记内容保留	識別宿主表情和 Unicode 表情；圖片或筆記內容保留	Recognize Bilibili and Unicode emoji; retain pictures and notes
+过滤默认头像非会员用户	過濾預設頭像非會員使用者	Filter default-avatar non-members
+仅在明确读到默认头像且会员状态为非会员时过滤，字段未知则保留	僅在明確讀到預設頭像且會員狀態為非會員時過濾，欄位未知則保留	Only filter when the default avatar and non-member status are both known; retain unknown metadata
+过滤只含 @其他用户的评论	過濾只含 @其他使用者的評論	Filter comments containing only mentions
+按宿主标注的提及识别；带实质正文、图片或笔记时保留	按宿主標註的提及識別；帶實質正文、圖片或筆記時保留	Use actual mention metadata; retain substantive text, pictures and notes
+过滤包含 @其他用户的评论	過濾包含 @其他使用者的評論	Filter comments containing extra mentions
+存在额外提及就过滤；只回复某人、不额外提及时保留	存在額外提及就過濾；只回復某人、不額外提及時保留	Filter extra mentions; replying to someone without an extra mention is retained
+启用用户等级过滤	啟用使用者等級過濾	Enable user-level filtering
+独立过滤等级低于下方值的作者，等级未知时保留	獨立過濾等級低於下方值的作者，等級未知時保留	Independently filter authors below the selected level; retain unknown levels
+低于此值才过滤，等于时保留；0 不过滤任何已知等级	低於此值才過濾，等於時保留；0 不過濾任何已知等級	Filter only levels below this value, retaining equal levels; 0 keeps every known level
+启用用户 UID 白名单	啟用使用者 UID 白名單	Enable the UID allowlist
+免过滤优先于所有黑名单和类型过滤	免過濾優先於所有黑名單和型別過濾	Exemptions take priority over all blocklists and type filters
+用户 UID 白名单	使用者 UID 白名單	User UID allowlist
+每行一个数字 UID；命中的作者免过滤	每行一個數字 UID；命中的作者免過濾	One numeric UID per line; matched authors are exempt
+一级评论免过滤	一級評論免過濾	Exempt main comments
+保护主评论；其内部回复仍按各自规则判断	保護主評論；其內部回覆仍按各自規則判斷	Protect main comments; replies are still checked independently
+二级评论免过滤	二級評論免過濾	Exempt replies
+保护回复；不能恢复已被过滤的整条主评论	保護回覆；不能恢復已被過濾的整條主評論	Protect replies; cannot restore an entire main comment that was filtered out
+UP 主的评论免过滤	UP 主的評論免過濾	Exempt the uploader's comments
+根据宿主提供的 UP 主 UID 识别，身份未知时不判定	根據宿主提供的 UP 主 UID 識別，身份未知時不判定	Use the uploader UID provided by the host; unknown identities are not inferred
+置顶评论免过滤	置頂評論免過濾	Exempt pinned comments
+保护置顶主评论；其内部回复仍独立判断	保護置頂主評論；其內部回覆仍獨立判斷	Protect pinned main comments; replies are still checked independently
+笔记／图片评论免过滤	筆記／圖片評論免過濾	Exempt notes and picture comments
+包含实际图片或宿主笔记标记时免过滤	包含實際圖片或宿主筆記標記時免過濾	Exempt actual pictures and host note markers
+含超链接的评论免过滤	含超連結的評論免過濾	Exempt comments with hyperlinks
+保护实际链接；搜索词跳转不按超链接处理	保護實際連結；搜尋詞跳轉不按超連結處理	Protect actual links; search-keyword navigation does not count as a hyperlink
+高赞评论免过滤	高贊評論免過濾	Exempt highly liked comments
+赞数超过此值时免过滤；-1 关闭，等于阈值不豁免	贊數超過此值時免過濾；-1 關閉，等於閾值不豁免	Exempt when likes exceed this value; -1 disables it and equality is not exempt
+高回复主评论免过滤	高回覆主評論免過濾	Exempt main comments with many replies
+主评论回复数超过此值时免过滤；-1 关闭，等于阈值不豁免	主評論回覆數超過此值時免過濾；-1 關閉，等於閾值不豁免	Exempt when the main comment's reply count exceeds this value; -1 disables it and equality is not exempt
+最多 1000 个 UID	最多 1000 個 UID	At most 1000 UIDs
+最多 500 条关键词或正则	最多 500 條關鍵詞或正則	At most 500 keywords or regex rules
+重置	重置	Reset
+恢复默认参数？	恢復預設引數？	Restore default parameters?
+仅替换当前编辑内容，保存并重启后才会生效。	僅替換當前編輯內容，儲存並重啟後才會生效。	Replace only the current draft; save and restart to take effect.
+实时预览	實時預覽	Live preview
+模糊与色彩	模糊與色彩	Blur and color
+折射与高光	折射與高光	Refraction and highlight
+尺寸与位置	尺寸與位置	Size and position
+应用后仍需保存并重启	應用後仍需儲存並重啟	Save and restart after applying
+参数应用失败	引數應用失敗	Could not apply parameters
+应用参数到设置草稿	應用引數到設定草稿	Apply parameters to settings draft
+参数尚未应用	引數尚未應用	Unapplied parameters
+应用到设置草稿，或放弃本次参数修改。	應用到設定草稿，或放棄本次引數修改。	Apply to the settings draft or discard these parameter changes.
+背景模糊	背景模糊	Background blur
+模糊半径	模糊半徑	Blur radius
+玻璃模糊倍率	玻璃模糊倍率	Glass blur multiplier
+背景色彩	背景色彩	Background color
+对比度	對比度	Contrast
+底栏底色不透明度	底欄底色不透明度	Bar background opacity
+玻璃底色倍率	玻璃底色倍率	Glass background multiplier
+浅色底色灰度	淺色底色灰度	Light background gray level
+深色底色灰度	深色底色灰度	Dark background gray level
+纹理	紋理	Texture
+背景噪点	背景噪點	Background noise
+玻璃噪点倍率	玻璃噪點倍率	Glass noise multiplier
+折射	折射	Refraction
+启用折射	啟用折射	Enable refraction
+调节玻璃边缘的形变与色散	調節玻璃邊緣的形變與色散	Adjust edge distortion and color dispersion
+折射高度	折射高度	Refraction height
+折射量	折射量	Refraction amount
+深度效果	深度效果	Depth effect
+色散	色散	Dispersion
+折射后模糊	折射後模糊	Post-refraction blur
+平滑折射边缘	平滑折射邊緣	Smooth refracted edges
+折射后模糊半径	折射後模糊半徑	Post-refraction blur radius
+边缘高光	邊緣高光	Edge highlight
+高光不透明度	高光不透明度	Highlight opacity
+高光灰度	高光灰度	Highlight gray level
+深色高光倍率	深色高光倍率	Dark highlight multiplier
+兼容描边	相容描邊	Compatibility outline
+边缘宽度	邊緣寬度	Edge width
+浅色描边不透明度	淺色描邊不透明度	Light outline opacity
+深色描边不透明度	深色描邊不透明度	Dark outline opacity
+调节范围	調節範圍	Adjustment scope
+同步至所有底栏	同步至所有底欄	Sync all bottom bars
+关闭后，主界面、动态与视频评论分别保存尺寸	關閉後，主介面、動態與影片評論分別儲存尺寸	Turn off to store main-screen, dynamic and video-comment dimensions separately
+调节对象	調節物件	Target
+位置	位置	Position
+额外抬高	額外抬高	Extra lift
+左侧边距	左側邊距	Left margin
+尺寸	尺寸	Dimensions
+自动宽度	自動寬度	Automatic width
+按入口数量与当前页面布局决定宽度	按入口數量與當前頁面佈局決定寬度	Determine width from the tab count and current page layout
+底栏宽度	底欄寬度	Bar width
+自动高度	自動高度	Automatic height
+使用当前页面的默认高度	使用當前頁面的預設高度	Use the current page's default height
+底栏高度	底欄高度	Bar height
+参数管理	引數管理	Parameter management
+复制参数	複製引數	Copy parameters
+复制当前预览使用的参数	複製當前預覽使用的引數	Copy the parameters used by the current preview
+参数已复制	引數已複製	Parameters copied
+在日志中插入时间标记	在日誌中插入時間標記	Insert a timestamp
+保存日志到文件	將日誌儲存為檔案	Save log to file
+复制近期记录	複製近期記錄	Copy recent entries
+暂停写入日志	暫停寫入日誌	Pause log writes
+恢复写入日志	恢復寫入日誌	Resume log writes
+清空日志	清空日誌	Clear logs
+已记下当前时间	已記下目前時間	Timestamp recorded
+近期记录已复制	近期記錄已複製	Recent entries copied
+正在记录	正在記錄	Logging is active
+记录已暂停，下次启动后恢复	記錄已暫停，下次啟動後恢復	Logging is paused until the next start
+删除本机已保存的日志？	刪除本機已儲存的日誌？	Delete the logs saved on this device?
+清空	清空	Clear
+本机日志已删除	本機日誌已刪除	Saved logs deleted
+日志未能删除，请再试一次	無法刪除日誌，請再試一次	Could not delete the logs. Try again.
+说明	說明	Details
+运行日志说明	執行日誌說明	About runtime logs
+日志在本机轮换保存，重启后仍可查看，总容量上限为 512 KiB。	日誌在本機輪替保存，重新啟動後仍可查看，總容量上限為 512 KiB。	Logs rotate on this device and remain available after restart, up to 512 KiB in total.
+记录范围限于模块运行、窗口和手势状态，不含账号信息、页面正文或视频内容。	記錄範圍限於模組運作、視窗和手勢狀態，不含帳號資訊、頁面內文或影片內容。	Logs cover module, window and gesture state. They exclude account details, page text and video content.
+日志文件已保存	日誌檔案已儲存	Log file saved
+  ·  LSPosed 模块	  ·  LSPosed 模組	  ·  LSPosed module
+底栏与系统导航栏	底欄與系統導航欄	Bottom bar and system navigation
+播放界面	播放介面	Player interface
+弹幕空降	彈幕空降	Danmaku timestamp jump
+直播勋章	直播勳章	Live medals
+未安装官方哔哩哔哩	未安裝官方嗶哩嗶哩	Official Bilibili is not installed
+跟随原样式	跟隨原樣式	Original
+按钮	按鈕	Buttons
+列表	列表	List
+HyperModifier 默认	HyperModifier 預設	HyperModifier default
+动态	動態	Dynamics
+关注	關注	Following
+会员购	會員購	Membership shop
+发布	釋出	Publish
+我	我	My
+商城	商城	Shop
+投稿	投稿	Upload
+底栏项目无效或重复	底欄專案無效或重複	Invalid or duplicate bottom bar item
+至少保留两个页面入口	至少保留兩個頁面入口	Keep at least two page tabs
+悬浮图标样式无效	懸浮圖示樣式無效	Invalid floating icon style
+独立按钮无效	獨立按鈕無效	Invalid separate button
+图标颜色模式无效	圖示顏色模式無效	Invalid icon color mode
+颜色格式为 #RRGGBB	顏色格式為 #RRGGBB	Color format is #RRGGBB
+独立按钮背景颜色模式无效	獨立按鈕背景顏色模式無效	Invalid separate button background mode
+独立按钮背景颜色格式为 #RRGGBB	獨立按鈕背景顏色格式為 #RRGGBB	Separate button background format is #RRGGBB
+响应过大	響應過大	Response too large
+发布信息格式无效	釋出資訊格式無效	Invalid release information
+更新源	更新源	Update source
+检查更新与忽略指定版本	檢查更新與忽略指定版本	Check releases and ignore a selected version
+版本、参考项目与开源许可	版本、參考專案與開源許可	Version, credits and open-source licenses
+导出或导入全部设置	匯出或匯入全部設定	Export or import all settings
+弹幕处理数量、耗时与最近合并明细	彈幕處理數量、耗時與最近合併明細	Danmaku counts, processing time and recent merge details
+模块加载状态与运行日志	模組載入狀態與執行日誌	Module load status and runtime logs
+匹配选项或关键词：	匹配選項或關鍵詞：	Matched option or keyword: 
+搜索结果：	搜尋結果：	Search result: 
+请先返回开启“	請先返回開啟“	Go back and enable “
+”，再调整具体设置。	”，再調整具體設定。	” before editing these settings.
+ 条	 條	 entries
+超过 	超過 	Above 
+ 及以上	 及以上	 and above
+已忽略 	已忽略 	Ignored 
+ 的具体设置	 的具體設定	 detailed settings
+开启	開啟	Enable 
+ 后可设置	 後可設定	 to configure
+检查失败：	檢查失敗：	Check failed: 
+忽略 	忽略 	Ignore 
+无法读取许可声明：	無法讀取許可宣告：	Could not read license: 
+\n最近写入失败：	\n最近寫入失敗：	\nLast write failed: 
+导出失败：	匯出失敗：	Export failed: 
+无法导出：	無法匯出：	Could not export: 
+动态评论	動態評論	Dynamic comments
+框架：libxposed API 	框架：libxposed API 	Framework: libxposed API 
+弹幕接口：	彈幕介面：	Danmaku interface: 
+手势接口：	手勢介面：	Gesture interface: 
+已加载	已載入	Loaded
+未就绪	未就緒	Not ready
+模块正在加载	模組正在載入	Module is loading
+本地设置保存失败，请重试	本地設定儲存失敗，請重試	Could not save local settings; try again
+配置未能写入，请重试	配置未能寫入，請重試	Could not write configuration; try again
+模块设置保存失败，请重试	模組設定儲存失敗，請重試	Could not save module settings; try again
+配置不能超过 512 KB	配置不能超過 512 KB	Configuration must not exceed 512 KB
+文本规则格式无效	文字規則格式無效	Invalid text-rule format
+级	級	 level
+输入数字	輸入數字	Enter a number
+原生底栏具体设置	原生底欄具體設定	Native bottom bar settings
+悬浮底栏具体设置	懸浮底欄具體設定	Floating bottom bar settings
+长按倍速具体设置	長按倍速具體設定	Long-press speed settings
+全屏手势具体设置	全屏手勢具體設定	Fullscreen gesture settings
+粉丝勋章具体设置	粉絲勳章具體設定	Fan medal settings
+弹幕合并具体设置	彈幕合併具體設定	Danmaku merge settings
+评论过滤具体设置	評論過濾具體設定	Comment filter settings
+模块未确认保存，请重试	模組未確認儲存，請重試	The module did not confirm the save; try again
+隐藏桌面入口，仍可从 B 站设置进入	隱藏桌面入口，仍可從 B 站設定進入	Hides the launcher entry; settings remain accessible in Bilibili
+主界面与详情页上滑收起，下滑恢复	主介面與詳情頁上滑收起，下滑恢復	Swipe up to hide and down to restore on main and detail pages
+调整入口与顺序，关闭后恢复原排列	調整入口與順序，關閉後恢復原排列	Changes tabs and order; turning off restores the original layout
+单独配置悬浮入口与顺序	單獨設定懸浮入口與順序	Sets floating tabs and order independently
+主界面与详情页使用悬浮底栏，需 Android 13+	主介面與詳情頁使用懸浮底列，需 Android 13+	Floating bars on main and detail pages; requires Android 13+
+半透明模糊与折射，关闭后使用纯色	半透明模糊與折射，關閉後使用純色	Translucent blur and refraction; solid color when off
+背景延伸至小白条后，按钮保留安全距离	背景延伸至手勢列後，按鈕保留安全距離	Extends backgrounds behind the gesture bar, with safe button spacing
+视频与直播延伸至顶部，控件自动避让	影片與直播延伸至頂部，控制項自動避讓	Extends video and live backgrounds to the top, with controls inset
+提高状态栏图标对比度，关闭后透明	提高狀態列圖示對比度，關閉後透明	Improves status icon contrast; transparent when off
+在视频倍速菜单中加入 3.0 倍	在影片倍速選單中加入 3.0 倍	Adds 3.0x to the video speed menu
+长按加速，松手恢复原倍速	長按加速，放開恢復原倍速	Hold to speed up; release to restore the previous speed
+长按上滑锁定，再长按下滑恢复 1.0 倍；回滑撤销，退出视频清除	長按上滑鎖定，再長按下滑恢復 1.0 倍；回滑撤銷，離開影片清除	Hold and swipe up to lock; hold and swipe down to reset to 1.0x. Swipe back to cancel; leaving clears the lock
+在长按提示中显示当前临时倍数	在長按提示中顯示目前臨時倍數	Shows the current temporary speed in the hold hint
+时间显示到秒；一小时内保留原格式，今天省日期、今年省年份	時間顯示到秒；一小時內保留原格式，今天省日期、今年省年份	Shows seconds; keeps the original format within an hour, omits today's date and this year
+过滤视频、动态和楼中楼评论，免过滤条件优先	過濾影片、動態和樓中樓留言，免過濾條件優先	Filters video, dynamic and nested replies; exemptions take priority
+视频与横屏直播：上滑全屏，下滑退出；直播需禁止上下滑切房	影片與橫向直播：上滑全螢幕，下滑退出；直播需禁止上下滑切房	Video and landscape live: swipe up for fullscreen, down to exit; disable vertical room switching for live
+后台播放显示系统媒体卡片，可暂停与恢复	背景播放顯示系統媒體卡片，可暫停與恢復	Shows a system media card for background playback, with pause and resume
+禁止左滑入口，仍可点击打开更多直播	禁止左滑入口，仍可點選開啟更多直播	Blocks the left-swipe shortcut; tapping More live still works
+竖屏直播间顶部显示点赞入口	直向直播間頂部顯示按讚入口	Shows a like shortcut at the top of portrait live rooms
+点赞成功后重进直播间，更新勋章	按讚成功後重進直播間，更新勳章	Reopens the room after a successful like to refresh the medal
+跳过不足 6 字、数字或否定词不同的相似文本	跳過不足 6 字、數字或否定詞不同的相似文字	Skips similar text shorter than 6 characters or with different numbers or negations
+记录数量与耗时，重复请求重复计数	記錄數量與耗時，重複請求重複計數	Records counts and processing time; repeated requests count again
+需开启统计，保留最近响应的最多 20 组文本	需開啟統計，保留最近回應的最多 20 組文字	Requires statistics; keeps up to 20 merged groups from the latest response
+按作者 UID 精确匹配	依作者 UID 精確比對	Matches the author UID exactly
+昵称命中任一关键词或正则即过滤	暱稱符合任一關鍵字或正則即過濾	Filters nicknames matching any keyword or regex
+正文命中即过滤，支持 [笑哭] 等表情原文	內文符合即過濾，支援 [笑哭] 等表情原文	Filters matching text, including original emoji labels
+按提及的 AI 账号 UID 判断，普通回复前缀不计	依提及的 AI 帳號 UID 判斷，一般回覆前綴不計	Uses mentioned AI account UIDs; ordinary reply prefixes are excluded
+匹配已知 AI 账号 UID，不判断文字来源	比對已知 AI 帳號 UID，不判斷文字來源	Matches known AI account UIDs, without inferring text authorship
+识别带货链接与领券特征	辨識帶貨連結與領券特徵	Detects shopping links and coupon patterns
+识别 B 站及 Unicode 表情，保留图片与笔记	辨識 B 站及 Unicode 表情，保留圖片與筆記	Detects Bilibili and Unicode emoji; preserves pictures and notes
+仅过滤明确的默认头像非会员，信息未知则保留	僅過濾明確的預設頭像非會員，資訊未知則保留	Filters confirmed default-avatar non-members; preserves unknown cases
+仅含提及时过滤，保留正文、图片与笔记	僅含提及時過濾，保留內文、圖片與筆記	Filters mention-only comments; preserves text, pictures and notes
+过滤额外提及，普通回复前缀不计	過濾額外提及，一般回覆前綴不計	Filters extra mentions; ordinary reply prefixes are excluded
+过滤低于指定等级的作者，等级未知则保留	過濾低於指定等級的作者，等級未知則保留	Filters authors below the chosen level; preserves unknown levels
+名单中的用户免受所有过滤	名單中的使用者免受所有過濾	Exempts listed users from all filters
+保留主评论，内部回复仍独立过滤	保留主留言，內部回覆仍獨立過濾	Preserves root comments; replies are filtered independently
+保留回复，无法恢复已过滤的主评论	保留回覆，無法恢復已過濾的主留言	Preserves replies; cannot restore a filtered root comment
+按 UP 主 UID 识别，身份未知则不豁免	依 UP 主 UID 辨識，身分未知則不豁免	Uses the uploader UID; unknown identities are not exempted
+保留置顶主评论，回复仍独立过滤	保留置頂主留言，回覆仍獨立過濾	Preserves pinned root comments; replies are filtered independently
+保留含图片或笔记标记的评论	保留含圖片或筆記標記的留言	Preserves comments with pictures or note markers
+保留含链接的评论，不含搜索词跳转	保留含連結的留言，不含搜尋詞跳轉	Preserves comments with links; excludes search-term jumps
+版本 • 图标 • 项目信息	版本 • 圖示 • 專案資訊	Version • Icon • Project
+使用悬浮底栏时，原生入口配置暂不生效。	使用懸浮底列時，原生入口設定暫不生效。	Native tab settings apply when the floating bar is off.
+视频与横屏直播：中部	影片與橫向直播：中部	Video and landscape live: in the center, 
+上滑全屏，下滑退出	上滑全螢幕，下滑退出	swipe up for fullscreen, down to exit
+下滑全屏，上滑退出	下滑全螢幕，上滑退出	swipe down for fullscreen, up to exit
+；直播需禁止上下滑切房	；直播需禁止上下滑切房	; disable vertical room switching for live
+为哔哩哔哩 Android 客户端提供界面美化与功能增强。	為嗶哩嗶哩 Android 用戶端提供介面美化與功能增強。	Customize and extend the Bilibili Android app.
+如何进入模块设置	如何進入模組設定	How to open module settings
+首次使用时，在 LSPosed 中启用 BiliCharm，勾选哔哩哔哩并重启客户端。	首次使用時，在 LSPosed 中啟用 BiliCharm，勾選嗶哩嗶哩並重新啟動用戶端。	Enable BiliCharm in LSPosed, select Bilibili, then restart the app.
+哔哩哔哩 → 我的 → 设置 → BiliCharm	嗶哩嗶哩 → 我的 → 設定 → BiliCharm	Bilibili → My → Settings → BiliCharm
+打开模块设置	開啟模組設定	Open module settings
+版本 %s	版本 %s	Version %s
+GitHub 仓库	GitHub 儲存庫	GitHub repository
+未找到可打开仓库链接的应用	找不到可開啟儲存庫連結的應用程式	No app can open the repository link

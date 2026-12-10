@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.weinaoa.bilicharm
+
+import java.lang.reflect.Field
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+
+internal object StoryPlayerCompat {
+    data class Binding(val viewport: Method, val context: Field, val topIndex: Int) {
+        fun withoutSystemTop(values: Array<Any?>, nativeTop: Int): Array<Any?>? {
+            if (nativeTop <= 0 || values.size != viewport.parameterCount || values.getOrNull(topIndex) != nativeTop) {
+                return null
+            }
+            return values.copyOf().also { it[topIndex] = 0 }
+        }
+    }
+
+    fun resolve(viewport: Method, contextType: Class<*>): Binding {
+        val top = when (viewport.parameterCount) {
+            2 -> 1
+            5 -> 2
+            else -> throw NoSuchMethodException("Unsupported story viewport argument count")
+        }
+        if (Modifier.isStatic(viewport.modifiers) || viewport.returnType != Void.TYPE ||
+            viewport.parameterTypes.any { it != Int::class.javaPrimitiveType }) {
+            throw NoSuchMethodException("Unsupported story viewport signature")
+        }
+        val context = viewport.declaringClass.declaredFields.singleOrNull {
+            !Modifier.isStatic(it.modifiers) && contextType.isAssignableFrom(it.type)
+        } ?: throw NoSuchMethodException("Expected one context field for the story viewport")
+        context.isAccessible = true
+        viewport.isAccessible = true
+        return Binding(viewport, context, top)
+    }
+}

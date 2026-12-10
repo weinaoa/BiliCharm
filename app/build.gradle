@@ -1,0 +1,145 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.plugin.compose' }
+
+def releaseStorePath = providers.environmentVariable('BILICHARM_RELEASE_STORE_FILE').orNull
+def releaseStorePassword = providers.environmentVariable('BILICHARM_RELEASE_STORE_PASSWORD').orNull
+if (!releaseStorePath && !releaseStorePassword) {
+    def signingDirectory = new File(System.getProperty('user.home'), '.android/BiliCharm')
+    def signingProperties = new File(signingDirectory, 'release-signing.properties')
+    if (signingProperties.isFile()) {
+        def localSigning = new Properties()
+        signingProperties.withInputStream { localSigning.load(it) }
+        releaseStorePath = new File(signingDirectory, 'release.keystore').absolutePath
+        releaseStorePassword = localSigning.getProperty('storePassword')
+    }
+}
+def releaseKeystore = releaseStorePath ? rootProject.file(releaseStorePath) : null
+if ((releaseStorePath || releaseStorePassword) && (!releaseKeystore?.isFile() || !releaseStorePassword)) {
+    throw new GradleException('Release signing requires an existing keystore and its password.')
+}
+
+android {
+    namespace 'com.weinaoa.bilicharm'
+    buildFeatures { buildConfig true; compose true }
+    compileSdk 37
+    defaultConfig {
+        applicationId 'com.weinaoa.bilicharm'
+        minSdk 26
+        // Raise the target after verifying Android 16/17 window and settings behavior on-device.
+        //noinspection OldTargetApi
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile releaseKeystore
+                storeType 'PKCS12'
+                storePassword releaseStorePassword
+                keyAlias 'bilicharm-release'
+                keyPassword releaseStorePassword
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.findByName('release')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation('androidx.activity:activity-compose:1.13.0') {
+        exclude group: 'androidx.profileinstaller', module: 'profileinstaller'
+    }
+    implementation platform('androidx.compose:compose-bom:2025.01.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.material3:material3:1.5.0-alpha22'
+    // Revalidate the injected theme and vendored glass adapter when updating the UI stack.
+    //noinspection NewerVersionAvailable
+    implementation 'com.materialkolor:material-kolor:4.1.1'
+    //noinspection NewerVersionAvailable
+    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4-rc01'
+    //noinspection NewerVersionAvailable
+    implementation 'top.yukonga.miuix.kmp:miuix-preference-android:0.9.4-rc01'
+    //noinspection NewerVersionAvailable
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4-rc01'
+    //noinspection NewerVersionAvailable
+    implementation 'top.yukonga.miuix.kmp:miuix-icons-android:0.9.4-rc01'
+    //noinspection NewerVersionAvailable
+    implementation 'io.github.kyant0:shapes:1.2.0'
+    implementation('androidx.core:core:1.17.0') {
+        // An injected module does not need app-startup profile installation.
+        exclude group: 'androidx.profileinstaller', module: 'profileinstaller'
+    }
+    implementation 'androidx.core:core-ktx:1.18.0'
+    implementation 'org.luckypray:dexkit:2.3.1'
+    compileOnly files('libs/libxposed-api-102.0.0.jar')
+    testImplementation files('libs/libxposed-api-102.0.0.jar')
+    // JVM fixtures exercise the existing Android JSON coercion and serialization contract.
+    //noinspection NewerVersionAvailable
+    testImplementation 'org.json:json:20180813'
+}
+
+def legalAssetsDir = layout.buildDirectory.dir('generated/legal-assets')
+tasks.register('prepareLegalAssets', Sync) {
+    from(rootProject.file('LICENSE')) { into 'legal' }
+    into legalAssetsDir
+}
+android.sourceSets.main.assets.srcDir(legalAssetsDir.get().asFile)
+tasks.named('preBuild').configure { dependsOn 'prepareLegalAssets' }
+
+android.sourceSets.main.kotlin.directories.add(rootProject.file("third_party/miuix-glass/src/commonMain/kotlin").absolutePath)
+
+def checkClasses = ['com.weinaoa.bilicharm.MainContentSafeAreaTest', 'com.weinaoa.bilicharm.DetailInsetStateTest', 'com.weinaoa.bilicharm.LiveGesturePolicyTest', 'com.weinaoa.bilicharm.HookRuntimeTest', 'com.weinaoa.bilicharm.LiveMedalPlacementTest', 'com.weinaoa.bilicharm.SettingsSearchTest', 'com.weinaoa.bilicharm.NavigationTransitionTest', 'com.weinaoa.bilicharm.FloatingBarMetricsTest', 'com.weinaoa.bilicharm.BottomBarTest', 'com.weinaoa.bilicharm.SoftGlassTest', 'com.weinaoa.bilicharm.MainTabBarScrollTest', 'com.weinaoa.bilicharm.DetailBarScrollTest', 'com.weinaoa.bilicharm.ModernHookTest', 'SettingsDraftTest', 'CoreTest', 'ParityTest', 'GestureTest', 'PageSwipeTest', 'AirborneTest', 'HomeBarTest']
+checkClasses.add('com.weinaoa.bilicharm.FloatingActionStyleTest')
+checkClasses.add('com.weinaoa.bilicharm.DetailDockVisibilityTest')
+checkClasses.add('com.weinaoa.bilicharm.BottomSheetInsetStateTest')
+checkClasses.add('com.weinaoa.bilicharm.ComposeHomeMeasureScopeTest')
+checkClasses.add('com.weinaoa.bilicharm.MainBottomGeometryTest')
+checkClasses.add('com.weinaoa.bilicharm.StoryPlayerCompatTest')
+checkClasses.add('com.weinaoa.bilicharm.VideoInsetEdgesTest')
+
+checkClasses.add('com.weinaoa.bilicharm.NavigationTouchSequenceTest')
+checkClasses.add('com.weinaoa.bilicharm.PlayerSpeedTest')
+checkClasses.add('com.weinaoa.bilicharm.PlayerTipGeometryTest')
+checkClasses.add('com.weinaoa.bilicharm.DiagnosticJournalTest')
+checkClasses.add('com.weinaoa.bilicharm.NativePressGateTest')
+checkClasses.add('com.weinaoa.bilicharm.CommentTimeTest')
+checkClasses.add('com.weinaoa.bilicharm.NavigationParametersTest')
+checkClasses.add('com.weinaoa.bilicharm.NativeActionSelectionTest')
+checkClasses.add('com.weinaoa.bilicharm.MinePageStyleTest')
+checkClasses.add('com.weinaoa.bilicharm.SettingsPagesTest')
+checkClasses.add('com.weinaoa.bilicharm.CommentFilterTest')
+checkClasses.add('com.weinaoa.bilicharm.CommentKindsTest')
+checkClasses.add('com.weinaoa.bilicharm.CommentRecordTest')
+checkClasses.add('com.weinaoa.bilicharm.SettingsLocaleTest')
+checkClasses.add('com.weinaoa.bilicharm.ModuleUpdatePolicyTest')
+checkClasses.add('com.weinaoa.bilicharm.MediaIslandShareTest')
+checkClasses.add('com.weinaoa.bilicharm.SettingsSaveContractTest')
+
+// AGP supplies Kotlin/Java test outputs, resources and JVM-ready dependency jars.
+def debugTestFiles = files(providers.provider {
+    tasks.named('testDebugUnitTest', Test).get().classpath
+})
+def allJvmChecks = tasks.register('jvmChecks')
+checkClasses.each { className ->
+    def simpleName = className.substring(className.lastIndexOf('.') + 1)
+    def runCheck = tasks.register("check${simpleName}", JavaExec) {
+        mainClass = className
+        classpath = debugTestFiles
+    }
+    allJvmChecks.configure { dependsOn(runCheck) }
+}
