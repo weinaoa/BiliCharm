@@ -16,6 +16,9 @@ import java.util.*
  */
 class BiliSettingsHook {
     companion object {
+        private const val WIDE_PREFERENCES_FRAGMENT =
+            "com.bilibili.app.preferences.fragment.WideBiliPreferencesFragment"
+
         private val windows: MutableMap<Activity, WeakReference<InAppSettings>> = WeakHashMap()
 
         @JvmStatic private fun open(context: Context) {
@@ -51,16 +54,8 @@ class BiliSettingsHook {
             for (wide in listOf(false, true)) {
 
                 try {
-                    val entry = dex.method("preferences screen wide=$wide") {
-                        searchPackages("com.bilibili.app.preferences")
-                        matcher {
-                            name("onCreatePreferences"); paramTypes(Bundle::class.java, String::class.java); returnType("void")
-                            if (wide) declaredClass("com.bilibili.app.preferences.fragment.WideBiliPreferencesFragment")
-                            else usingStrings("user_agreement", "preferences.application_permissions")
-                        }
-                    }
-                    require(entry.invokes.any { it.name == "addPreferencesFromResource" })
-                    HookRuntime.hookMethod(entry.getMethodInstance(loader), object : MethodHook() {
+                    val target = findPreferencesMethod(dex, wide)
+                    HookRuntime.hookMethod(target, object : MethodHook() {
                         override fun afterHookedMethod(p: MethodHookParam) {
                             if (p.hasThrowable()) {
                                 return
@@ -111,6 +106,34 @@ class BiliSettingsHook {
             if ((installed == 0)) {
                 throw ClassNotFoundException("Bili preferences fragment")
             }
+        }
+
+        private fun findPreferencesMethod(dex: HostDex, wide: Boolean): Method {
+            val candidates = buildList {
+                dex.each { reader ->
+                    val matches = reader.findMethod {
+                        searchPackages("com.bilibili.app.preferences")
+                        matcher {
+                            name("onCreatePreferences")
+                            paramTypes(Bundle::class.java, String::class.java)
+                            returnType("void")
+                            if (wide) declaredClass(WIDE_PREFERENCES_FRAGMENT)
+                            else usingStrings("user_agreement", "preferences.application_permissions")
+                        }
+                    }
+                    // The wide screen can use the same preference keys as the phone screen.
+                    addAll(matches.filter { match ->
+                        (wide || match.className != WIDE_PREFERENCES_FRAGMENT) &&
+                            match.invokes.any { call ->
+                                call.name == "addPreferencesFromResource" &&
+                                    call.paramTypeNames == listOf("int") && call.returnTypeName == "void"
+                            }
+                    })
+                }
+            }
+            val target = candidates.singleOrNull()
+                ?: throw NoSuchMethodException("preferences screen wide=$wide: ${candidates.size} validated candidates")
+            return target.getMethodInstance(dex.loader)
         }
 
         @JvmStatic @Throws(Exception::class)
