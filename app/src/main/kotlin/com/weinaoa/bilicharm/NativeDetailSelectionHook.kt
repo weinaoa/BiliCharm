@@ -23,6 +23,32 @@ internal object NativeDetailSelectionHook {
     private val callbacks=WeakHashMap<View,Map<String,Callback>>()
     fun perform(owner: View, kind: String): Boolean = callbacks[owner]?.get(kind)?.perform() == true
 
+    fun accentReader(dex: HostDex, lookup: (Any, Any) -> Any?): ((Any) -> Int?)? = runCatching {
+        val loader = dex.loader
+        val local = checkNotNull(Class.forName("com.bilibili.compose.theme.BiliThemeKt", false, loader)
+            .getDeclaredMethod("getLocalColors").invoke(null))
+        val colors = dex.method("native theme color lookup") {
+            matcher {
+                declaredClass("com.bilibili.compose.theme.BiliColors")
+                paramTypes("java.lang.String")
+                returnType("long")
+            }
+        }
+        require(colors.usingFields.any { it.field.typeName == "java.util.Map" })
+        val namedColor = colors.getMethodInstance(loader)
+        val argb = Class.forName("androidx.compose.ui.graphics.ColorKt", false, loader).declaredMethods.single {
+            it.name.startsWith("toArgb-") && it.parameterTypes.toList() == listOf(Long::class.javaPrimitiveType) &&
+                it.returnType == Int::class.javaPrimitiveType
+        }
+        val read: (Any) -> Int? = { current ->
+            runCatching {
+                val palette = lookup(current, local)
+                argb.invoke(null, namedColor.invoke(palette, "Brand_pink")) as Int
+            }.getOrNull()
+        }
+        read
+    }.getOrNull()
+
     fun install(dex: HostDex) {
         val loader = dex.loader
         val composer=Class.forName("androidx.compose.runtime.Composer",false,loader)
@@ -32,28 +58,7 @@ internal object NativeDetailSelectionHook {
         val locals=composer.getMethod("getCurrentCompositionLocalMap")
         val getLocal=Class.forName("androidx.compose.runtime.CompositionLocalMap",false,loader).getMethod("get",localType)
         fun owner(current: Any): View? = getLocal.invoke(locals.invoke(current),localView) as? View
-        val accentReader=runCatching {
-            val local=Class.forName("com.bilibili.compose.theme.BiliThemeKt",false,loader).getDeclaredMethod("getLocalColors").invoke(null)
-            val colors = dex.method("native theme color lookup") {
-                matcher {
-                    declaredClass("com.bilibili.compose.theme.BiliColors")
-                    paramTypes("java.lang.String")
-                    returnType("long")
-                }
-            }
-            require(colors.usingFields.any { it.field.typeName == "java.util.Map" })
-            val namedColor = colors.getMethodInstance(loader)
-            val argb=Class.forName("androidx.compose.ui.graphics.ColorKt",false,loader).declaredMethods.single {
-                it.name.startsWith("toArgb-") && it.parameterTypes.toList()==listOf(Long::class.javaPrimitiveType) && it.returnType==Int::class.javaPrimitiveType
-            }
-            val read:(Any)->Int? = { current ->
-                runCatching {
-                    val palette = getLocal.invoke(locals.invoke(current), local)
-                    argb.invoke(null, namedColor.invoke(palette, "Brand_pink")) as Int
-                }.getOrNull()
-            }
-            read
-        }.getOrNull()
+        val accentReader = accentReader(dex) { current, local -> getLocal.invoke(locals.invoke(current), local) }
         var installed=0
         fun hook(label: String, body: () -> Unit) {
             runCatching { body() }

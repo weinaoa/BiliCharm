@@ -100,6 +100,8 @@ data class MiuixFloatingTabItem(
     val badge: String? = null,
     /** Optional live renderer for sources such as an app-owned LottieAnimationView. */
     val iconContent: (@Composable (selected: Boolean, tint: Color) -> Unit)? = null,
+    /** Override the shared foreground for both the icon and its label. */
+    val contentColor: Color = Color.Unspecified,
 )
 
 enum class MiuixFloatingTabLayout {
@@ -407,10 +409,8 @@ private fun FloatingTabItemContent(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val targetColor = when {
-        !item.enabled -> contentColor.copy(alpha = 0.22f)
-        else -> contentColor
-    }
+    val foreground = if (item.contentColor == Color.Unspecified) contentColor else item.contentColor
+    val targetColor = if (item.enabled) foreground else foreground.copy(alpha = 0.22f)
     val animatedContentColor by animateColorAsState(
         targetValue = targetColor,
         label = "floating_tab_content_color",

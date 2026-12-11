@@ -19,6 +19,7 @@ internal class ComposeOpusFloatingDock(
 ) {
     private var bounds: Rect? = null
     private var actions = emptyList<SoftDetailAction>()
+    private var selection: NativeActionSelection? = null
     private var lastRead = 0L
     private var overlay: FloatingDockOverlay? = null
     private var dock: SoftDetailDock? = null
@@ -29,6 +30,12 @@ internal class ComposeOpusFloatingDock(
     fun placed(region: Rect) {
         if (session.collapse > 0.01f || region.width() < source.width * .65f || region.height() <= 0) return
         bounds = region
+    }
+
+    fun updateSelection(value: NativeActionSelection?) {
+        if (selection == value) return
+        selection = value
+        lastRead = 0L
     }
 
     fun synchronize() {
@@ -80,7 +87,7 @@ internal class ComposeOpusFloatingDock(
     private fun readActions() {
         val region = bounds ?: return
         lastRead = SystemClock.uptimeMillis()
-        val entries = SoftDetailAction.read(source, region)
+        val entries = SoftDetailAction.read(source, region, selection)
         if (entries.isNotEmpty()) actions = entries
         CompatibilityDiagnostics.record("OPUS_FLOATING_ACTIONS verified=${entries.size}")
     }

@@ -162,13 +162,17 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
             val painter=pair?.let {
                 remember(it.selected,it.unselected,entry.selected) { BitmapPainter(if(entry.selected) it.selected else it.unselected) }
             } ?: remember { ColorPainter(Color.Transparent) }
+            val actionColor = if (entry.selected) {
+                Color(if (useNativeAccent) entry.selectedAccent ?: selectedColor else selectedColor)
+            } else Color.Unspecified
             MiuixFloatingTabItem(key=index.toString(),label=entry.label.ifBlank { kind },
                 selectedIcon=painter,unselectedIcon=painter,enabled=entry.enabled,
+                contentColor=actionColor,
                 iconContent={ _,tint ->
                     Icon(painter,null,Modifier.fillMaxSize().semantics {
                         contentDescription="$page"+"底栏："+kind
                         if(kind=="点赞" || kind=="收藏") stateDescription=if(entry.selected) "已选中" else "未选中"
-                    },tint=if(entry.selected) Color(if(useNativeAccent) entry.selectedAccent ?: selectedColor else selectedColor) else tint)
+                    },tint=tint)
                 })
         }
         HyperModifierNavigationHost(dark,effects,targetKey,insets,scene) { backdrop,bounds,height ->

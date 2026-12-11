@@ -70,6 +70,9 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         val padding = host.type("$foundation.WindowInsetsPaddingKt").getMethod("windowInsetsPadding", host.modifier, insetsType)
         val navigationPadding = host.type("${foundation}.WindowInsetsPadding_androidKt").getMethod("navigationBarsPadding", host.modifier)
         val render = entry.getMethodInstance(loader)
+        val readSelection = runCatching { resolveSelection(dex, render.parameterTypes.first()) }
+            .onFailure { HookRuntime.log("OPUS_FLOATING_SELECTION_UNAVAILABLE: $it") }.getOrNull()
+        val readAccent = if (readSelection != null) NativeDetailSelectionHook.accentReader(dex, host::local) else null
         val placement = if (Build.VERSION.SDK_INT >= 33) runCatching { ToolbarPlacement(host) }
             .onFailure { HookRuntime.log("OPUS_FLOATING_PLACEMENT_UNAVAILABLE: $it") }.getOrNull() else null
 
@@ -179,7 +182,8 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             val fraction = active.renderFraction()
             p.args[7] = (p.args[7] as Int) or 1
             if (!active.eligible || active.keyboard) return@around null
-            val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && settings.get().b("HOME_GLASS_BOTTOM_BAR")) {
+            val config = settings.get()
+            val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && config.b("HOME_GLASS_BOTTOM_BAR")) {
                 floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get).also {
                     floatingDocks.put(active, it)?.let { previous ->
                         placements.remove(previous)
@@ -187,6 +191,13 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     }
                 }
             } else null
+            if (Build.VERSION.SDK_INT >= 33 && floating != null && readSelection != null) {
+                floating.updateSelection(runCatching {
+                    readSelection(p.args[0]!!).copy(accent = if (config.s("HOME_GLASS_COLOR_MODE") == "theme") {
+                        readAccent?.invoke(p.args[6]!!)
+                    } else null)
+                }.onFailure { HookRuntime.log("OPUS_FLOATING_SELECTION_READ_FAILED: $it") }.getOrNull())
+            }
             val observer = if (Build.VERSION.SDK_INT >= 33 && floating != null && placement != null) {
                 placements.getOrPut(floating) { placement.callback(view, floating::placed) }
             } else null
@@ -240,6 +251,37 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         }
         docks = session
         return true
+    }
+
+    private fun resolveSelection(dex: HostDex, model: Class<*>): (Any) -> NativeActionSelection {
+        val description = dex.method("opus toolbar state description") {
+            matcher {
+                declaredClass(model)
+                name("toString")
+                paramCount(0)
+                returnType("java.lang.String")
+                usingStrings("BottomTabState(isLiked=", ", isFavorited=")
+            }
+        }
+        val fields = description.usingFields.filter {
+            it.usingType.isRead() && it.field.className == model.name && it.field.typeName == "boolean"
+        }.map { it.field.getFieldInstance(dex.loader).apply { isAccessible = true } }.distinct()
+        val create = model.getDeclaredConstructor().apply { isAccessible = true }
+        val markers = listOf("BottomTabState(isLiked=", ", isFavorited=")
+        fun readMarker(probe: Any, marker: String): Boolean {
+            val text = probe.toString().substringAfter(marker, "").substringBefore(',').substringBefore(')')
+            return text.toBooleanStrict()
+        }
+        // Verify each field with an isolated default model. Live reads use the two verified fields directly.
+        val baseline = create.newInstance()
+        val probes = fields.associateWith { field ->
+            create.newInstance().also { field.setBoolean(it, !field.getBoolean(it)) }
+        }
+        val (liked, favorited) = markers.map { marker ->
+            probes.entries.single { (_, probe) -> readMarker(probe, marker) != readMarker(baseline, marker) }.key
+        }
+        require(liked != favorited)
+        return { state -> NativeActionSelection(liked.getBoolean(state), favorited.getBoolean(state)) }
     }
 
     private fun resolveBody(dex: HostDex, paddingType: String, composerType: String): MethodData? {

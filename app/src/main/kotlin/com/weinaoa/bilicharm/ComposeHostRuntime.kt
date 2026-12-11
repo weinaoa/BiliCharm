@@ -28,7 +28,12 @@ internal class ComposeHostRuntime(private val loader: ClassLoader) {
     }
     private val consume by lazy { composer.getMethod("consume", type("androidx.compose.runtime.CompositionLocal")) }
 
-    fun view(owner: Any?): View? = consume.invoke(owner, localView) as? View
+    fun local(owner: Any?, key: Any?): Any? {
+        if (owner == null || key == null) return null
+        return consume.invoke(owner, key)
+    }
+
+    fun view(owner: Any?): View? = local(owner, localView) as? View
 
     inner class FloatState {
         private val handle = create.invoke(null, 0f, null, 2, null)

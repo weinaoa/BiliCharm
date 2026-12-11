@@ -46,7 +46,7 @@ internal data class SoftDetailAction(val owner: View, val provider: Accessibilit
             return SoftDetailAction(view, null, -1, Rect(at[0], at[1], at[0]+target.width, at[1]+target.height), label, target.isSelected, target.isEnabled)
         }
         @androidx.annotation.RequiresApi(33)
-        fun read(root: View, region: Rect? = null): List<SoftDetailAction> {
+        fun read(root: View, region: Rect? = null, selection: NativeActionSelection? = null): List<SoftDetailAction> {
             val out = ArrayList<SoftDetailAction>()
             val toolbars = mutableSetOf<List<SoftDetailAction>>()
             fun child(node: AccessibilityNodeInfo, i: Int) = ((Reflector.callMethod(node,"getChildId",i) as Number).toLong() shr 32).toInt()
@@ -103,7 +103,7 @@ internal data class SoftDetailAction(val owner: View, val provider: Accessibilit
             }
             val ordered=actions.sortedBy { it.bounds.left }
             return ordered.mapIndexed { index,action ->
-                val native=NativeDetailSelectionHook.states.get(action.owner)
+                val native=selection ?: NativeDetailSelectionHook.states.get(action.owner)
                 val selected=native?.resolve(index,ordered.size,action.selected) ?: action.selected
                 val kind=when {
                     ordered.size in 4..5 && index==ordered.lastIndex -> "like"
