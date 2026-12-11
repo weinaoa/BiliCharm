@@ -44,10 +44,13 @@ internal class ComposeDockSession(
     val hideOnScroll: Boolean get() = settings.get().b("HOME_HIDE_BOTTOM_BAR")
     val eligible: Boolean get() = activity.acceptsPortraitInsets()
     val keyboard: Boolean get() = activity.hasKeyboardInsets()
+    val collapse: Float get() = last
 
     fun observeList(list: Any?) {
         if (list != null) observedLists[list] = Unit
     }
+
+    fun observes(list: Any?): Boolean = list in observedLists
 
     fun attachedDock(): View? = dock?.takeIf { it.isAttachedToWindow && it.rootView === window }
 
@@ -63,12 +66,16 @@ internal class ComposeDockSession(
 
     fun measured(height: Int) { extent = height }
 
+    fun invalidateLayout() {
+        revision.update(++epoch)
+    }
+
     fun synchronize() {
         val next = DockGeometry(keyboard, immersive, dock?.height ?: 0, window.height, inset)
         if (!eligible || next.keyboard || !hideOnScroll) resetGesture()
         if (geometry != next) {
             geometry = next
-            revision.update(++epoch)
+            invalidateLayout()
         }
         updateTouchProtection()
     }
@@ -134,6 +141,8 @@ internal class ComposeDockSessions(
     host: ComposeHostRuntime,
     settings: Supplier<Config>,
     private val owners: Set<String>,
+    private val synchronizeDock: (ComposeDockSession) -> Unit = {},
+    private val releaseDock: (ComposeDockSession) -> Unit = {},
 ) : HookActivityLifecycle() {
     private val states = WeakHashMap<Activity, ComposeDockSession>()
     private val create = { activity: Activity -> ComposeDockSession(activity, host, settings) }
@@ -144,6 +153,7 @@ internal class ComposeDockSessions(
         override fun run() {
             val session = current ?: return
             session.synchronize()
+            synchronizeDock(session)
             handler.postDelayed(this, 100L)
         }
     }
@@ -170,7 +180,7 @@ internal class ComposeDockSessions(
 
     private fun activate(activity: Activity, start: Boolean) {
         val session = states.getOrPut(activity) { create(activity) }
-        if (current !== session) current?.pause()
+        if (current !== session) current?.let(::pause)
         current = session
         handler.removeCallbacks(tick)
         if (start) handler.post(tick)
@@ -181,7 +191,12 @@ internal class ComposeDockSessions(
             current = null
             handler.removeCallbacks(tick)
         }
-        states[activity]?.pause()
+        states[activity]?.let(::pause)
+    }
+
+    private fun pause(session: ComposeDockSession) {
+        session.pause()
+        releaseDock(session)
     }
 
     override fun onActivityDestroyed(activity: Activity) {

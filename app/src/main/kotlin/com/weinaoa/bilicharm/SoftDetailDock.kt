@@ -46,9 +46,10 @@ import com.kyant.shapes.Capsule
 import kotlin.math.roundToInt
 
 @androidx.annotation.RequiresApi(33)
-internal class SoftDetailDock(private val activity: Activity,private val source: ViewGroup,
+internal class SoftDetailDock(private val activity: Activity,private val source: View,
     private val destination: FrameLayout,private val dynamic: Boolean,
-    private val targetKey: String=if(dynamic) NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO) {
+    private val targetKey: String=if(dynamic) NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO,
+    private val composeActions: (() -> List<SoftDetailAction>)? = null) {
     val panel=FrameLayout(activity).apply { clipChildren=false;clipToPadding=false }
     val surface=View(activity).apply { alpha=0f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val compose=ComposeView(injectedComposeContext(activity))
@@ -82,7 +83,9 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
         compose.setParentCompositionContext(compose.createLifecycleAwareWindowRecomposer(lifecycle=owner.lifecycle))
         compose.setContent { Content() }
         refresh(true)
-        source.alpha=0f;source.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        if (composeActions == null) {
+            source.alpha=0f;source.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
         scene?.setActive(true)
     }
     fun layout(left: Int,right: Int,bottom: Int,parameters: SoftGlassParameters) {
@@ -111,7 +114,7 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     fun refresh(force: Boolean=false) {
         if(released || !force && SystemClock.uptimeMillis()-checked<400) return
         checked=SystemClock.uptimeMillis()
-        entries=if(dynamic) SoftDetailAction.read(source) else {
+        entries=if(dynamic) composeActions?.invoke() ?: SoftDetailAction.read(source) else {
             val input=find("input");val emotion=find("emotion")
             if(input==null || emotion==null) emptyList()
             else listOf(SoftDetailAction.forView(source,input,"写评论"),SoftDetailAction.forView(source,emotion,"表情"))
@@ -222,7 +225,9 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
         activity.window.decorView.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(backdropLayout)
         scene?.dispose();scene=null;backdropSource=null;GlassTouchRegions.clear(compose)
         compose.disposeComposition();owner.dispose();destination.removeView(panel)
-        if(source.alpha==0f) source.alpha=originalAlpha
-        source.importantForAccessibility=originalAccessibility
+        if (composeActions == null) {
+            if(source.alpha==0f) source.alpha=originalAlpha
+            source.importantForAccessibility=originalAccessibility
+        }
     }
 }

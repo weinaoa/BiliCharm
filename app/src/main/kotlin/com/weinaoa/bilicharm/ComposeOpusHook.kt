@@ -3,14 +3,25 @@ package com.weinaoa.bilicharm
 
 import android.app.Activity
 import android.app.Application
+import android.graphics.Rect
+import android.os.Build
+import android.view.View
+import androidx.compose.ui.graphics.Color
+import java.util.WeakHashMap
 import java.util.function.Supplier
+import org.luckypray.dexkit.result.MethodData
+import kotlin.math.roundToInt
 
 internal class ComposeOpusHook(private val settings: Supplier<Config>) {
     private var docks: ComposeDockSessions? = null
 
+    private data class Container(val immersive: Boolean, val hideBackground: Boolean, val floating: Boolean)
+    private data class BodyPadding(val original: Any, val bottom: Float)
+
     fun handlesNavigation(activity: Activity): Boolean = docks?.attachedDock(activity) != null
 
-    private class Layout(val session: ComposeDockSession, val fraction: Float, val inset: Int, val immersive: Boolean) {
+    private class Layout(val session: ComposeDockSession, val fraction: Float, val inset: Int, val immersive: Boolean,
+                         val floating: ComposeOpusFloatingDock?, val placement: Any?) {
         private var pendingPadding = true
 
         fun takePadding(): Boolean {
@@ -33,7 +44,23 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         } ?: return false
 
         val host = ComposeHostRuntime(loader)
-        val session = ComposeDockSessions(host, settings, setOf(COMPOSE_VERTEX))
+        val floatingDocks = WeakHashMap<ComposeDockSession, ComposeOpusFloatingDock>()
+        val placements = WeakHashMap<ComposeOpusFloatingDock, Any>()
+        val session = ComposeDockSessions(host, settings, setOf(COMPOSE_VERTEX),
+            synchronizeDock = { active ->
+                if (Build.VERSION.SDK_INT >= 33) floatingDocks[active]?.let { dock ->
+                    runCatching { dock.synchronize() }.onFailure {
+                        dock.release()
+                        CompatibilityDiagnostics.record("OPUS_FLOATING_BYPASS ${it.javaClass.simpleName}")
+                    }
+                }
+            },
+            releaseDock = { active ->
+                if (Build.VERSION.SDK_INT >= 33) floatingDocks.remove(active)?.let { dock ->
+                    placements.remove(dock)
+                    dock.release()
+                }
+            })
         val lists = ComposeLazyListBinding(host, dex)
         val motion = ComposeBarMotion(dex)
         val foundation = "androidx.compose.foundation.layout"
@@ -43,6 +70,8 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         val padding = host.type("$foundation.WindowInsetsPaddingKt").getMethod("windowInsetsPadding", host.modifier, insetsType)
         val navigationPadding = host.type("${foundation}.WindowInsetsPadding_androidKt").getMethod("navigationBarsPadding", host.modifier)
         val render = entry.getMethodInstance(loader)
+        val placement = if (Build.VERSION.SDK_INT >= 33) runCatching { ToolbarPlacement(host) }
+            .onFailure { HookRuntime.log("OPUS_FLOATING_PLACEMENT_UNAVAILABLE: $it") }.getOrNull() else null
 
         val opus = "kntr.app.following.opusDetail.ui.component"
         val pager = host.type("$opus.OpusNestPagerKt\$OpusNestPager\$pagerNestedScroll\$1\$1")
@@ -54,6 +83,90 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         }
         val preScroll = pager.getDeclaredMethod("onPreScroll-OzD1aCk", Long::class.javaPrimitiveType, Int::class.javaPrimitiveType)
         val layout = ComposeRenderScope<Layout>()
+        val shell = ComposeRenderScope<Container>()
+        val containerReady = runCatching {
+            val caller = entry.callers.singleOrNull { candidate ->
+                candidate.className.startsWith("kntr.app.following.opusDetail.ui.screen.") &&
+                    candidate.name == "invoke" && candidate.paramTypeNames == listOf("java.lang.Object", "java.lang.Object") &&
+                    candidate.invokes.any { it.name == navigationPadding.name && it.className == navigationPadding.declaringClass.name } &&
+                    candidate.invokes.any { it.className == "androidx.compose.foundation.BackgroundKt" }
+            } ?: return@runCatching false
+            val fill = caller.invokes.single { it.className == "androidx.compose.foundation.BackgroundKt" }
+                .getMethodInstance(loader)
+            require(fill.parameterTypes.first() == host.modifier && fill.returnType == host.modifier)
+            HookRuntime.hookMethod(caller.getMethodInstance(loader), shell.around { p ->
+                val active = session.current ?: return@around null
+                if (!active.eligible || active.keyboard || host.view(p.args[0])?.rootView !== active.window) return@around null
+                val fraction = active.renderFraction()
+                p.args[1] = (p.args[1] as Int) or 1
+                val floating = Build.VERSION.SDK_INT >= 33 && floatingDocks[active]?.replacesNative == true
+                Container(active.immersive, floating || active.immersive && active.hideOnScroll && fraction >= .999f, floating)
+            })
+            HookRuntime.hookMethod(fill, object : MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (layout.current() == null && shell.current()?.hideBackground == true) param.setResult(param.args.first())
+                }
+            })
+            runCatching {
+                val divider = caller.invokes.single {
+                    it.className == "androidx.compose.material3.DividerKt" && it.name.startsWith("HorizontalDivider-") &&
+                        it.paramTypeNames == listOf(host.modifier.name, "float", "long", host.composer.name, "int", "int") &&
+                        it.returnTypeName == "void"
+                }.getMethodInstance(loader)
+                HookRuntime.hookMethod(divider, object : MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (layout.current() != null || shell.current()?.floating != true) return
+                        // Keep the divider's Compose group and layout. Resolve the changed color again.
+                        param.args[2] = Color.Transparent.value.toLong()
+                        param.args[4] = (param.args[4] as Int) and (0b111 shl 7).inv()
+                        param.args[5] = (param.args[5] as Int) and (1 shl 2).inv()
+                    }
+                })
+            }.onFailure { HookRuntime.log("OPUS_FLOATING_DIVIDER_UNAVAILABLE: $it") }
+            true
+        }.onFailure { HookRuntime.log("OPUS_NAVIGATION_CONTAINER_UNAVAILABLE: $it") }.getOrDefault(false)
+        fun floatingHeight(active: ComposeDockSession): Int =
+            if (Build.VERSION.SDK_INT >= 33) floatingDocks[active]?.minimumHeight ?: 0 else 0
+        val paddingValues = runCatching { HostPaddingValues(host) }
+            .onFailure { HookRuntime.log("OPUS_NAVIGATION_PADDING_UNAVAILABLE: $it") }.getOrNull()
+        val body = if (containerReady && paddingValues != null) runCatching { resolveBody(dex, paddingValues.type.name, host.composer.name) }
+            .onFailure { HookRuntime.log("OPUS_BODY_PADDING_UNAVAILABLE: $it") }.getOrNull() else null
+        var extendsBody = false
+        val tailReady = containerReady && paddingValues != null && runCatching {
+            installScrollTail(host, dex, session, lists, paddingValues) { active ->
+                floatingHeight(active).takeIf { extendsBody } ?: 0
+            }
+        }.onFailure { HookRuntime.log("OPUS_NAVIGATION_SCROLL_TAIL_UNAVAILABLE: $it") }.getOrDefault(false)
+        if (tailReady && body != null) {
+            extendsBody = runCatching {
+                val content = body.invokes.single { it.isOpusBody(paddingValues.type.name, host.composer.name) }
+                val bodyPadding = content.invokes.single {
+                    it.className == "$foundation.PaddingKt" && it.name == "padding" &&
+                        it.paramTypeNames == listOf(host.modifier.name, paddingValues.type.name)
+                }.getMethodInstance(loader)
+                val bodyScope = ComposeRenderScope<BodyPadding>()
+                HookRuntime.hookMethod(body.getMethodInstance(loader), bodyScope.around { param ->
+                    val active = session.current ?: return@around null
+                    if (!active.eligible || active.keyboard || !settings.get().b("HOME_GLASS_BOTTOM_BAR") ||
+                        host.view(param.args[1])?.rootView !== active.window) return@around null
+                    active.renderFraction()
+                    if (floatingHeight(active) <= 0) return@around null
+                    val native = param.args[0]?.takeIf(paddingValues.type::isInstance) ?: return@around null
+                    val bottom = if (active.immersive) 0f else active.inset / active.activity.resources.displayMetrics.density
+                    BodyPadding(native, bottom)
+                })
+                // Keep the Scaffold lambda's arguments and dirty word intact. Only
+                // the body's layout modifier should see the replacement padding.
+                HookRuntime.hookMethod(bodyPadding, object : MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val request = bodyScope.current() ?: return
+                        if (param.args[1] !== request.original) return
+                        param.args[1] = paddingValues.changeBottom(request.original) { request.bottom }
+                    }
+                })
+                true
+            }.onFailure { HookRuntime.log("OPUS_BODY_PADDING_UNAVAILABLE: $it") }.getOrDefault(false)
+        }
         fun recordPager(instance: Any?) {
             val active = session.current ?: return
             active.observeList(listState.get(instance))
@@ -65,11 +178,27 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             active.bindDock(view)
             val fraction = active.renderFraction()
             p.args[7] = (p.args[7] as Int) or 1
-            if (active.eligible && !active.keyboard) Layout(active, fraction, active.inset, active.immersive) else null
+            if (!active.eligible || active.keyboard) return@around null
+            val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && settings.get().b("HOME_GLASS_BOTTOM_BAR")) {
+                floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get).also {
+                    floatingDocks.put(active, it)?.let { previous ->
+                        placements.remove(previous)
+                        previous.release()
+                    }
+                }
+            } else null
+            val observer = if (Build.VERSION.SDK_INT >= 33 && floating != null && placement != null) {
+                placements.getOrPut(floating) { placement.callback(view, floating::placed) }
+            } else null
+            Layout(active, fraction, active.inset, active.immersive, floating, observer)
         })
         HookRuntime.hookMethod(navigationPadding, object : MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
-                val request = layout.current() ?: return
+                val request = layout.current()
+                if (request == null) {
+                    if (!p.hasThrowable() && shell.current()?.immersive == true) p.setResult(p.args.first())
+                    return
+                }
                 if (p.hasThrowable() || !request.takePadding()) return
                 val dock = request.session
                 var modifier = p.result
@@ -77,7 +206,20 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     val bottomEdge = createInsets.invoke(null, 0, 0, 0, request.inset)
                     modifier = padding.invoke(null, p.args.first(), bottomEdge)
                 }
-                if (dock.hideOnScroll) modifier = motion.apply(modifier, request.fraction, request.inset, dock::measured)
+                val floating = request.floating
+                var minimumHeight = 0
+                if (Build.VERSION.SDK_INT >= 33 && floating != null && placement != null) {
+                    modifier = placement.observe(modifier, request.placement!!)
+                    if (floating.replacesNative) {
+                        minimumHeight = floating.minimumHeight
+                        modifier = placement.transparent(modifier)
+                    }
+                }
+                if (dock.hideOnScroll || minimumHeight > 0) {
+                    modifier = motion.apply(modifier, if (dock.hideOnScroll) request.fraction else 0f,
+                        if (request.immersive && tailReady) 0 else request.inset, minimumHeight, dock::measured)
+                }
+                CompatibilityDiagnostics.record("OPUS_NAVIGATION immersive=${request.immersive} inset=${request.inset} container=$containerReady tail=$tailReady body=$extendsBody")
                 p.setResult(modifier)
             }
         })
@@ -98,5 +240,103 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         }
         docks = session
         return true
+    }
+
+    private fun resolveBody(dex: HostDex, paddingType: String, composerType: String): MethodData? {
+        val matches = buildList {
+            dex.each { reader ->
+                addAll(reader.findMethod {
+                    searchPackages("kntr.app.following.opusDetail.ui.screen")
+                    matcher {
+                        name("invoke")
+                        paramTypes("java.lang.Object", "java.lang.Object", "java.lang.Object")
+                        returnType("java.lang.Object")
+                    }
+                }.filter { candidate -> candidate.invokes.any { it.isOpusBody(paddingType, composerType) } })
+            }
+        }
+        require(matches.size <= 1) { "Ambiguous Opus detail body: ${matches.size} candidates" }
+        return matches.singleOrNull()
+    }
+
+    private fun MethodData.isOpusBody(paddingType: String, composerType: String): Boolean =
+        className == "kntr.app.following.opusDetail.ui.screen.OpusDetailScreenKt" &&
+            paramTypeNames.takeLast(3) == listOf(paddingType, composerType, "int")
+
+    private fun installScrollTail(host: ComposeHostRuntime, dex: HostDex, sessions: ComposeDockSessions,
+                                  lists: ComposeLazyListBinding, paddingValues: HostPaddingValues,
+                                  floatingHeight: (ComposeDockSession) -> Int): Boolean {
+        val column = dex.optionalMethod("Opus lazy column") {
+            matcher {
+                declaredClass("androidx.compose.foundation.lazy.LazyDslKt")
+                name("LazyColumn")
+                paramTypes(listOf(host.modifier.name, lists.list.name, paddingValues.type.name, "boolean", null, null, null,
+                    "boolean", null, "kotlin.jvm.functions.Function1", host.composer.name, "int", "int"))
+                returnType("void")
+            }
+        }?.getMethodInstance(dex.loader) ?: return false
+        HookRuntime.hookMethod(column, object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val active = sessions.current ?: return
+                if (!active.eligible || active.keyboard || !active.observes(param.args[1])) return
+                val height = floatingHeight(active)
+                if (height <= 0 && (!active.immersive || !active.hideOnScroll)) return
+                if (host.view(param.args[10])?.rootView !== active.window) return
+                val collapse = if (active.hideOnScroll) active.renderFraction() else 0f
+                val safe = active.inset
+                val pixels = if (height > 0) {
+                    val covered = height * (1f - collapse) + safe * collapse
+                    covered - if (active.immersive) 0 else safe
+                } else safe * collapse
+                val tail = pixels / active.activity.resources.displayMetrics.density
+                if (tail <= 0f) return
+                val defaultMask = param.args[12] as Int
+                val native = param.args[2].takeUnless { defaultMask and 4 != 0 }
+                param.args[2] = paddingValues.changeBottom(native) { it + tail }
+                param.args[11] = (param.args[11] as Int) and (0b111 shl 7).inv()
+                param.args[12] = defaultMask and 4.inv()
+            }
+        })
+        return true
+    }
+
+    private class HostPaddingValues(host: ComposeHostRuntime) {
+        val type = host.type("androidx.compose.foundation.layout.PaddingValues")
+        private val methods = type.methods.associateBy { it.name }
+        private val bottom = methods.values.single { it.name.startsWith("calculateBottomPadding") && it.parameterCount == 0 }
+
+        fun changeBottom(native: Any?, update: (Float) -> Float): Any =
+            hostCallback(type, "BiliCharm Opus padding") { method, args ->
+                val value = native?.let { methods.getValue(method).invoke(it, *args) as Float } ?: 0f
+                if (method == bottom.name) update(value) else value
+            }
+    }
+
+    private class ToolbarPlacement(host: ComposeHostRuntime) {
+        private val function = host.type("kotlin.jvm.functions.Function1")
+        private val coordinates = host.type("androidx.compose.ui.layout.LayoutCoordinates")
+        private val rectangle = host.type("androidx.compose.ui.geometry.Rect")
+        private val observe = host.type("androidx.compose.ui.layout.OnGloballyPositionedModifierKt")
+            .getMethod("onGloballyPositioned", host.modifier, function)
+        private val bounds = host.type("androidx.compose.ui.layout.LayoutCoordinatesKt")
+            .getMethod("boundsInWindow", coordinates)
+        private val edges = listOf("getLeft", "getTop", "getRight", "getBottom").map(rectangle::getMethod)
+        private val alpha = host.type("androidx.compose.ui.draw.AlphaKt")
+            .getMethod("alpha", host.modifier, Float::class.javaPrimitiveType)
+        private val unit = host.type("kotlin.Unit").getField("INSTANCE").get(null)
+
+        fun callback(view: View, place: (Rect) -> Unit): Any = hostCallback(function, "BiliCharm Opus toolbar") { _, args ->
+            runCatching {
+                val rect = bounds.invoke(null, args[0])
+                val (left, top, right, bottom) = edges.map { (it.invoke(rect) as Float).roundToInt() }
+                val screen = IntArray(2).also(view::getLocationOnScreen)
+                val window = IntArray(2).also(view::getLocationInWindow)
+                place(Rect(left, top, right, bottom).apply { offset(screen[0] - window[0], screen[1] - window[1]) })
+            }.onFailure { CompatibilityDiagnostics.record("OPUS_FLOATING_BOUNDS_UNAVAILABLE ${it.javaClass.simpleName}") }
+            unit
+        }
+
+        fun observe(modifier: Any?, callback: Any): Any? = observe.invoke(null, modifier, callback)
+        fun transparent(modifier: Any?): Any? = alpha.invoke(null, modifier, 0f)
     }
 }

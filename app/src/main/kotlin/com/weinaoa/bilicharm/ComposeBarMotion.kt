@@ -72,13 +72,14 @@ internal class ComposeBarMotion(dex: HostDex) {
         return installLayout.invoke(null, modifier, callback)
     }
 
-    fun apply(base: Any?, fraction: Float, keepBottom: Int = 0, measured: (Int) -> Unit = {}): Any? {
+    fun apply(base: Any?, fraction: Float, keepBottom: Int = 0, minimumHeight: Int = 0,
+              measured: (Int) -> Unit = {}): Any? {
         val progress = fraction.coerceIn(0f, 1f)
         val clipped = clipViewport.invoke(null, rootModifier)
         val shaded = fade.invoke(null, clipped, HomeBarSync.opacity(progress))
         val outer = layout(shaded) {
             val child = measure()
-            val fullHeight = childHeight.invoke(child) as Int
+            val fullHeight = maxOf(childHeight.invoke(child) as Int, minimumHeight)
             measured(fullHeight)
             val frame = MainBottomGeometry.collapseFrame(fullHeight, keepBottom, progress)
             finish(child, frame.height, frame.childY)

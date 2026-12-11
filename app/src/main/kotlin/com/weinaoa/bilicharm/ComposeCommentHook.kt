@@ -50,7 +50,7 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                 val reserve = page.inset
                 if (page.hideOnScroll) {
                     val visibility = if (editing) 0f else collapse
-                    val localLayout = motion.apply(call.modifier, visibility, reserve, page::measured)
+                    val localLayout = motion.apply(call.modifier, visibility, reserve, measured = page::measured)
                     call.assign(4, localLayout)
                 }
                 if (page.immersive) {

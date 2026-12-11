@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.weinaoa.bilicharm
+
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import android.view.WindowInsets
+import androidx.annotation.RequiresApi
+import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets
+import kotlin.math.roundToInt
+
+/** Presents a Compose toolbar whose actions live in the page-wide AndroidComposeView. */
+@RequiresApi(33)
+internal class ComposeOpusFloatingDock(
+    private val session: ComposeDockSession,
+    val source: View,
+    private val settings: () -> Config,
+) {
+    private var bounds: Rect? = null
+    private var actions = emptyList<SoftDetailAction>()
+    private var lastRead = 0L
+    private var overlay: FloatingDockOverlay? = null
+    private var dock: SoftDetailDock? = null
+    var minimumHeight = 0
+        private set
+    val replacesNative: Boolean get() = dock != null
+
+    fun placed(region: Rect) {
+        if (session.collapse > 0.01f || region.width() < source.width * .65f || region.height() <= 0) return
+        bounds = region
+    }
+
+    fun synchronize() {
+        val activity = session.activity
+        val config = settings()
+        if (!config.b("HOME_GLASS_BOTTOM_BAR") || !session.eligible || !source.isAttachedToWindow) {
+            release()
+            return
+        }
+        val visible = !session.keyboard && session.window.hasWindowFocus()
+        if (visible && session.collapse <= .01f && SystemClock.uptimeMillis() - lastRead >= 360) {
+            readActions()
+        }
+        if (dock == null && visible && actions.isNotEmpty()) {
+            val host = FloatingDockOverlay(activity)
+            overlay = host
+            dock = SoftDetailDock(activity, source, host.content(), dynamic = true, composeActions = { actions })
+            session.invalidateLayout()
+        }
+        val host = overlay ?: return
+        val surface = dock ?: return
+        val windowInsets = session.window.rootWindowInsets
+        val safe = windowInsets?.let {
+            maxOf(it.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                it.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
+        } ?: 0
+        val sides = windowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val parameters = SoftGlassParameters.from(config)
+        val height = parameters.geometryFor(NavigationBarGeometryTargets.DYNAMIC).heightDp.takeIf { it > 0f } ?: 54f
+        val density = source.resources.displayMetrics.density
+        val reserve = (height * density).roundToInt() + NavigationHostMetrics.bottom(safe, parameters.lift, density)
+        if (reserve != minimumHeight) {
+            minimumHeight = reserve
+            session.invalidateLayout()
+        }
+        SoftGlassRuntime.update(config)
+        host.layout(safe, parameters.lift, height)
+        host.collapse(if (session.hideOnScroll) session.collapse else 0f)
+        host.visible(visible)
+        host.interactive(visible)
+        surface.layout(sides?.left ?: 0, sides?.right ?: 0, safe, parameters)
+        val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        surface.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
+            config.s("HOME_GLASS_COLOR_MODE") == "theme")
+        surface.sampling(visible && session.collapse < .999f)
+    }
+
+    private fun readActions() {
+        val region = bounds ?: return
+        lastRead = SystemClock.uptimeMillis()
+        val entries = SoftDetailAction.read(source, region)
+        if (entries.isNotEmpty()) actions = entries
+        CompatibilityDiagnostics.record("OPUS_FLOATING_ACTIONS verified=${entries.size}")
+    }
+
+    fun release() {
+        if (dock != null) {
+            dock?.release()
+            overlay?.release()
+            dock = null
+            overlay = null
+            minimumHeight = 0
+            session.invalidateLayout()
+        }
+        actions = emptyList()
+    }
+}
