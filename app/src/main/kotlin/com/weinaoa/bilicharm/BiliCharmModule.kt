@@ -142,6 +142,9 @@ class BiliCharmModule : XposedModule() {
         installAdapter("VIDEO_NATIVE_INSETS") { TheseusWindowInsetsHook(compatibility).install(dex) }
         installAdapter("COMPOSE_COMMENTS") { ComposeCommentHook(compatibility).install(application, dex) }
         installAdapter("COMPOSE_OPUS") { opusBottomDock.install(application, dex) }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && Application.getProcessName() == "${context.packageName}:web") {
+            installAdapter("COLUMN_FLOATING") { ColumnFloatingDockHook(compatibility).install(application, dex) }
+        }
         installAdapter("COMPOSE_HOME") {
             ComposeHomeHook.install(dex) && ComposeHomeScroll(compatibility).install(application)
         }

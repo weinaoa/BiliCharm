@@ -87,9 +87,11 @@ internal class ComposeBarMotion(dex: HostDex) {
         return append.invoke(outer, base)
     }
 
-    fun reserveSpace(base: Any, bottomDp: Float): Any? {
+    fun reserveSpace(base: Any, bottomDp: Float): Any? = reserveSpace(base) { bottomDp }
+
+    fun reserveSpace(base: Any, bottomDp: () -> Float): Any? {
         val spacer = layout(rootModifier) {
-            val bottom = (bottomDp * (pixelsPerDp.invoke(scope) as Float)).roundToInt().coerceAtLeast(0)
+            val bottom = (bottomDp() * (pixelsPerDp.invoke(scope) as Float)).roundToInt().coerceAtLeast(0)
             val child = measure(roomForChild.invoke(null, limits, 0, -bottom) as Long)
             val height = childHeight.invoke(child) as Int
             val requested = height + bottom.coerceAtMost(Int.MAX_VALUE - height)

@@ -49,7 +49,8 @@ import kotlin.math.roundToInt
 internal class SoftDetailDock(private val activity: Activity,private val source: View,
     private val destination: FrameLayout,private val dynamic: Boolean,
     private val targetKey: String=if(dynamic) NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO,
-    private val composeActions: (() -> List<SoftDetailAction>)? = null) {
+    private val composeActions: (() -> List<SoftDetailAction>)? = null,
+    private val page: String=if(dynamic) "动态" else "视频") {
     val panel=FrameLayout(activity).apply { clipChildren=false;clipToPadding=false }
     val surface=View(activity).apply { alpha=0f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val compose=ComposeView(injectedComposeContext(activity))
@@ -71,7 +72,6 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     private var useNativeAccent by mutableStateOf(false)
     private var checked=0L
     private var released=false
-    private val page get()=if(targetKey==NavigationBarGeometryTargets.DYNAMIC) "动态" else "视频"
     init {
         updateBackdrop()
         activity.window.decorView.viewTreeObserver.addOnGlobalLayoutListener(backdropLayout)

@@ -20,11 +20,13 @@ internal const val UNITED_PLAYLIST = "com.bilibili.ship.theseus.playlist.UnitedP
 internal class ComposeDockSession(
     val activity: Activity,
     host: ComposeHostRuntime,
-    private val settings: Supplier<Config>
+    private val settings: Supplier<Config>,
+    private val onCollapse: (ComposeDockSession, Float) -> Unit,
 ) {
     private data class DockGeometry(val keyboard: Boolean, val immersive: Boolean, val viewHeight: Int, val windowHeight: Int, val overlap: Int)
 
     private val reveal = host.FloatState()
+    private val collapsed = host.FloatState()
     private val revision = host.FloatState()
     private val defaultBarHeight = (46f * activity.resources.displayMetrics.density).roundToInt()
     private val listScroll = TouchedListScroll(ViewConfiguration.get(activity).scaledTouchSlop)
@@ -59,9 +61,13 @@ internal class ComposeDockSession(
         updateTouchProtection()
     }
 
-    fun renderFraction(): Float {
+    fun observeLayout() {
         revision.read()
-        return reveal.read()
+    }
+
+    fun renderFraction(onlyEndpoints: Boolean = false): Float {
+        observeLayout()
+        return if (onlyEndpoints) collapsed.read() else reveal.read()
     }
 
     fun measured(height: Int) { extent = height }
@@ -120,6 +126,8 @@ internal class ComposeDockSession(
         if (kotlin.math.abs(last - fraction) < .0001f) return
         last = fraction
         reveal.update(fraction)
+        collapsed.update(if (fraction >= .999f) 1f else 0f)
+        onCollapse(this, fraction)
         updateTouchProtection()
     }
 
@@ -143,9 +151,10 @@ internal class ComposeDockSessions(
     private val owners: Set<String>,
     private val synchronizeDock: (ComposeDockSession) -> Unit = {},
     private val releaseDock: (ComposeDockSession) -> Unit = {},
+    onCollapse: (ComposeDockSession, Float) -> Unit = { _, _ -> },
 ) : HookActivityLifecycle() {
     private val states = WeakHashMap<Activity, ComposeDockSession>()
-    private val create = { activity: Activity -> ComposeDockSession(activity, host, settings) }
+    private val create = { activity: Activity -> ComposeDockSession(activity, host, settings, onCollapse) }
     private val handler = Handler(Looper.getMainLooper())
     var current: ComposeDockSession? = null
         private set

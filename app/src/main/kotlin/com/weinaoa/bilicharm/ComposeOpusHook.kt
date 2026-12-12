@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Application
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.graphics.Color
 import java.util.WeakHashMap
@@ -16,7 +17,8 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
     private var docks: ComposeDockSessions? = null
 
     private data class Container(val immersive: Boolean, val hideBackground: Boolean, val floating: Boolean)
-    private data class BodyPadding(val original: Any, val bottom: Float)
+    private class BodyPadding(val original: Any, val bottom: Float?, val windowPage: View?,
+                              val hideCatalog: Boolean, var catalogHeight: Float)
 
     fun handlesNavigation(activity: Activity): Boolean = docks?.attachedDock(activity) != null
 
@@ -46,6 +48,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         val host = ComposeHostRuntime(loader)
         val floatingDocks = WeakHashMap<ComposeDockSession, ComposeOpusFloatingDock>()
         val placements = WeakHashMap<ComposeOpusFloatingDock, Any>()
+        val catalogPending = WeakHashMap<ComposeDockSession, Long>()
         val session = ComposeDockSessions(host, settings, setOf(COMPOSE_VERTEX),
             synchronizeDock = { active ->
                 if (Build.VERSION.SDK_INT >= 33) floatingDocks[active]?.let { dock ->
@@ -54,12 +57,23 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                         CompatibilityDiagnostics.record("OPUS_FLOATING_BYPASS ${it.javaClass.simpleName}")
                     }
                 }
+                val deadline = catalogPending[active]
+                if (deadline != null && deadline != 0L &&
+                    (SystemClock.uptimeMillis() >= deadline ||
+                        Build.VERSION.SDK_INT >= 33 && floatingDocks[active]?.hasPlacedDock == true)) {
+                    catalogPending[active] = 0L
+                    active.invalidateLayout()
+                }
             },
             releaseDock = { active ->
+                catalogPending.remove(active)
                 if (Build.VERSION.SDK_INT >= 33) floatingDocks.remove(active)?.let { dock ->
                     placements.remove(dock)
                     dock.release()
                 }
+            },
+            onCollapse = { active, fraction ->
+                if (Build.VERSION.SDK_INT >= 33) floatingDocks[active]?.move(fraction)
             })
         val lists = ComposeLazyListBinding(host, dex)
         val motion = ComposeBarMotion(dex)
@@ -100,9 +114,9 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             HookRuntime.hookMethod(caller.getMethodInstance(loader), shell.around { p ->
                 val active = session.current ?: return@around null
                 if (!active.eligible || active.keyboard || host.view(p.args[0])?.rootView !== active.window) return@around null
-                val fraction = active.renderFraction()
-                p.args[1] = (p.args[1] as Int) or 1
                 val floating = Build.VERSION.SDK_INT >= 33 && floatingDocks[active]?.replacesNative == true
+                val fraction = active.renderFraction(onlyEndpoints = true)
+                p.args[1] = (p.args[1] as Int) or 1
                 Container(active.immersive, floating || active.immersive && active.hideOnScroll && fraction >= .999f, floating)
             })
             HookRuntime.hookMethod(fill, object : MethodHook() {
@@ -150,13 +164,22 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                 val bodyScope = ComposeRenderScope<BodyPadding>()
                 HookRuntime.hookMethod(body.getMethodInstance(loader), bodyScope.around { param ->
                     val active = session.current ?: return@around null
-                    if (!active.eligible || active.keyboard || !settings.get().b("HOME_GLASS_BOTTOM_BAR") ||
-                        host.view(param.args[1])?.rootView !== active.window) return@around null
-                    active.renderFraction()
-                    if (floatingHeight(active) <= 0) return@around null
+                    val config = settings.get()
+                    if (Build.VERSION.SDK_INT < 33 || placement == null || !active.eligible ||
+                        !config.b("HOME_GLASS_BOTTOM_BAR")) return@around null
+                    val view = host.view(param.args[1])?.takeIf { it.rootView === active.window } ?: return@around null
+                    active.observeLayout()
+                    if (active.keyboard) return@around null
                     val native = param.args[0]?.takeIf(paddingValues.type::isInstance) ?: return@around null
-                    val bottom = if (active.immersive) 0f else active.inset / active.activity.resources.displayMetrics.density
-                    BodyPadding(native, bottom)
+                    val density = active.activity.resources.displayMetrics.density
+                    val bottom = if (floatingHeight(active) <= 0) null else if (active.immersive) 0f else active.inset / density
+                    // Position the catalogue for the expanded dock from the first composition.
+                    // The native Scaffold and the extended body reserve different amounts below it.
+                    val planned = ComposeOpusFloatingDock.plannedHeight(active.window, config) / density
+                    // Leave the transient native layout unpainted while the floating layer is being measured.
+                    // A host that cannot bind a floating toolbar must still expose its catalogue.
+                    val hideCatalog = catalogPending.getOrPut(active) { SystemClock.uptimeMillis() + 1200L } != 0L
+                    BodyPadding(native, bottom, windowPage(view, active.window), hideCatalog, planned)
                 })
                 // Keep the Scaffold lambda's arguments and dirty word intact. Only
                 // the body's layout modifier should see the replacement padding.
@@ -164,9 +187,41 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val request = bodyScope.current() ?: return
                         if (param.args[1] !== request.original) return
-                        param.args[1] = paddingValues.changeBottom(request.original) { request.bottom }
+                        val bottom = request.bottom ?: return
+                        param.args[1] = paddingValues.changeBottom(request.original) { bottom }
                     }
                 })
+                runCatching {
+                    val calls = content.invokes
+                    require(calls.any { it.className == "androidx.compose.ui.Alignment\$Companion" && it.name == "getBottomEnd" })
+                    require(calls.any { it.paramTypeNames.contains("kntr.app.following.opusDetail.core.model.CatalogInitialTab") })
+                    val edgePadding = calls.distinctBy { it.descriptor }.single {
+                        it.className == "$foundation.PaddingKt" && it.name.startsWith("padding-") &&
+                            it.name.endsWith("\$default") &&
+                            it.paramTypeNames == listOf(host.modifier.name, "float", "float", "float", "float", "int", "java.lang.Object")
+                    }.getMethodInstance(loader)
+                    HookRuntime.hookMethod(edgePadding, object : MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            val request = bodyScope.current() ?: return
+                            // The catalogue column uses bottom-only padding in the detail body.
+                            if (param.args[5] != 0b0111 || request.catalogHeight <= 0f || param.hasThrowable()) return
+                            val modifier = param.result ?: return
+                            val planned = request.catalogHeight
+                            request.catalogHeight = 0f
+                            // The Scaffold sets its bottom padding during measurement.
+                            val positioned = motion.reserveSpace(modifier) {
+                                val below = request.bottom ?: paddingValues.bottomOf(request.original)
+                                // The fallback page can also hold navigation padding until
+                                // the Compose toolbar claims the window's insets.
+                                val windowPadding = request.windowPage?.let { page ->
+                                    page.paddingBottom / page.resources.displayMetrics.density
+                                } ?: 0f
+                                (planned - below - windowPadding).coerceAtLeast(0f)
+                            }
+                            param.setResult(if (request.hideCatalog) placement?.transparent(positioned) ?: positioned else positioned)
+                        }
+                    })
+                }.onFailure { HookRuntime.log("OPUS_FLOATING_CATALOG_UNAVAILABLE: $it") }
                 true
             }.onFailure { HookRuntime.log("OPUS_BODY_PADDING_UNAVAILABLE: $it") }.getOrDefault(false)
         }
@@ -179,7 +234,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             val active = session.current ?: return@around null
             val view = host.view(p.args[6])?.takeIf { it.rootView === active.window } ?: return@around null
             active.bindDock(view)
-            val fraction = active.renderFraction()
+            active.observeLayout()
             p.args[7] = (p.args[7] as Int) or 1
             if (!active.eligible || active.keyboard) return@around null
             val config = settings.get()
@@ -201,6 +256,10 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             val observer = if (Build.VERSION.SDK_INT >= 33 && floating != null && placement != null) {
                 placements.getOrPut(floating) { placement.callback(view, floating::placed) }
             } else null
+            // The floating layer follows the gesture directly. The transparent
+            // native strip only changes layout at the endpoints of that motion.
+            val floatingLayout = Build.VERSION.SDK_INT >= 33 && floating?.replacesNative == true && extendsBody
+            val fraction = active.renderFraction(onlyEndpoints = floatingLayout)
             Layout(active, fraction, active.inset, active.immersive, floating, observer)
         })
         HookRuntime.hookMethod(navigationPadding, object : MethodHook() {
@@ -301,6 +360,16 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         return matches.singleOrNull()
     }
 
+    private fun windowPage(view: View, window: View): View? {
+        val content = window.findViewById<View>(android.R.id.content) ?: return null
+        var page = view
+        while (true) {
+            val parent = page.parent as? View ?: return null
+            if (parent === content) return page
+            page = parent
+        }
+    }
+
     private fun MethodData.isOpusBody(paddingType: String, composerType: String): Boolean =
         className == "kntr.app.following.opusDetail.ui.screen.OpusDetailScreenKt" &&
             paramTypeNames.takeLast(3) == listOf(paddingType, composerType, "int")
@@ -324,7 +393,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                 val height = floatingHeight(active)
                 if (height <= 0 && (!active.immersive || !active.hideOnScroll)) return
                 if (host.view(param.args[10])?.rootView !== active.window) return
-                val collapse = if (active.hideOnScroll) active.renderFraction() else 0f
+                val collapse = if (active.hideOnScroll) active.renderFraction(onlyEndpoints = height > 0) else 0f
                 val safe = active.inset
                 val pixels = if (height > 0) {
                     val covered = height * (1f - collapse) + safe * collapse
@@ -346,6 +415,8 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         val type = host.type("androidx.compose.foundation.layout.PaddingValues")
         private val methods = type.methods.associateBy { it.name }
         private val bottom = methods.values.single { it.name.startsWith("calculateBottomPadding") && it.parameterCount == 0 }
+
+        fun bottomOf(native: Any): Float = bottom.invoke(native) as Float
 
         fun changeBottom(native: Any?, update: (Float) -> Float): Any =
             hostCallback(type, "BiliCharm Opus padding") { method, args ->

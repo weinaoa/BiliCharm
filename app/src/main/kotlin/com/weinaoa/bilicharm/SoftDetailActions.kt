@@ -10,9 +10,10 @@ import java.util.ArrayList
 /** Version-independent accessibility boundary; all business actions remain in the host. */
 internal data class SoftDetailAction(val owner: View, val provider: AccessibilityNodeProvider?, val id: Int,
     val bounds: Rect, val label: String, val selected: Boolean, val enabled: Boolean,
-    val nativeAction: String? = null, val selectedAccent: Int? = null) {
+    val nativeAction: String? = null, val selectedAccent: Int? = null, val click: (() -> Unit)? = null) {
     fun perform() {
         if (!enabled || !owner.isAttachedToWindow) return
+        click?.let { it(); return }
         if (nativeAction?.let { NativeDetailSelectionHook.perform(owner,it) } == true) return
         if (provider?.performAction(id, AccessibilityNodeInfo.ACTION_CLICK, null) == true) return
         val at = IntArray(2); owner.getLocationOnScreen(at)

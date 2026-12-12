@@ -8,7 +8,6 @@ import android.view.View
 import android.view.WindowInsets
 import androidx.annotation.RequiresApi
 import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets
-import kotlin.math.roundToInt
 
 /** Presents a Compose toolbar whose actions live in the page-wide AndroidComposeView. */
 @RequiresApi(33)
@@ -26,6 +25,12 @@ internal class ComposeOpusFloatingDock(
     var minimumHeight = 0
         private set
     val replacesNative: Boolean get() = dock != null
+    val hasPlacedDock: Boolean
+        get() = overlay?.surface()?.let { it.isLaidOut && !it.isLayoutRequested } == true
+
+    fun move(fraction: Float) {
+        overlay?.collapse(fraction)
+    }
 
     fun placed(region: Rect) {
         if (session.collapse > 0.01f || region.width() < source.width * .65f || region.height() <= 0) return
@@ -66,7 +71,7 @@ internal class ComposeOpusFloatingDock(
         val parameters = SoftGlassParameters.from(config)
         val height = parameters.geometryFor(NavigationBarGeometryTargets.DYNAMIC).heightDp.takeIf { it > 0f } ?: 54f
         val density = source.resources.displayMetrics.density
-        val reserve = (height * density).roundToInt() + NavigationHostMetrics.bottom(safe, parameters.lift, density)
+        val reserve = NavigationHostMetrics.controlsHeight(height, safe, parameters.lift, density)
         if (reserve != minimumHeight) {
             minimumHeight = reserve
             session.invalidateLayout()
@@ -102,5 +107,17 @@ internal class ComposeOpusFloatingDock(
             session.invalidateLayout()
         }
         actions = emptyList()
+    }
+
+    companion object {
+        fun plannedHeight(window: View, config: Config): Int {
+            val safe = window.rootWindowInsets?.let {
+                maxOf(it.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                    it.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
+            } ?: 0
+            val parameters = SoftGlassParameters.from(config)
+            val height = parameters.geometryFor(NavigationBarGeometryTargets.DYNAMIC).heightDp.takeIf { it > 0f } ?: 54f
+            return NavigationHostMetrics.controlsHeight(height, safe, parameters.lift, window.resources.displayMetrics.density)
+        }
     }
 }

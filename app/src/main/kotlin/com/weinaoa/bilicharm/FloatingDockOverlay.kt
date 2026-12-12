@@ -41,13 +41,26 @@ class FloatingDockOverlay(private val activity: Activity) {
             attached = true
         } else if (overlayHeight != height) {
             root.layoutParams = FrameLayout.LayoutParams(-1,height,Gravity.BOTTOM)
-        }
+        } else return
         overlayHeight = height
         sync()
     }
-    fun collapse(value: Float) { fraction = value.coerceIn(0f, 1f); sync() }
-    fun visible(value: Boolean) { requestedVisible = value; sync() }
-    fun interactive(value: Boolean) { requestedInteractive = value; sync() }
+    fun collapse(value: Float) {
+        val next = value.coerceIn(0f, 1f)
+        if (fraction == next) return
+        fraction = next
+        sync()
+    }
+    fun visible(value: Boolean) {
+        if (requestedVisible == value) return
+        requestedVisible = value
+        sync()
+    }
+    fun interactive(value: Boolean) {
+        if (requestedInteractive == value) return
+        requestedInteractive = value
+        sync()
+    }
     fun isVisible() = root.visibility == View.VISIBLE
     private fun sync() {
         val shown = requestedVisible && fraction < .999f

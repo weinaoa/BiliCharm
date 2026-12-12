@@ -11,7 +11,9 @@ internal object NavigationHostMetrics {
     const val BOTTOM_GAP_DP=4f
     val defaultHeight get()=MiuixFloatingTabBarDefaults.Height.value
     fun height(height: Float,safe: Int,lift: Float,density: Float)=
-        (height*density).roundToInt()+(SHADOW_TOP_DP*density).roundToInt()+bottom(safe,lift,density)
+        controlsHeight(height,safe,lift,density)+(SHADOW_TOP_DP*density).roundToInt()
+    fun controlsHeight(height: Float,safe: Int,lift: Float,density: Float)=
+        (height*density).roundToInt()+bottom(safe,lift,density)
     fun bottom(safe: Int,lift: Float,density: Float)=safe+((BOTTOM_GAP_DP+lift)*density).roundToInt()
     // A weighted parent may remain wider than upstream's centered width cap.
     // Only the glass body, excluding its start padding, owns host-window input.

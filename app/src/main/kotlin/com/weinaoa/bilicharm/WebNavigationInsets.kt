@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.core.net.toUri
 import java.lang.reflect.Proxy
 import org.json.JSONObject
@@ -15,7 +16,8 @@ import org.json.JSONObject
 internal class WebNavigationInsets private constructor(private val activity: Activity, private val page: Page) {
     private enum class Page(val host: String, val path: String, val diagnostic: String) {
         LiveFollowing("live.bilibili.com", "/p/html/live-app-my-focus/index.html", "LIVE_WEB_EDGE"),
-        NewFans("www.bilibili.com", "/h5/follow/newFans", "NEW_FANS_WEB_EDGE");
+        NewFans("www.bilibili.com", "/h5/follow/newFans", "NEW_FANS_WEB_EDGE"),
+        Column("www.bilibili.com", "/read/native", "COLUMN_WEB_EDGE");
 
         fun matches(uri: Uri?): Boolean = uri?.scheme == "https" && uri.host == host && uri.path == path
     }
@@ -35,9 +37,11 @@ internal class WebNavigationInsets private constructor(private val activity: Act
     fun color(): Int? = color
 
     fun findView(content: View): View? {
+        if (page == Page.Column) return ColumnReaderPage.find(activity, content)
         val candidate = when (page) {
             Page.LiveFollowing -> runCatching { Reflector.callMethod(activity, "getLiveWeb") as? View }.getOrNull()
             Page.NewFans -> if (webViewId > 0) content.findViewById<View>(webViewId) else null
+            Page.Column -> null
         } ?: return null
         val url = runCatching { Reflector.callMethod(candidate, "getUrl") as? String }.getOrNull() ?: return null
         return candidate.takeIf { page.matches(url.toUri()) && javascriptMethod(it) != null }
@@ -76,7 +80,8 @@ internal class WebNavigationInsets private constructor(private val activity: Act
             val location = IntArray(2)
             candidate.getLocationOnScreen(location)
             val geometry = "${location[1]}..${location[1] + candidate.height}/${activity.window.decorView.height}"
-            evaluate(candidate, script(inset.toFloat() / activity.resources.displayMetrics.density)) { value ->
+            val dp = inset.toFloat() / activity.resources.displayMetrics.density
+            evaluate(candidate, if (page == Page.Column) columnScript(dp) else script(dp)) { value ->
                 if (token != generation || web !== candidate) return@evaluate
                 try {
                     val json = JSONObject(value)
@@ -115,6 +120,11 @@ internal class WebNavigationInsets private constructor(private val activity: Act
     }
 
     private fun evaluate(view: View, script: String, result: (String) -> Unit) {
+        if (view is WebView) {
+            try { view.evaluateJavascript(script) { result(it) } }
+            catch (e: RuntimeException) { HookRuntime.log("[BiliCharm] WEB_SCRIPT_BYPASS ${e.javaClass.simpleName}") }
+            return
+        }
         val method = javascriptMethod(view) ?: return
         val type = method.parameterTypes[1]
         val callback = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, called, args ->
@@ -135,6 +145,38 @@ internal class WebNavigationInsets private constructor(private val activity: Act
             it.parameterTypes[0] == String::class.java &&
             it.parameterTypes[1].name == "com.bilibili.app.comm.bhwebview.api.interfaces.ValueCallback"
     }
+
+    private fun columnScript(dp: Float): String = """
+        (() => {
+            if (location.origin !== 'https://www.bilibili.com' || location.pathname !== '/read/native' || !document.body) return null;
+            let state = window.__bilicharmWebInsets;
+            if (!state) {
+                const style = document.createElement('style');
+                style.textContent =
+                    '.outside-tabbar-box > #read-tabbar{padding-bottom:var(--bilicharm-column-nav)!important}' +
+                    '#read-list-main .read-list-btn{translate:0 calc(var(--bilicharm-catalog-offset,0px) - var(--bilicharm-column-nav,0px))}';
+                const tail = document.createElement('div');
+                tail.setAttribute('aria-hidden', 'true');
+                document.head.appendChild(style);
+                document.body.appendChild(tail);
+                state = window.__bilicharmWebInsets = {
+                    tail, restore() {
+                        style.remove(); tail.remove();
+                        document.documentElement.style.removeProperty('--bilicharm-column-nav');
+                    }
+                };
+            }
+            const safe = $dp / (window.visualViewport?.scale || 1);
+            const gap = safe + 'px';
+            const root = document.documentElement;
+            if (root.style.getPropertyValue('--bilicharm-column-nav') !== gap) {
+                root.style.setProperty('--bilicharm-column-nav', gap);
+                state.tail.style.height = gap;
+            }
+            return {height:innerHeight,safe:Math.round(safe),
+                    color:getComputedStyle(document.body).backgroundColor,scroll:'column'};
+        })()
+    """.trimIndent()
 
     private fun script(dp: Float): String = """
         (function(){
@@ -172,6 +214,7 @@ internal class WebNavigationInsets private constructor(private val activity: Act
                 "com.bililive.bililive.infra.hybrid.ui.WebViewActivity" -> Page.LiveFollowing
                 "tv.danmaku.bili.ui.webview.MWebActivity" ->
                     Page.NewFans.takeIf { it.matches(activity.intent?.data) }
+                ColumnReaderPage.activityName -> Page.Column
                 else -> null
             } ?: return null
             return WebNavigationInsets(activity, page)
