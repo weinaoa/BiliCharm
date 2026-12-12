@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -48,7 +48,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     private val defaultIcons = BilibiliDefaultIcons(activity)
     private val compose = ComposeView(injectedComposeContext(activity))
     private var state by mutableStateOf(RenderState())
-    private var safe = 0
+    private var safe by mutableIntStateOf(0)
     private var lift = 0f
     private var navigationHeight = 54f
     private var fraction = 0f
@@ -75,14 +75,15 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         compose.setParentCompositionContext(compose.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle))
         compose.setContent { Content() }
         root.visibility = View.INVISIBLE
-        decor.addView(root, FrameLayout.LayoutParams(-1,dp(90f),Gravity.BOTTOM))
         HookRuntime.log("[BiliCharm] HYPER_NAVIGATION_GPU="+(scene != null))
     }
     fun layout(inset: Int, extraLift: Float, height: Float = 54f) {
         if (safe==inset && lift==extraLift && navigationHeight==height && root.height>0) return
         safe=inset; lift=extraLift;navigationHeight=height
-        root.layoutParams=FrameLayout.LayoutParams(-1,NavigationHostMetrics.height(navigationHeight,safe,lift,activity.resources.displayMetrics.density),Gravity.BOTTOM)
-        compose.requestLayout()
+        val params = FrameLayout.LayoutParams(-1, NavigationHostMetrics.height(height, inset, extraLift,
+            activity.resources.displayMetrics.density), Gravity.BOTTOM)
+        if (root.parent == null) decor.addView(root, params) else root.layoutParams = params
+        sync()
     }
     fun bind(items: List<SoftDockItem>, action: SoftDockItem?, dark: Boolean, config: Config) {
         SoftGlassRuntime.update(config)
@@ -112,9 +113,9 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         return (x-cx)*(x-cx)+(y-cy)*(y-cy)<=radius*radius
     }
     private fun Modifier.captureRegion(key: String,startInset: Int=0,rtl: Boolean=false,maximumWidth: Int=Int.MAX_VALUE): Modifier = onGloballyPositioned { c ->
-        val at=c.positionOnScreen()
+        val at=c.positionInRoot()
         val (left,right)=NavigationHostMetrics.touchInterval(c.size.width,startInset,maximumWidth,rtl)
-        GlassTouchRegions.publish(compose,key,Rect(at.x.roundToInt()+left,at.y.roundToInt(),
+        GlassTouchRegions.publishLocal(compose,key,Rect(at.x.roundToInt()+left,at.y.roundToInt(),
             at.x.roundToInt()+right,(at.y+c.size.height).roundToInt()))
     }
     @Composable private fun Content() {

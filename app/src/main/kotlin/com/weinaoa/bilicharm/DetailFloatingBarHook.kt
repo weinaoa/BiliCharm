@@ -121,20 +121,33 @@ class DetailFloatingBarHook {
         @JvmField var checked: Long = 0L
 
         private val visibility = DetailDockVisibility()
+        private val position = IntArray(2)
+        private val videoPager: Boolean
 
         @JvmField var originalClip: Boolean = false
 
         constructor(activity: Activity) {
             this.activity = activity
+            videoPager = activity.javaClass.name == UNITED_VIDEO || activity.javaClass.name == UNITED_PLAYLIST
             decor = activity.getWindow().getDecorView()
         }
 
         fun beforeDraw(): Boolean {
+            if (!resumed) return true
             var now: Long = SystemClock.uptimeMillis()
             if (((overlay == null) || ((now - checked) >= 100))) {
                 update(true)
             }
             if (((overlay != null) && (bar != null))) {
+                // The overlay belongs to DecorView, outside the horizontally scrolling pager.
+                // Track its source on every draw, including cancelled and reverse drags.
+                if (videoPager) {
+                    bar!!.getLocationInWindow(position)
+                    val left = position[0]
+                    decor.getLocationInWindow(position)
+                    overlay!!.surface().translationX = (left - position[0]).toFloat()
+                }
+                if (compact != null || video != null) bar!!.alpha = 0f
                 (overlay)!!.collapse(DetailBottomBarHook.collapseFraction(bar!!))
             }
             // Same-window retained nodes follow the native traversal. Cancelling
@@ -161,18 +174,18 @@ class DetailFloatingBarHook {
                     restore()
                     return
                 }
-                var insets: WindowInsets? = decor.getRootWindowInsets()
+                val insets = decor.rootWindowInsets ?: return
                 // Freeze binding while the editor owns focus/insets. Its own window
                 // and the IME cover the dock; keep the same surface underneath, as
                 // in the emoji path, instead of abruptly restoring it on return.
                 val covered = !visibility.update(
-                    insets?.isVisible(WindowInsets.Type.ime()) == true, decor.hasWindowFocus())
+                    insets.isVisible(WindowInsets.Type.ime()), decor.hasWindowFocus())
                 if (covered) {
                     stopCapture()
                     overlay?.interactive(false)
                     return
                 }
-                var next: ViewGroup? = findBar(activity, decor)
+                val next = if (videoPager) findVideoDock(activity, decor) else findBar(activity, decor)
                 if ((next !== bar)) {
                     restore()
                     bar = next
@@ -205,19 +218,18 @@ class DetailFloatingBarHook {
                     compact = CompactDynamicDock(activity, bar!!, (overlay)!!.content())
                     contentExtension = DetailContentExtension(activity, bar!!, decor, (compact)!!.surface(), overlay!!)
                 }
-                var safe: Int = (if ((insets == null)) 0 else maxOf((insets)!!.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom, (insets)!!.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom))
-                var sides: Insets = (if ((insets == null)) Insets.NONE else (insets)!!.getInsets((WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())))
+                val safe = maxOf(insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                    insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
+                val sides = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val config=settings.get()
                 SoftGlassRuntime.update(config)
                 val parameters=SoftGlassParameters.from(config)
                 val geometry=parameters.geometryFor(targetKey())
-                (overlay)!!.layout(safe,parameters.lift,geometry.heightDp.takeIf { it>0f } ?: 54f)
                 compact?.layout(sides.left,sides.right,safe,parameters)
                 video?.layout(sides.left,sides.right,safe,parameters)
                 (overlay)!!.collapse(DetailBottomBarHook.collapseFraction(bar!!))
                 (overlay)!!.interactive(decor.hasWindowFocus())
                 (overlay)!!.visible(true)
-                (contentExtension)!!.apply()
                 var dark: Boolean = (((activity.getResources().getConfiguration().uiMode and Configuration.UI_MODE_NIGHT_MASK)) == Configuration.UI_MODE_NIGHT_YES)
                 try {
                     dark = true.equals(Reflector.callStaticMethod(Class.forName("com.bilibili.lib.ui.util.MultipleThemeUtils", false, activity.getClassLoader()), "isNightTheme", activity))
@@ -232,6 +244,8 @@ class DetailFloatingBarHook {
                 } else {
                     (video)!!.appearance(dark, effects)
                 }
+                overlay!!.layout(safe, parameters.lift, geometry.heightDp.takeIf { it > 0f } ?: 54f)
+                contentExtension!!.apply()
                 compact?.sampling(true); video?.sampling(true)
             } catch (error: Throwable) {
                 restore()
@@ -311,6 +325,19 @@ class DetailFloatingBarHook {
 
     companion object {
         private val presented: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
+
+        // currentItem still points to the introduction throughout a drag. Bind only the
+        // visible comment page's input, leaving the scroll and inset hooks' selection alone.
+        private fun findVideoDock(activity: Activity, root: View): ViewGroup? {
+            fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
+            val pager = root.findViewById<View>(id("pager")) as? ViewGroup ?: return findBar(activity, root)
+            val page = pager.findViewById<View>(id("comment_container")) as? ViewGroup ?: return findBar(activity, root)
+            if (!page.isShown || !page.getGlobalVisibleRect(Rect())) return null
+            val inputId = id("cmt3_fake_input_bar_container")
+            val source = page.findViewById<View>(inputId) as? ViewGroup ?: return null
+            if (source.findViewById<View>(id("input")) == null || source.findViewById<View>(id("emotion")) == null) return null
+            return visibleBar(source, root, mutableSetOf(inputId), activity.resources.displayMetrics.density)
+        }
 
         @JvmStatic fun findBar(activity: Activity, root: View): ViewGroup? {
             if (HostHome.matches(activity)) {

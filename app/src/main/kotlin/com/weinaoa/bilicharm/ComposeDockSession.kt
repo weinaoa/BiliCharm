@@ -150,6 +150,7 @@ internal class ComposeDockSessions(
     settings: Supplier<Config>,
     private val owners: Set<String>,
     private val synchronizeDock: (ComposeDockSession) -> Unit = {},
+    private val pauseDock: ((ComposeDockSession) -> Unit)? = null,
     private val releaseDock: (ComposeDockSession) -> Unit = {},
     onCollapse: (ComposeDockSession, Float) -> Unit = { _, _ -> },
 ) : HookActivityLifecycle() {
@@ -165,6 +166,10 @@ internal class ComposeDockSessions(
             synchronizeDock(session)
             handler.postDelayed(this, 100L)
         }
+    }
+
+    fun refreshDock(session: ComposeDockSession) {
+        if (current === session) synchronizeDock(session)
     }
 
     fun attachedDock(activity: Activity): View? = states[activity]?.attachedDock()
@@ -204,12 +209,21 @@ internal class ComposeDockSessions(
     }
 
     private fun pause(session: ComposeDockSession) {
-        session.pause()
-        releaseDock(session)
+        if (pauseDock == null) session.pause() else pauseDock.invoke(session)
+    }
+
+    // During a transition the outgoing window is still drawn after onPause.
+    override fun onActivityStopped(activity: Activity) {
+        if (pauseDock == null) return
+        states[activity]?.let { session ->
+            session.pause()
+            releaseDock(session)
+        }
     }
 
     override fun onActivityDestroyed(activity: Activity) {
         onActivityPaused(activity)
+        onActivityStopped(activity)
         states.remove(activity)
     }
 }

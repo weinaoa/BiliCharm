@@ -42,7 +42,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             override fun onActivityPreCreated(a: Activity, b: Bundle?) { prepare(a) }
             override fun onActivityCreated(a: Activity, b: Bundle?) { prepare(a) }
             override fun onActivityResumed(a: Activity) { states[a]?.let { it.resumed = true; it.handler.removeCallbacks(it.tick); it.update(); it.handler.post(it.tick) } }
-            override fun onActivityPaused(a: Activity) { states[a]?.let { it.resumed = false; it.handler.removeCallbacks(it.tick); it.overlay?.visible(false) } }
+            override fun onActivityPaused(a: Activity) { states[a]?.let { it.resumed = false; it.handler.removeCallbacks(it.tick); it.overlay?.interactive(false) } }
             override fun onActivityDestroyed(a: Activity) { states.remove(a)?.let { s ->
                 s.resumed = false; s.handler.removeCallbacksAndMessages(null); s.restore()
                 if (s.decor.viewTreeObserver.isAlive) { s.decor.viewTreeObserver.removeOnPreDrawListener(s.draw); s.decor.viewTreeObserver.removeOnScrollChangedListener(s.scroll) }
@@ -119,7 +119,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             val native = find(decor, "bottom_navigation") as? ViewGroup
             if (resumed && (native !== bar || overlay == null || !eligible() || SystemClock.uptimeMillis() - checked > 100)) update()
             if (enabled()) bar?.takeIf { it in hidden }?.let { suppress(it) }
-            bar?.let { overlay?.collapse(HomeBottomBarHook.collapseFraction(it)) }
+            if (resumed) bar?.let { overlay?.collapse(HomeBottomBarHook.collapseFraction(it)) }
             true
         }
         private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
@@ -153,7 +153,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             return startup.update(SystemClock.uptimeMillis(), covered, !resumed) && decor.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true
         }
         fun update() {
-            if (updating) return
+            if (updating || !resumed) return
             updating = true; checked = SystemClock.uptimeMillis()
             try {
                 val config = settings.get(); SoftGlassRuntime.update(config)
@@ -166,7 +166,8 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 suppress(native)
                 val controls = find(native, "container") as? ViewGroup
                 if (controls == null || native.width == 0) { overlay?.visible(false); return }
-                if (!ready()) { overlay?.visible(false); return }
+                val insets = decor.rootWindowInsets
+                if (!ready() || insets == null) { overlay?.visible(false); return }
                 val entries = read(native, controls, config)
                 val actionKey = config.s("HOME_GLASS_ACTION")
                 val detached = entries.firstOrNull { it.key == actionKey }
@@ -175,17 +176,16 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 if (overlay == null) {
                     overlay = HyperHomeOverlay(activity)
                 }
-                val insets = decor.rootWindowInsets
-                val safe = maxOf(insets?.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())?.bottom ?: 0,
-                    insets?.getInsets(WindowInsets.Type.mandatorySystemGestures())?.bottom ?: 0)
+                val safe = maxOf(insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                    insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
                 val recipe = SoftGlassParameters.from(config)
                 val height=recipe.geometryFor(com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets.HOME).heightDp.takeIf { it>0f } ?: 54f
-                overlay!!.layout(safe, recipe.lift, height)
-                overlay!!.collapse(HomeBottomBarHook.collapseFraction(native))
-                overlay!!.interactive(decor.hasWindowFocus()); overlay!!.visible(true)
                 val dark = try { Reflector.callStaticMethod(Class.forName("com.bilibili.lib.ui.util.MultipleThemeUtils", false, activity.classLoader), "isNightTheme", activity) == true }
                     catch (_: Exception) { activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
                 overlay!!.bind(tabs, detached, dark, config)
+                overlay!!.layout(safe, recipe.lift, height)
+                overlay!!.collapse(HomeBottomBarHook.collapseFraction(native))
+                overlay!!.interactive(decor.hasWindowFocus()); overlay!!.visible(true)
                 suppress(native)
                 extend(native, safe + ((height+4f+12f+recipe.lift)*activity.resources.displayMetrics.density).toInt())
             } catch (failure: Throwable) {

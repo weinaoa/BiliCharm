@@ -8,9 +8,10 @@ import java.util.WeakHashMap
 /** Keep touch ownership on the actual capsules, including while their window moves. */
 internal object GlassTouchRegions {
     private val owners=WeakHashMap<View,MutableMap<String,Rect>>()
-    fun publish(owner: View,key: String,boundsOnScreen: Rect) {
-        val at=IntArray(2);owner.getLocationOnScreen(at)
-        owners.getOrPut(owner) { mutableMapOf() }[key]=Rect(boundsOnScreen).apply { offset(-at[0],-at[1]) }
+    // Compose may still cache the previous frame's window transform while the
+    // pager is moving. Only convert to screen space when dispatching the touch.
+    fun publishLocal(owner: View, key: String, bounds: Rect) {
+        owners.getOrPut(owner) { mutableMapOf() }[key] = bounds
     }
     fun remove(owner: View,key: String) { owners[owner]?.remove(key) }
     fun clear(owner: View) { owners.remove(owner) }

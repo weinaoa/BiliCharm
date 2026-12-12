@@ -7,9 +7,20 @@ import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import java.lang.reflect.Field
+import java.lang.reflect.Modifier
 import java.util.function.Supplier
 
-/** 8.95 live adapter. Keep the host session, transport callbacks and notification ID. */
+// Older builders have a single service reference. On 9.10 two fields have
+// that type, but only one supplies the context used by the notification.
+internal fun liveServiceField(helper: Class<*>, service: Class<*>, reads: () -> Set<Field>): Field {
+    val fields = helper.declaredFields.filter { it.type == service && !Modifier.isStatic(it.modifiers) }
+    val candidates = if (fields.size > 1) fields.intersect(reads()) else fields
+    return candidates.singleOrNull()?.apply { isAccessible = true }
+        ?: throw NoSuchFieldException("live notification service: ${fields.size} declared, ${candidates.size} matched")
+}
+
+/** Keep the host session, transport callbacks and notification ID. */
 class LiveMediaNotificationHook(private val settings: Supplier<Config>) {
     internal fun install(dex: HostDex) {
         val loader = dex.loader
@@ -33,7 +44,11 @@ class LiveMediaNotificationHook(private val settings: Supplier<Config>) {
         }
         val buildMethod = builder.getMethodInstance(loader)
         val helper = buildMethod.declaringClass
-        val ownerField = helper.declaredFields.single { it.type == service }.apply { isAccessible = true }
+        val ownerField = liveServiceField(helper, service) {
+            builder.usingFields.filter {
+                it.usingType.isRead() && it.field.className == helper.name && it.field.typeName == service.name
+            }.mapTo(mutableSetOf()) { it.field.getFieldInstance(loader) }
+        }
         val sessionField = service.declaredFields.single {
             it.type.name == "android.support.v4.media.session.MediaSessionCompat"
         }.apply { isAccessible = true }
@@ -61,7 +76,7 @@ class LiveMediaNotificationHook(private val settings: Supplier<Config>) {
             override fun afterHookedMethod(p: MethodHookParam) {
                 if (p.hasThrowable() || !settings.get().b("LIVE_MEDIA_NOTIFICATION")) return
                 val old = p.result as? Notification ?: return
-                val owner = ownerField.get(p.thisObject) as Service
+                val owner = ownerField.get(p.thisObject) as? Service ?: return
                 val media = session(owner) ?: return
                 val info = p.args[0] ?: return
                 fun label(name: String) = Reflector.callMethod(info, name) as? String

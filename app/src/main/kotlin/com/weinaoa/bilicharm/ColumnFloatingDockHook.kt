@@ -49,11 +49,18 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
 
     override fun onActivityResumed(activity: Activity) {
         if (activity.javaClass != readerClass) return
-        current?.stop()
-        current = Reader(activity).also(handler::post)
+        if (current?.activity !== activity) {
+            current?.stop()
+            current = Reader(activity)
+        }
+        current?.let { handler.post(it) }
     }
 
     override fun onActivityPaused(activity: Activity) {
+        current?.takeIf { it.activity === activity }?.pause()
+    }
+
+    override fun onActivityStopped(activity: Activity) {
         current?.takeIf { it.activity === activity }?.let {
             current = null
             it.stop()
@@ -124,7 +131,7 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
             val stamp = generation
             awaiting = true
             val overlap = plannedOverlap(page)
-            page.evaluateJavascript(script(if (dock != null) "present" else "read", overlap, collapse < .999f)) { raw ->
+            page.evaluateJavascript(script("present", overlap, collapse < .999f)) { raw ->
                 if (current !== this || generation != stamp) return@evaluateJavascript
                 awaiting = false
                 runCatching { present(page, raw) }.onFailure {
@@ -159,7 +166,6 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
                 overlay = layer
                 dock = SoftDetailDock(activity, page, layer.content(), dynamic = true, composeActions = { actions }, page = "专栏")
                 configure(settings.get())
-                page.evaluateJavascript(script("present", plannedOverlap(page), collapse < .999f), null)
             }
             overlay?.visible(!obscured)
             dock?.refresh()
@@ -179,12 +185,12 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
             val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
                 Configuration.UI_MODE_NIGHT_YES
             SoftGlassRuntime.update(config)
-            layer.layout(safe, parameters.lift, height)
             layer.visible(!obscured)
             layer.interactive(visible)
             dock?.layout(sides?.left ?: 0, sides?.right ?: 0, safe, parameters)
             dock?.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
                 config.s("HOME_GLASS_COLOR_MODE") == "theme")
+            layer.layout(safe, parameters.lift, height)
             dock?.sampling(visible && collapse < .999f)
         }
 
@@ -237,6 +243,13 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
             obscured = false
         }
 
+        fun pause() {
+            handler.removeCallbacks(this)
+            generation++
+            awaiting = false
+            overlay?.interactive(false)
+        }
+
         fun stop() {
             handler.removeCallbacks(this)
             bind(null)
@@ -286,7 +299,7 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
                 });
                 const obscured = !!catalogOpen || footerCovered;
                 const reserve = covered / devicePixelRatio;
-                if (op === "read" || op === "present") {
+                if (op === "present") {
                     let style = document.getElementById(styleId);
                     if (!style) {
                         style = document.createElement("style");
@@ -304,8 +317,6 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
                             toc.style.setProperty("--bilicharm-catalog-offset", offset);
                         }
                     }
-                }
-                if (op === "present") {
                     bar.parentElement.setAttribute("data-bilicharm-floating", "");
                     const extra = expanded && !obscured ? Math.max(0, reserve - bounds.height) : 0;
                     let tail = document.getElementById(tailId);

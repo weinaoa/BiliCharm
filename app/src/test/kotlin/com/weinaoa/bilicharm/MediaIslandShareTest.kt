@@ -4,7 +4,27 @@ package com.weinaoa.bilicharm
 import org.json.JSONObject
 
 object MediaIslandShareTest {
+    private class Service
+    private class Legacy(val owner: Service)
+    private class Builder(val other: Service, val context: Service) {
+        companion object { @JvmField val shared = Service() }
+    }
+
+    private fun checkLiveServiceField() {
+        val service = Service::class.java
+        val helper = Builder::class.java
+        val context = helper.getDeclaredField("context")
+        val other = helper.getDeclaredField("other")
+        check(liveServiceField(Legacy::class.java, service) { error("unique owner") }.name == "owner")
+        check(liveServiceField(helper, service) { setOf(context, helper.getDeclaredField("shared")) } == context)
+        check(liveServiceField(helper, service) { setOf(other) } == other)
+        for (reads in listOf(emptySet(), setOf(context, other))) {
+            check(runCatching { liveServiceField(helper, service) { reads } }.exceptionOrNull() is NoSuchFieldException)
+        }
+    }
+
     @JvmStatic fun main(args: Array<String>) {
+        checkLiveServiceField()
         val url = MediaIslandShare.videoUrl(170001, 0, "1700010")
         check(url == "https://www.bilibili.com/video/av170001")
         check(MediaIslandShare.videoUrl(170001, 1, "1700011") == url)

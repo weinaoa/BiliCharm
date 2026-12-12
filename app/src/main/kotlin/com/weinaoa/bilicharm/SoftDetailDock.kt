@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
@@ -147,8 +147,8 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
         }
     }
     private fun Modifier.region(key: String): Modifier=onGloballyPositioned { coordinates ->
-        val at=coordinates.positionOnScreen()
-        GlassTouchRegions.publish(compose,key,Rect(at.x.roundToInt(),at.y.roundToInt(),
+        val at=coordinates.positionInRoot()
+        GlassTouchRegions.publishLocal(compose,key,Rect(at.x.roundToInt(),at.y.roundToInt(),
             (at.x+coordinates.size.width).roundToInt(),(at.y+coordinates.size.height).roundToInt()))
     }
     @Composable private fun Content() {

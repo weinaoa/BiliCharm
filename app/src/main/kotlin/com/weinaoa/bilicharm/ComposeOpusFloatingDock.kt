@@ -15,6 +15,7 @@ internal class ComposeOpusFloatingDock(
     private val session: ComposeDockSession,
     val source: View,
     private val settings: () -> Config,
+    private val firstPlacement: () -> Unit,
 ) {
     private var bounds: Rect? = null
     private var actions = emptyList<SoftDetailAction>()
@@ -22,11 +23,19 @@ internal class ComposeOpusFloatingDock(
     private var lastRead = 0L
     private var overlay: FloatingDockOverlay? = null
     private var dock: SoftDetailDock? = null
-    var minimumHeight = 0
+    // Keep the measured strip available to accessibility without painting it for
+    // the few frames between the first placement and action verification.
+    private val deadline = SystemClock.uptimeMillis() + 600L
+    var minimumHeight = plannedHeight(session.window, settings())
         private set
-    val replacesNative: Boolean get() = dock != null
+    val replacesNative: Boolean get() = minimumHeight > 0
     val hasPlacedDock: Boolean
         get() = overlay?.surface()?.let { it.isLaidOut && !it.isLayoutRequested } == true
+
+    fun pause() {
+        overlay?.interactive(false)
+        dock?.sampling(false)
+    }
 
     fun move(fraction: Float) {
         overlay?.collapse(fraction)
@@ -34,7 +43,9 @@ internal class ComposeOpusFloatingDock(
 
     fun placed(region: Rect) {
         if (session.collapse > 0.01f || region.width() < source.width * .65f || region.height() <= 0) return
+        val first = bounds == null
         bounds = region
+        if (first) source.post { firstPlacement() }
     }
 
     fun updateSelection(value: NativeActionSelection?) {
@@ -50,11 +61,18 @@ internal class ComposeOpusFloatingDock(
             release()
             return
         }
-        val visible = !session.keyboard && session.window.hasWindowFocus()
-        if (visible && session.collapse <= .01f && SystemClock.uptimeMillis() - lastRead >= 360) {
-            readActions()
+        // Prepare actions during the entrance transition, but never paint over
+        // the editor between IME dismissal and the return of window focus.
+        val keyboard = session.keyboard
+        val visible = !keyboard && session.window.hasWindowFocus()
+        if (!keyboard && session.collapse <= .01f &&
+            ((dock == null && replacesNative) || SystemClock.uptimeMillis() - lastRead >= 360)) readActions()
+        if (dock == null && actions.isEmpty() && replacesNative && SystemClock.uptimeMillis() >= deadline) {
+            CompatibilityDiagnostics.record("OPUS_FLOATING_INITIAL_BIND_TIMEOUT")
+            release()
+            return
         }
-        if (dock == null && visible && actions.isNotEmpty()) {
+        if (dock == null && !keyboard && actions.isNotEmpty()) {
             val host = FloatingDockOverlay(activity)
             overlay = host
             dock = SoftDetailDock(activity, source, host.content(), dynamic = true, composeActions = { actions })
@@ -77,7 +95,6 @@ internal class ComposeOpusFloatingDock(
             session.invalidateLayout()
         }
         SoftGlassRuntime.update(config)
-        host.layout(safe, parameters.lift, height)
         host.collapse(if (session.hideOnScroll) session.collapse else 0f)
         host.visible(visible)
         host.interactive(visible)
@@ -86,6 +103,7 @@ internal class ComposeOpusFloatingDock(
             Configuration.UI_MODE_NIGHT_YES
         surface.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
             config.s("HOME_GLASS_COLOR_MODE") == "theme")
+        host.layout(safe, parameters.lift, height)
         surface.sampling(visible && session.collapse < .999f)
     }
 
@@ -98,7 +116,7 @@ internal class ComposeOpusFloatingDock(
     }
 
     fun release() {
-        if (dock != null) {
+        if (dock != null || replacesNative) {
             dock?.release()
             overlay?.release()
             dock = null

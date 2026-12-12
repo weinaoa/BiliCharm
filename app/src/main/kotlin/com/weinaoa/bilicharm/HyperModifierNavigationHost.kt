@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -73,13 +74,19 @@ internal fun HyperModifierNavigationHost(
     MaterialTheme(colorScheme=materialColors) {
         MiuixTheme(colors=miuixColors) {
             CompositionLocalProvider(LocalAdvancedMaterialSpec provides resolved) {
-                Box(Modifier.fillMaxWidth()
+                // The first composition has no crop yet. Let placement publish it, but
+                // don't paint the fallback tint and shadow for this measurement pass.
+                // Capture the same snapshot as the material, not a newer draw-time value.
+                val target = nativeBounds
+                val measuringGlass = resolved.textureBlurEnabled && scene != null && target == null
+                val host = if (measuringGlass) Modifier.drawWithContent { } else Modifier
+                Box(host.fillMaxWidth()
                     .padding(start=maxOf(16.dp,with(density) { insets.left.toDp() }),
                         end=maxOf(16.dp,with(density) { insets.right.toDp() }),
                         top=NavigationHostMetrics.SHADOW_TOP_DP.dp,
                         bottom=with(density) { insets.bottom.toDp() }+NavigationHostMetrics.BOTTOM_GAP_DP.dp+lift)
                     .height(height),contentAlignment=Alignment.Center) {
-                    scene?.let { NativeGpuBackdropLayer(it,backdrop,nativeBounds) }
+                    scene?.let { NativeGpuBackdropLayer(it,backdrop,target) }
                     val boundsModifier=Modifier.onGloballyPositioned { coordinates ->
                         val at=coordinates.positionInRoot()
                         val bounds=ViewBackdropBounds(at.x.roundToInt(),at.y.roundToInt(),coordinates.size.width,coordinates.size.height)

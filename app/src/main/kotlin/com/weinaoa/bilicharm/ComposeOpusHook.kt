@@ -65,6 +65,9 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     active.invalidateLayout()
                 }
             },
+            pauseDock = { active ->
+                if (Build.VERSION.SDK_INT >= 33) floatingDocks[active]?.pause()
+            },
             releaseDock = { active ->
                 catalogPending.remove(active)
                 if (Build.VERSION.SDK_INT >= 33) floatingDocks.remove(active)?.let { dock ->
@@ -114,6 +117,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             HookRuntime.hookMethod(caller.getMethodInstance(loader), shell.around { p ->
                 val active = session.current ?: return@around null
                 if (!active.eligible || active.keyboard || host.view(p.args[0])?.rootView !== active.window) return@around null
+                active.observeLayout()
                 val floating = Build.VERSION.SDK_INT >= 33 && floatingDocks[active]?.replacesNative == true
                 val fraction = active.renderFraction(onlyEndpoints = true)
                 p.args[1] = (p.args[1] as Int) or 1
@@ -239,7 +243,11 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             if (!active.eligible || active.keyboard) return@around null
             val config = settings.get()
             val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && config.b("HOME_GLASS_BOTTOM_BAR")) {
-                floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get).also {
+                floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get) {
+                    if (floatingDocks[active]?.source === view) {
+                        session.refreshDock(active)
+                    }
+                }.also {
                     floatingDocks.put(active, it)?.let { previous ->
                         placements.remove(previous)
                         previous.release()
