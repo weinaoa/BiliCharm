@@ -9,6 +9,17 @@ object LiveGesturePolicyTest {
             kotlin.check(value)
         }
         val off = Config()
+        val drawer = off.with("LIVE_DISABLE_MORE_DRAWER", true)
+        check(!LiveGesturePolicy.blockMoreDrawer(off, true))
+        check(LiveGesturePolicy.blockMoreDrawer(drawer, true))
+        check(!LiveGesturePolicy.blockMoreDrawer(drawer, false))
+        check(!LiveGesturePolicy.blockMoreDrawer(drawer, null))
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("boolean"), false) == 0)
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("Owner", "boolean"), true) == 1)
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("Other", "boolean"), true) == null)
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("Owner", "boolean"), false) == null)
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("boolean"), true) == null)
+        check(LiveGesturePolicy.drawerSwipeArgument("Owner", listOf("android.view.View", "android.os.Bundle"), false) == null)
         val enabled = off.with("FULLSCREEN_GESTURE", true)
         for (gesture in listOf(false, true)) for (block in listOf(false, true)) {
             val config = off.with("FULLSCREEN_GESTURE", gesture).with("LIVE_DISABLE_VERTICAL_SWIPE", block)

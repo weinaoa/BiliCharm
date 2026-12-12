@@ -4,25 +4,23 @@ package com.weinaoa.bilicharm
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import java.lang.reflect.Modifier
 import java.util.function.Supplier
 
-/** 8.95: block swipe entry, preserving explicit entry and an already open drawer. */
+/** Block swipe entry, preserving explicit entry and an already open drawer. */
 internal class LiveMoreDrawerHook(private val settings: Supplier<Config>) {
     fun install(dex: HostDex) {
         val loader = dex.loader
         val drawer = Class.forName(DRAWER, false, loader)
         val base = drawer.superclass
-        // Native observers pass true for slideRightToLeft and false for explicit entry.
-        // U1/openDrawer are shared by both paths and must remain callable.
-        val entry = dex.method("live more drawer swipe") {
-            searchPackages("com.bilibili.bililive.room.ui.topic")
-            matcher { paramTypes("boolean"); returnType("void"); usingStrings("userSlideOpenView openDrawer params:", ", showGiftPanel:") }
-        }
-        require(entry.invokes.any { it.returnTypeName == drawer.name && it.paramCount == 0 })
-        val open = entry.getMethodInstance(loader)
+        // The fragment's onViewCreated also logs these strings. Only the shared
+        // click/swipe dispatcher reads its own drawer through a no-argument getter.
+        val candidates = dex.drawerEntries(drawer)
+        val (open, swipeArgument) = candidates.singleOrNull()
+            ?: throw NoSuchMethodException("live more drawer swipe: ${candidates.size} verified candidates")
         HookRuntime.hookMethod(open, object : MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
-                if (p.args[0] == true && settings.get().b("LIVE_DISABLE_MORE_DRAWER")) p.setResult(null)
+                if (LiveGesturePolicy.blockMoreDrawer(settings.get(), p.args[swipeArgument])) p.setResult(null)
             }
         })
         HookRuntime.deoptimize(open)
@@ -34,7 +32,26 @@ internal class LiveMoreDrawerHook(private val settings: Supplier<Config>) {
                 }
             })
         }
-        HookRuntime.log("[BiliCharm] LIVE_MORE_DRAWER_READY gesture-only")
+        HookRuntime.log("[BiliCharm] LIVE_MORE_DRAWER_READY gesture-only argument=$swipeArgument")
+    }
+
+    private fun HostDex.drawerEntries(drawer: Class<*>) = buildList {
+        each { bridge ->
+            val matches = bridge.findMethod {
+                searchPackages("com.bilibili.bililive.room.ui.topic")
+                matcher {
+                    returnType("void")
+                    usingStrings("userSlideOpenView openDrawer params:", ", showGiftPanel:")
+                }
+            }
+            for (entry in matches) {
+                val index = LiveGesturePolicy.drawerSwipeArgument(entry.className, entry.paramTypeNames,
+                    Modifier.isStatic(entry.modifiers)) ?: continue
+                if (entry.invokes.none { it.className == entry.className &&
+                        it.returnTypeName == drawer.name && it.paramCount == 0 }) continue
+                add(entry.getMethodInstance(loader) to index)
+            }
+        }
     }
 
     companion object {
