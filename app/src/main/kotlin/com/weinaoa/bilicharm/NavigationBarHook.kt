@@ -401,6 +401,11 @@ internal class NavigationBarHook(
                 val fillsScreen = messageDialog && attributes.height == WindowManager.LayoutParams.MATCH_PARENT
                 val atBottom = attributes.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM
                 if (attributes.width != WindowManager.LayoutParams.MATCH_PARENT || (!atBottom && !fillsScreen)) return false
+                // The video comment dialog relies on adjustResize. Extending it behind the
+                // navigation bar leaves its editor at the screen bottom under the IME.
+                if (imeVisible && atBottom && videoDialogResizesForIme(
+                        activity.javaClass.name, attributes.height, attributes.softInputMode
+                    )) return false
             }
             val floating = !dialogWindow && Build.VERSION.SDK_INT >= 33 && config.b("HOME_GLASS_BOTTOM_BAR") &&
                 (HostHome.matches(activity) || detailInsets.floatingSurface(decor))

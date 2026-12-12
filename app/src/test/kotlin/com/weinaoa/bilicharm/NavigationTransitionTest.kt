@@ -1,8 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.weinaoa.bilicharm
 
+import android.view.WindowManager.LayoutParams
+
 object NavigationTransitionTest {
     @JvmStatic fun main(args: Array<String>) {
+        val full = LayoutParams.MATCH_PARENT
+        val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST)) {
+            check(videoDialogResizesForIme(owner, full, resize))
+            check(videoDialogResizesForIme(owner, full, resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
+            check(!videoDialogResizesForIme(owner, LayoutParams.WRAP_CONTENT, resize))
+            check(!videoDialogResizesForIme(owner, full, LayoutParams.SOFT_INPUT_ADJUST_PAN))
+            check(!videoDialogResizesForIme(owner, full, LayoutParams.SOFT_INPUT_ADJUST_NOTHING))
+        }
+        check(!videoDialogResizesForIme(COMPOSE_VERTEX, full, resize))
+
         val windows = List(2) { NavigationVisibility() }
         val transitions = listOf(0 to true, 1 to true, 0 to false, 0 to true,
             1 to false, 0 to false, 0 to true, 0 to true)

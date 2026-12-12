@@ -7,7 +7,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
+import android.view.WindowManager.LayoutParams
 import android.widget.EditText
+
+internal fun videoDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
+    (owner == UNITED_VIDEO || owner == UNITED_PLAYLIST) && height == LayoutParams.MATCH_PARENT &&
+        softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
 internal fun supportsContinuousKeyboard(activity: Activity): Boolean {
     if (Build.VERSION.SDK_INT < 30) return false
