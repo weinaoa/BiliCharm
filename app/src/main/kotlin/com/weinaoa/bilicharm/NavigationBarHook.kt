@@ -274,6 +274,9 @@ internal class NavigationBarHook(
         private val storyInsets: StoryNavigationInsets?
 
         private val visibility = NavigationVisibility()
+        private val keepExitAppearance get() = visibility.keepVideoExit(
+            applied, detailInsets.videoSurface(), dialogWindow, activity.isFinishing
+        )
         val messageInsets: MessageNavigationInsets?
         private val messageTouch = NavigationTouchSafety.Reservation()
         private var sheetInsets: BottomSheetNavigationInsets? = null
@@ -354,7 +357,7 @@ internal class NavigationBarHook(
         fun hide() {
             setPolling(false)
             visibility.started = false
-            restore()
+            if (!keepExitAppearance) restore()
         }
 
         fun close() {
@@ -393,6 +396,7 @@ internal class NavigationBarHook(
         }
 
         fun eligible(): Boolean {
+            if (keepExitAppearance) return true
             val config = settings.get() ?: return false
             // Compose may assign full-width/bottom positioning after Dialog.show().
             // Observe the live attributes rather than rejecting that window before layout.

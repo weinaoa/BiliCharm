@@ -17,6 +17,15 @@ object NavigationTransitionTest {
         check(!videoDialogResizesForIme(COMPOSE_VERTEX, full, resize))
 
         val windows = List(2) { NavigationVisibility() }
+        val outgoing = windows.first()
+        for (started in listOf(true, false)) {
+            outgoing.started = started
+            check(outgoing.keepVideoExit(true, true, false, true))
+            check(!outgoing.keepVideoExit(false, true, false, true))
+            check(!outgoing.keepVideoExit(true, false, false, true))
+            check(!outgoing.keepVideoExit(true, true, true, true))
+            check(!outgoing.keepVideoExit(true, true, false, false))
+        }
         val transitions = listOf(0 to true, 1 to true, 0 to false, 0 to true,
             1 to false, 0 to false, 0 to true, 0 to true)
         val expected = listOf(1, 3, 2, 3, 1, 0, 1, 1)

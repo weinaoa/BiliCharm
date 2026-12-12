@@ -88,7 +88,7 @@ internal class TheseusWindowInsetsHook(private val settings: Supplier<Config>) {
             .apply { isAccessible = true }
 
     private fun edgesFor(activity: Activity): EdgesToProject? {
-        if (!activity.acceptsPortraitInsets()) return null
+        if (!activity.acceptsPortraitInsets(allowFinishing = true)) return null
         if (activity.javaClass.name !in OWNERS) return null
         val config = settings.get()
         val window = activity.window

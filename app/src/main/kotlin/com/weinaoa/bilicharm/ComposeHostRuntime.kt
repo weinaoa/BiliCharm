@@ -82,8 +82,8 @@ internal fun hostCallback(interfaceType: Class<*>, label: String, callback: (Str
     }
 }
 
-internal fun Activity.acceptsPortraitInsets(): Boolean {
-    return !isFinishing && !isDestroyed && !isInMultiWindowMode && !isInPictureInPictureMode &&
+internal fun Activity.acceptsPortraitInsets(allowFinishing: Boolean = false): Boolean {
+    return (allowFinishing || !isFinishing) && !isDestroyed && !isInMultiWindowMode && !isInPictureInPictureMode &&
         resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 }
 
