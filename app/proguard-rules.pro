@@ -4,6 +4,16 @@
     public void onPackageReady(io.github.libxposed.api.XposedModuleInterface$PackageReadyParam);
 }
 
+# Standalone ART cannot verify a BiliCharmModule-to-XposedInterface conversion
+# without libxposed. Prevent R8 from narrowing the framework field and setter.
+-keep,allowobfuscation class com.weinaoa.bilicharm.HookRuntime {
+    private static io.github.libxposed.api.XposedInterface framework;
+}
+-keep,allowobfuscation class com.weinaoa.bilicharm.HookRuntime$Companion {
+    public void initialize(io.github.libxposed.api.XposedInterface);
+    private io.github.libxposed.api.XposedInterface api();
+}
+
 # Narrow, read-only installed-APK verification contracts used by device-tests.
 # Keep their names and public entry points while optimizing their implementations;
 # do not retain the whole module or any UI dependency package.

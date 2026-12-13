@@ -45,7 +45,7 @@ class HostSettings {
             val p = prefs(c)
             val cached = p.getString("config", null)
             val fallback = if (cached == null) Config() else SettingsStore.decode(cached, Config()).config()
-            if (foregroundSave) return fallback
+            if (EmbeddedModule.active || foregroundSave) return fallback
             try {
                 // Web, player and download processes must never rewrite a stale SharedPreferences
                 // snapshot over the main process's cache. The module provider is their live source.
@@ -100,6 +100,7 @@ class HostSettings {
             check(isMainProcess()) { "本地设置保存失败，请重试" }
             var latest: Config? = read(c)
             var next: Config = (latest)!!.with(key, value)
+            if (EmbeddedModule.active) return replace(c, next)
             var p: SharedPreferences = prefs(c)
             var pending: JSONObject = JSONObject(p.getString("pending", "{}"))
             (pending)!!.put(key, next.values.get(key))
@@ -143,7 +144,8 @@ class HostSettings {
             var json: String = SettingsStore.encode(config)
             if (!prefs(c).editAndCommit {
                     putString("config", json)
-                    putString("pending", json)
+                    // No provider or foreground bridge exists for an embedded module.
+                    if (EmbeddedModule.active) remove("pending") else putString("pending", json)
                 }) {
                 throw IllegalStateException("配置未能写入，请重试")
             }

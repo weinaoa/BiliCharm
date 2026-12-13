@@ -3,7 +3,7 @@
 
 # BiliCharm
 
-**为哔哩哔哩 Android 客户端提供界面美化与功能增强的 LSPosed 模块**
+**为哔哩哔哩 Android 客户端提供界面美化与功能增强的 Xposed 模块**
 
 [![Release](https://img.shields.io/github/v/release/weinaoa/BiliCharm?display_name=tag&style=flat&label=Release)](https://github.com/weinaoa/BiliCharm/releases/latest)
 [![Stars](https://img.shields.io/github/stars/weinaoa/BiliCharm?style=flat&label=Stars)](https://github.com/weinaoa/BiliCharm/stargazers)
@@ -41,12 +41,23 @@
 | ------- | --------------------------------------- |
 | 客户端  | 官方哔哩哔哩 9.10.0                     |
 | Android | 8.0 起，悬浮底栏需要 Android 13 或以上  |
-| 框架    | Root，且 LSPosed 支持 libxposed API 102 |
+| 框架    | 支持 libxposed API 102 的 LSPosed（Root）或 NPatch（免 Root，Android 9 起） |
 | 作用域  | 哔哩哔哩（`tv.danmaku.bili`）           |
 
 ## 安装与使用
 
-1. 前往[release](https://github.com/weinaoa/BiliCharm/releases)安装 BiliCharm APK
+### 免 Root（NPatch）
+
+**仅建议使用 NPatch 本地模式**
+
+1. 安装 [NPatch 管理器](https://github.com/7723mod/NPatch/releases)（适配目标为 1.1.0）和 模块([release版本](https://github.com/weinaoa/BiliCharm/releases) / [CI版本](https://github.com/weinaoa/BiliCharm/actions))
+2. 在 NPatch 中选择官方哔哩哔哩 APK，使用「本地模式」修补并安装，保留原包名 `tv.danmaku.bili`
+3. 打开 NPatch「管理 → 应用 → 哔哩哔哩 → 模块作用域」，勾选 BiliCharm，点击右下角的 ✓ 保存。保留管理器和模块应用
+4. 强行停止并重新打开哔哩哔哩，进入「我的 → 设置 → BiliCharm」，调整选项后点击「保存并重启」
+
+### Root（LSPosed）
+
+1. 前往[release](https://github.com/weinaoa/BiliCharm/releases) / [CI](https://github.com/weinaoa/BiliCharm/actions) 安装 BiliCharm APK
 2. 在 LSPosed 中启用 BiliCharm，作用域只勾选「哔哩哔哩」
 3. 强行停止并重新打开哔哩哔哩。进入「我的 → 设置 → BiliCharm」，也可在 BiliCharm 桌面应用中点击「打开模块设置」
 4. 调整功能选项后，点击「保存并重启」
@@ -115,7 +126,7 @@ python tools/package_source.py
 - BiliCharm 模块版本；
 - 哔哩哔哩客户端版本；
 - Android 版本及设备型号；
-- LSPosed 版本及相关运行环境；
+- LSPosed 或 NPatch 版本及相关运行环境；
 - 问题出现前后的操作步骤、预期结果和实际表现；
 - 与问题相关的日志或截图。
 
@@ -150,7 +161,7 @@ python tools/package_source.py
 3. **功能与使用边界**：本项目的定位是对用户设备上的客户端界面和交互体验进行增强，不以破解会员权益、解锁付费内容、绕过区域限制、规避播放鉴权或其他版权保护及访问控制措施为目的，也不提供以此为目的的功能或技术方案。请勿将本项目用于未经授权的内容抓取、批量下载、转存、再分发，或用于其他侵犯第三方合法权益的活动。
 4. **平台协议提示**：BiliCharm 不属于哔哩哔哩官方客户端或官方插件，不会改变用户与平台之间的服务协议关系。哔哩哔哩的用户协议及相关规则可能对修改客户端、挂接插件或使用第三方工具作出限制。安装或使用前，请自行阅读并评估平台现行协议及规则：[哔哩哔哩用户使用协议](https://www.bilibili.com/blackboard/protocal/licence.html)。
 5. **使用者责任**：使用者应确保其安装、配置和使用行为符合所在地适用的法律法规、平台规则及第三方权利要求，并对自己的具体使用行为负责。请勿将本项目用于侵犯他人著作权、个人信息权益、商业秘密或其他合法权益的活动。
-6. **软件风险与免责范围**：本模块依赖 Root 和 LSPosed，并会在哔哩哔哩客户端进程中运行。客户端或系统更新、模块配置及设备环境差异，可能导致功能异常、客户端闪退、数据异常或其他不可预见的问题。使用前请自行评估风险并做好必要备份。项目按现状提供，不保证持续兼容、无错误或适用于所有设备和使用场景；本条不排除或限制法律规定不得排除或限制的责任。
+6. **软件风险与免责范围**：本模块依赖 LSPosed 或 NPatch，并会在哔哩哔哩客户端进程中运行。客户端或系统更新、模块配置及设备环境差异，可能导致功能异常、客户端闪退、数据异常或其他不可预见的问题。使用前请自行评估风险并做好必要备份。项目按现状提供，不保证持续兼容、无错误或适用于所有设备和使用场景；本条不排除或限制法律规定不得排除或限制的责任。
 7. **权利通知**：如果权利人认为本项目中的特定代码、文档或其他内容可能侵害其合法权益，请通过 [GitHub Issues](https://github.com/weinaoa/BiliCharm/issues) 提供具体内容链接、权利依据及必要说明。作者将在收到可核实的通知后进行审查，并根据具体情况采取修改、限制访问、移除相关内容或其他适当措施。
 
 本声明用于说明项目定位、使用边界及风险提示，不构成法律意见，也不能替代对项目具体代码、功能实现和实际使用行为的合规审查。声明内容不影响任何主体依法享有的权利或依法应承担的义务。

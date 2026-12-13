@@ -64,7 +64,7 @@ class SettingsActivity : ComponentActivity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(widgets.label("首次使用时，在 LSPosed 中启用 BiliCharm，勾选哔哩哔哩并重启客户端。", 15, widgets.muted),
+            addView(widgets.label("在 LSPosed 或 NPatch 本地模式中启用 BiliCharm，勾选哔哩哔哩并重启客户端。", 15, widgets.muted),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = widgets.dp(10) })
             addView(widgets.label("哔哩哔哩 → 我的 → 设置 → BiliCharm", 15),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = widgets.dp(10) })

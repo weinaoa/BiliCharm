@@ -16,7 +16,7 @@ class HostStats {
         @JvmStatic @Synchronized fun prefs(c: Context): SharedPreferences {
             try {
                 var p: SharedPreferences = c.createPackageContext("tv.danmaku.bili", 0).getSharedPreferences("bili_tools_stats", 0)
-                if (!p.contains("initialized")) {
+                if (!EmbeddedModule.active && !p.contains("initialized")) {
                     var old: Bundle? = c.getContentResolver().call(SettingsProvider.URI, "stats", null, null)
                     if ((old != null)) {
                         p.edit {
@@ -63,6 +63,7 @@ class HostStats {
                 clear()
                 putBoolean("initialized", true)
             }
+            if (EmbeddedModule.active) return
             try {
                 c.getContentResolver().call(SettingsProvider.URI, "clearStats", null, null)
             } catch (ignored: Exception) {

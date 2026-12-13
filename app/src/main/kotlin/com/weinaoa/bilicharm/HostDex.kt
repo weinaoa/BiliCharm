@@ -4,6 +4,7 @@ package com.weinaoa.bilicharm
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import java.io.File
 import java.util.zip.ZipFile
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.FindMethod
@@ -22,7 +23,9 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
             val app = context.applicationInfo
             try {
                 for (apk in (listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()).distinct()) {
-                    if (ZipFile(apk).use { it.getEntry("classes.dex") != null }) readers += DexKitBridge.create(apk)
+                    val source = HostApk.dexSource(File(apk), context.cacheDir) ?: continue
+                    if (source.path != apk) HookRuntime.log("NPATCH_ORIGINAL_DEX")
+                    readers += DexKitBridge.create(source.path)
                 }
             } catch (failure: Throwable) {
                 close()

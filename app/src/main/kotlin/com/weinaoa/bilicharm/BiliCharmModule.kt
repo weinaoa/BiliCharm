@@ -66,6 +66,8 @@ class BiliCharmModule : XposedModule() {
     private fun initializeApplication(application: Application) {
         val context = application.baseContext ?: return
         if (context.packageName != "tv.danmaku.bili" || !installed.compareAndSet(false, true)) return
+        EmbeddedModule.initialize(context, moduleApplicationInfo)
+        if (EmbeddedModule.active) log("NPATCH_EMBEDDED")
         HostDex(context, moduleApplicationInfo.sourceDir).use { installApplication(application, context, it) }
     }
 
@@ -84,13 +86,13 @@ class BiliCharmModule : XposedModule() {
         background.scheduleWithFixedDelay(lambda@ { readSettings(context)
             reportRuntime(context)
             run {
-                var i: Int = 0
-                while ((i < 16)) {
+                for (i in 0 until 16) {
                     var json: String? = reports.poll()
                     if ((json == null)) {
                         break
                     }
                     HostStats.record(context, json)
+                    if (EmbeddedModule.active) continue
                     try {
                         var b: Bundle = Bundle()
                         b.putString("json", json)
@@ -98,7 +100,6 @@ class BiliCharmModule : XposedModule() {
                     } catch (ignored: Throwable) {
 
                     }
-                    i++
                 }
             } }, 2, 2, TimeUnit.SECONDS)
         try {
@@ -239,7 +240,8 @@ class BiliCharmModule : XposedModule() {
         if (((android.os.Build.VERSION.SDK_INT >= 28) && !"tv.danmaku.bili".equals(Application.getProcessName()))) {
             return
         }
-        statusSummary = (((((("框架：libxposed API " + getApiVersion()) + "\n弹幕接口：") + ((if (mergeReady) "已加载" else "未就绪"))) + " · 手势接口：") + ((if (gestureReady) "已加载" else "未就绪"))) + ((if (runtimeError.isEmpty()) "" else ("\n" + runtimeError))))
+        statusSummary = (((((("框架：${getFrameworkName()} · libxposed API " + getApiVersion()) + "\n弹幕接口：") + ((if (mergeReady) "已加载" else "未就绪"))) + " · 手势接口：") + ((if (gestureReady) "已加载" else "未就绪"))) + ((if (runtimeError.isEmpty()) "" else ("\n" + runtimeError))))
+        if (EmbeddedModule.active) return
         try {
             var status: Bundle = Bundle()
             status.putBoolean("mergeReady", mergeReady)

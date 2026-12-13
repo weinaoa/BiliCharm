@@ -2,7 +2,7 @@
 
 # BiliCharm
 
-**An LSPosed module that enhances the interface and functionality of the Bilibili Android app**
+**An Xposed module that enhances the interface and functionality of the Bilibili Android app**
 
 [![Release](https://img.shields.io/github/v/release/weinaoa/BiliCharm?display_name=tag&style=flat&label=Release)](https://github.com/weinaoa/BiliCharm/releases/latest)
 [![Stars](https://img.shields.io/github/stars/weinaoa/BiliCharm?style=flat&label=Stars)](https://github.com/weinaoa/BiliCharm/stargazers)
@@ -36,19 +36,28 @@
 
 ## Compatibility
 
-| Item      | Requirements                                                    |
-| --------- | --------------------------------------------------------------- |
-| Client    | Official Bilibili app v9.10.0                                   |
-| Android   | Android 8.0+; floating bottom bar requires Android 13 or higher |
-| Framework | Root access; LSPosed with support for libxposed API 102         |
-| Scope     | Bilibili (`tv.danmaku.bili`)                                    |
+| Item      | Requirements                                                           |
+| --------- | ---------------------------------------------------------------------- |
+| Client    | Official Bilibili app v9.10.0                                          |
+| Android   | Android 8.0+; floating bottom bar requires Android 13 or higher        |
+| Framework | LSPosed (root) or NPatch (no root, Android 9+), with libxposed API 102 |
+| Scope     | Bilibili (`tv.danmaku.bili`)                                           |
 
-## Installation & Usage
+### No-Root (NPatch)
 
-1. Download and install the BiliCharm APK from the [Releases](https://github.com/weinaoa/BiliCharm/releases) page.
-2. Enable BiliCharm in LSPosed, selecting only "Bilibili" as the target scope.
-3. Force-stop the Bilibili app and reopen it. Navigate to "Me → Settings → BiliCharm," or click "Open Module Settings" within the BiliCharm desktop application.
-4. After adjusting the feature options, click "Save and Restart."
+**Using NPatch in "Local Mode" is highly recommended.**
+
+1. Install the [NPatch Manager](https://github.com/7723mod/NPatch/releases) (compatible with version 1.1.0) and the module ([Release version](https://github.com/weinaoa/BiliCharm/releases) / [CI version](https://github.com/weinaoa/BiliCharm/actions)).
+2. In NPatch, select the official Bilibili APK, patch it using "Local Mode," and install it—ensure the original package name, `tv.danmaku.bili`, is retained.
+3. In NPatch, go to "Manage" → "Apps" → "Bilibili" → "Module Scope," check "BiliCharm," and tap the ✓ icon in the bottom-right corner to save. Keep both the NPatch Manager and the BiliCharm module app installed.
+4. Force-stop and relaunch Bilibili. Navigate to "My" → "Settings" → "BiliCharm," adjust your preferred options, and tap "Save and Restart."
+
+### Root (LSPosed)
+
+1. Download and install the BiliCharm APK from the [Releases](https://github.com/weinaoa/BiliCharm/releases) or [CI](https://github.com/weinaoa/BiliCharm/actions) page.
+2. Enable BiliCharm in LSPosed, ensuring that only "Bilibili" is selected within the module scope.
+3. Force-stop and relaunch Bilibili. You can access the settings via "My" → "Settings" → "BiliCharm," or by tapping "Open Module Settings" within the standalone BiliCharm app.
+4. After adjusting the desired features, tap "Save and Restart."
 
 ## Project Structure
 
@@ -111,7 +120,7 @@ Contributions via Pull Requests (PRs)—including feature enhancements, bug fixe
 - BiliCharm module version;
 - Bilibili client version;
 - Android version and device model;
-- LSPosed version and relevant runtime environment;
+- LSPosed or NPatch version and relevant runtime environment;
 - Steps taken leading up to the issue, the expected outcome, and the actual result;
 - Logs or screenshots related to the issue.
 
@@ -146,7 +155,7 @@ Please read the following information before installation and use:
 3. **Scope of Functionality**: This project is designed to enhance the user interface and interactive experience of the client on the user's device. It is not intended for—nor does it provide features or technical solutions for—bypassing membership requirements, unlocking paid content, circumventing regional restrictions, evading playback authentication, or otherwise undermining copyright protection and access control measures. Please do not use this project for unauthorized content scraping, bulk downloading, unauthorized storage, redistribution, or any other activities that infringe upon the legal rights of third parties.
 4. **Platform Agreement Notice**: BiliCharm is neither an official Bilibili client nor an official plugin; it does not alter the service agreement between the user and the platform. Bilibili’s User Agreement and related policies may impose restrictions on modifying the client, integrating plugins, or using third-party tools. Before installing or using this project, please review and evaluate the platform's current agreements and rules: [Bilibili User Agreement](https://www.bilibili.com/blackboard/protocal/licence.html).
 5. **User Responsibility**: Users are responsible for ensuring that their installation, configuration, and usage comply with all applicable local laws and regulations, platform rules, and the rights of third parties. Users assume full responsibility for their own specific actions and usage. Please do not use this project for any activities that infringe upon the copyrights, personal information rights, trade secrets, or other legal rights of others.
-6. **Software Risks and Disclaimer**: This module relies on Root access and the LSPosed framework, and it operates within the Bilibili client process. Updates to the client or the operating system, module configurations, or variations in device environments may lead to functional anomalies, app crashes, data irregularities, or other unforeseen issues. Please assess the risks and perform necessary backups before use. This project is provided "as is," with no guarantees regarding continued compatibility, error-free operation, or suitability for all devices and use cases. Nothing in this section excludes or limits any liability that cannot be excluded or limited under applicable law.
+6. **Software Risks and Disclaimer**: This module relies on LSPosed or NPatch, and it operates within the Bilibili client process. Updates to the client or the operating system, module configurations, or variations in device environments may lead to functional anomalies, app crashes, data irregularities, or other unforeseen issues. Please assess the risks and perform necessary backups before use. This project is provided "as is," with no guarantees regarding continued compatibility, error-free operation, or suitability for all devices and use cases. Nothing in this section excludes or limits any liability that cannot be excluded or limited under applicable law.
 7. **Notice of Rights**: If a rights holder believes that specific code, documentation, or other content within this project infringes upon their legal rights, please submit a report via [GitHub Issues](https://github.com/weinaoa/BiliCharm/issues), including a link to the relevant content, the legal basis for your claim, and any necessary supporting information. Upon receiving a verifiable notice, the author will review the matter and take appropriate action—such as modifying the content, restricting access, or removing the material—depending on the circumstances.
 
 This statement serves to clarify the project's scope, usage boundaries, and associated risks. It does not constitute legal advice and cannot replace a compliance review of the project's specific code, functional implementation, or actual usage. This statement does not affect any rights held or obligations owed by any party under the law.

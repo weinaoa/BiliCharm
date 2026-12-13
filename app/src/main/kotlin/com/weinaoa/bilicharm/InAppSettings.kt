@@ -305,7 +305,7 @@ class InAppSettings {
 
     private fun showSearch() {
         if (savingConfig != null || searchDialog?.isShowing == true) return
-        val search = SettingsSearch.Index(SettingsSearch.entries(), language)
+        val search = SettingsSearch.Index(SettingsSearch.entries().filter { EmbeddedModule.supports(it.field.key) }, language)
         val input = EditText(context).apply {
             hint = tr("搜索名称、说明、选项或关键词")
             contentDescription = tr("搜索设置")
@@ -580,7 +580,8 @@ class InAppSettings {
             }
             pageGroups.forEach { spec ->
                 val visibleKeys = spec.keys.filter { key ->
-                    SettingsPages.visible(Config.FIELDS.single { it.key == key }, config!!.b("ADVANCED_USER"), searchTarget)
+                    EmbeddedModule.supports(key) &&
+                        SettingsPages.visible(Config.FIELDS.single { it.key == key }, config!!.b("ADVANCED_USER"), searchTarget)
                 }
                 if (visibleKeys.isNotEmpty() || spec.links.isNotEmpty()) {
                     startGroup(spec.title)
@@ -1215,6 +1216,12 @@ class InAppSettings {
     private fun restart() {
         if (savingConfig != null) return
         try {
+            if (EmbeddedModule.active) {
+                val sent = config!!
+                HostSettings.replace(host, sent)
+                finishSave(sent)
+                return
+            }
             savingConfig = config!!
             HostSettings.beginForegroundSave()
             updateSaveAction()
@@ -1371,6 +1378,12 @@ class InAppSettings {
         }
     }
 
+    private fun finishSave(sent: Config) {
+        draft!!.saved()
+        if (!sent.b("REPORT_DETAILS")) HostStats.hideDetails(host)
+        HostActions.restart(host)
+    }
+
     private fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == 12) {
             val sent = savingConfig ?: return
@@ -1380,9 +1393,7 @@ class InAppSettings {
                     data?.getStringExtra("error") ?: "模块未确认保存，请重试"
                 }
                 HostSettings.confirmed(host, sent, data!!.getLongExtra("revision", 0))
-                draft!!.saved()
-                if (!sent.b("REPORT_DETAILS")) HostStats.hideDetails(host)
-                HostActions.restart(host)
+                finishSave(sent)
             } catch (error: Exception) {
                 HostSettings.cancelForegroundSave()
                 updateSaveAction()
