@@ -5,6 +5,8 @@ object ModuleUpdatePolicyTest {
     @JvmStatic fun main(args: Array<String>) {
         check(ModuleUpdatePolicy.newer("v0.18.1", "0.18.0"))
         check(ModuleUpdatePolicy.newer("1.0.0", "0.99.99"))
+        check(!ModuleUpdatePolicy.newer("v1.0.0", "1.0.0-c146851-r10"))
+        check(ModuleUpdatePolicy.newer("v1.0.1", "1.0.0-c146851-r10"))
         check(!ModuleUpdatePolicy.newer("0.18.0", "0.18.0"))
         check(!ModuleUpdatePolicy.newer("v0.17.9", "0.18.0"))
         check(!ModuleUpdatePolicy.newer("latest", "0.18.0"))

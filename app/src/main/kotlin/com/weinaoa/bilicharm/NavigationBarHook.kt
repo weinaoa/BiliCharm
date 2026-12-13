@@ -269,7 +269,7 @@ internal class NavigationBarHook(
         lateinit var detailInsets: DetailNavigationInsets
 
         @JvmField val pageInsets: PageNavigationInsets = PageNavigationInsets()
-        private val quickConsumeInsets = QuickConsumeNavigationInsets()
+        private val pagerInsets = PagerNavigationInsets()
         private val webInsets: WebNavigationInsets?
         private val storyInsets: StoryNavigationInsets?
 
@@ -562,10 +562,17 @@ internal class NavigationBarHook(
             }
             webInsets?.let { web ->
                 web.findView(view)?.let { candidate ->
-                    pageInsets.restore()
-                    return web.apply(view, candidate, bottomInset)
+                    if (!web.needsPageInset) pageInsets.restore()
+                    val changed = web.apply(view, candidate, bottomInset)
+                    return if (web.needsPageInset) pageInsets.apply(view, bottomInset, window) else changed
                 }
                 web.restore()
+            }
+            if (activity.javaClass.name.startsWith("com.bilibili.search")) {
+                pagerInsets.applySearch(view, bottomInset)?.let { changed ->
+                    pageInsets.restore()
+                    return changed
+                }
             }
             val nativeHome = mainInsets.bind(view)
             val composeHome = !nativeHome && composeHomeInsets.bind(view)
@@ -579,7 +586,7 @@ internal class NavigationBarHook(
             }
             pageInsets.restore()
             return when {
-                quickConsume -> quickConsumeInsets.apply(view, bottomInset)
+                quickConsume -> pagerInsets.applyQuickConsume(view, bottomInset)
                 composeHome -> composeHomeInsets.apply(bottomInset)
                 opusDock -> false
                 nativeHome -> {
@@ -596,7 +603,7 @@ internal class NavigationBarHook(
             content = null
             messageTouch.release()
             statusPadding.release()
-            quickConsumeInsets.restore()
+            pagerInsets.restore()
             webInsets?.restore()
             storyInsets?.restore()
             pageInsets.restore()

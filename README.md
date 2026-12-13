@@ -39,7 +39,7 @@
 
 | 项目    | 要求                                    |
 | ------- | --------------------------------------- |
-| 客户端  | 官方哔哩哔哩 8.95.0（后续迁移9.10.0）   |
+| 客户端  | 官方哔哩哔哩 9.10.0                     |
 | Android | 8.0 起，悬浮底栏需要 Android 13 或以上  |
 | 框架    | Root，且 LSPosed 支持 libxposed API 102 |
 | 作用域  | 哔哩哔哩（`tv.danmaku.bili`）           |
@@ -68,6 +68,8 @@
 - Android SDK Platform 37；
 - Android SDK Build Tools 36.0.0。
 
+本地和 CI 均使用 `git rev-list --count HEAD` 生成 `versionCode`。请完整克隆仓库，浅克隆先运行 `git fetch --unshallow`。使用 `tools/package_source.py` 打包的源码自带版本号。重复构建同一提交时版本号不变，`versionName` 仍在 `app/build.gradle` 中手动维护。
+
 在项目根目录的 `local.properties` 中配置 Android SDK 路径，或设置相应的 SDK 环境变量。
 
 Windows（PowerShell）：
@@ -82,7 +84,14 @@ macOS / Linux：
 ./gradlew :app:assembleRelease :app:lintRelease :app:jvmChecks
 ```
 
-Release 构建启用 R8 和资源裁剪。APK 默认输出至 `app/build/outputs/apk/release/`。
+两个渠道都使用 Release 构建，启用 R8 和资源裁剪。原始 APK 位于 `app/build/outputs/apk/release/`。配置正式签名后，构建会在 `app/build/outputs/distribution/` 下额外输出带版本号的 APK。
+
+| 渠道    | 本地构建参数                 | 签名包路径示例                       |
+| ------- | ---------------------------- | ------------------------------------ |
+| 正式版  | 默认                         | `release/BiliCharm-1.0.0.apk`        |
+| 日常 CI | 追加 `-PbilicharmChannel=ci` | `ci/BiliCharm-1.0.0-c146851-r10.apk` |
+
+推送到 `main` 时自动构建 CI 版，版本名包含提交哈希前 7 位和提交数。正式发布前手动更新基础版本号，在 GitHub Actions 的 Build APK 中选择 `main` 和 `release` 即可生成正式包。工作流只上传构建产物，不创建 GitHub Release。
 
 在项目根目录运行以下命令可生成源码 ZIP：
 

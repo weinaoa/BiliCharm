@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      channel:
+        description: APK version naming
+        type: choice
+        default: ci
+        options: [ci, release]
 
 permissions:
   contents: read
@@ -11,11 +17,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      CHANNEL: ${{ inputs.channel || 'ci' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+          fetch-depth: 0 # versionCode counts all commits reachable from HEAD.
 
       - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
         with:
@@ -42,17 +51,31 @@ jobs:
         env:
           BILICHARM_RELEASE_STORE_FILE: ${{ steps.signing.outputs.ready == 'true' && format('{0}/bilicharm-release.keystore', runner.temp) || '' }}
           BILICHARM_RELEASE_STORE_PASSWORD: ${{ steps.signing.outputs.ready == 'true' && secrets.BILICHARM_RELEASE_STORE_PASSWORD || '' }}
-        run: bash ./gradlew --no-daemon :app:assembleRelease :app:lintRelease :app:jvmChecks
+        run: bash ./gradlew --no-daemon "-PbilicharmChannel=$CHANNEL" :app:assembleRelease :app:lintRelease :app:jvmChecks
 
       - name: Verify release APK
+        id: verify
         shell: bash
         env:
           SIGNED_RELEASE: ${{ steps.signing.outputs.ready }}
         run: |
-          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          dir=app/build/outputs/apk/release
+          metadata="$dir/output-metadata.json"
+          version=$(jq -er '.elements[0].versionName' "$metadata")
+          count=$(git rev-list --count HEAD)
+          test "$(jq -er '.elements[0].versionCode' "$metadata")" = "$count"
+          suffix=""
+          if [[ "$CHANNEL" == ci ]]; then
+            suffix="-${GITHUB_SHA:0:7}-r$count"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+${suffix}$ ]]
+          apk="$dir/app-release-unsigned.apk"
           if [[ "$SIGNED_RELEASE" == 'true' ]]; then
-            apk=app/build/outputs/apk/release/app-release.apk
+            apk="app/build/outputs/distribution/$CHANNEL/BiliCharm-$version.apk"
+            cmp "$apk" "$dir/app-release.apk"
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+            echo "apk=$apk" >> "$GITHUB_OUTPUT"
+            echo "name=BiliCharm-$version" >> "$GITHUB_OUTPUT"
           fi
           test -s app/build/outputs/mapping/release/mapping.txt
           for item in java_init.list module.prop scope.list; do
@@ -65,7 +88,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: BiliCharm-CI-${{ github.sha }}
-          path: app/build/outputs/apk/release/app-release.apk
+          name: ${{ steps.verify.outputs.name }}
+          path: ${{ steps.verify.outputs.apk }}
           if-no-files-found: error
           retention-days: 14

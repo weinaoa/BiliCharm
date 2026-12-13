@@ -1,5 +1,36 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.plugin.compose' }
 
+def gitOutput = { String... args ->
+    providers.exec {
+        workingDir rootDir
+        commandLine 'git', *args
+    }.standardOutput.asText.get().trim()
+}
+def channel = providers.gradleProperty('bilicharmChannel').getOrElse('release')
+if (!(channel in ['ci', 'release'])) {
+    throw new GradleException('Use -PbilicharmChannel=ci or -PbilicharmChannel=release.')
+}
+def gitVersionCode
+def gitHash
+if (rootProject.file('.git').exists()) {
+    if (gitOutput('rev-parse', '--is-shallow-repository') != 'false') {
+        throw new GradleException('versionCode requires full Git history. Run git fetch --unshallow.')
+    }
+    gitHash = gitOutput('rev-parse', 'HEAD')
+    gitVersionCode = gitOutput('rev-list', '--count', gitHash).toInteger()
+} else {
+    // Source archives created by tools/package_source.py have no Git metadata.
+    def snapshot = rootProject.file('version-code.txt')
+    if (!snapshot.isFile()) {
+        throw new GradleException('Missing versionCode. Use a full Git clone or a packaged source archive.')
+    }
+    gitVersionCode = snapshot.text.trim().toInteger()
+    if (channel == 'ci') {
+        gitHash = rootProject.file('version-hash.txt').text.trim()
+    }
+}
+def ciSuffix = channel == 'ci' ? "-${gitHash.take(7)}-r${gitVersionCode}" : ''
+
 def releaseStorePath = providers.environmentVariable('BILICHARM_RELEASE_STORE_FILE').orNull
 def releaseStorePassword = providers.environmentVariable('BILICHARM_RELEASE_STORE_PASSWORD').orNull
 if (!releaseStorePath && !releaseStorePassword) {
@@ -27,7 +58,7 @@ android {
         // Raise the target after verifying Android 16/17 window and settings behavior on-device.
         //noinspection OldTargetApi
         targetSdk 35
-        versionCode 1
+        versionCode gitVersionCode
         versionName '1.0.0'
     }
     signingConfigs {
@@ -50,6 +81,7 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
+            if (ciSuffix) versionNameSuffix ciSuffix
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.findByName('release')
         }
@@ -59,6 +91,20 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+// Keep AGP's APK and metadata intact for Android Studio and installation tasks.
+if (releaseKeystore) {
+    def apkName = "BiliCharm-${android.defaultConfig.versionName}${ciSuffix}.apk"
+    def exportApk = tasks.register('exportSignedApk', Sync) {
+        dependsOn 'packageRelease'
+        from(layout.buildDirectory.file('outputs/apk/release/app-release.apk'))
+        into(layout.buildDirectory.dir("outputs/distribution/${channel}"))
+        rename { apkName }
+    }
+    tasks.configureEach {
+        if (name == 'assembleRelease') dependsOn exportApk
+    }
+}
+
 dependencies {
     implementation('androidx.activity:activity-compose:1.13.0') {
         exclude group: 'androidx.profileinstaller', module: 'profileinstaller'

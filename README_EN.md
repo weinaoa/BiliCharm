@@ -38,7 +38,7 @@
 
 | Item      | Requirements                                                    |
 | --------- | --------------------------------------------------------------- |
-| Client    | Official Bilibili app v8.95.0 (migrating to v9.10.0 soon)       |
+| Client    | Official Bilibili app v9.10.0                                   |
 | Android   | Android 8.0+; floating bottom bar requires Android 13 or higher |
 | Framework | Root access; LSPosed with support for libxposed API 102         |
 | Scope     | Bilibili (`tv.danmaku.bili`)                                    |
@@ -67,6 +67,8 @@ Before building, ensure you have the following installed:
 - Android SDK Platform 37;
 - Android SDK Build Tools 36.0.0.
 
+Local and CI builds use `git rev-list --count HEAD` for `versionCode`. Use a full clone or run `git fetch --unshallow` in a shallow clone. Source archives created by `tools/package_source.py` include the version code. Rebuilding the same commit keeps that code. Update `versionName` manually in `app/build.gradle`.
+
 Configure the Android SDK path in the `local.properties` file located in the project root, or set the corresponding SDK environment variables.
 
 Windows (PowerShell):
@@ -81,7 +83,14 @@ macOS / Linux:
 ./gradlew :app:assembleRelease :app:lintRelease :app:jvmChecks
 ```
 
-Release builds have R8 (code shrinking/obfuscation) and resource shrinking enabled. By default, the APK is output to `app/build/outputs/apk/release/`.
+Both channels use the Release build with R8 and resource shrinking. The original APK stays in `app/build/outputs/apk/release/`. With release signing configured, the build also exports a versioned APK under `app/build/outputs/distribution/`.
+
+| Channel | Local build option             | Example signed APK path              |
+| ------- | ------------------------------ | ------------------------------------ |
+| Release | Default                        | `release/BiliCharm-1.0.0.apk`        |
+| CI      | Append `-PbilicharmChannel=ci` | `ci/BiliCharm-1.0.0-c146851-r10.apk` |
+
+Pushes to `main` build the CI version with the first seven characters of the commit hash and the commit count. For a release, update the base version manually and run Build APK on `main` with the `release` channel selected. The workflow uploads the artifact without publishing a GitHub Release.
 
 To generate a ZIP archive of the source code, run the following command from the project root:
 
