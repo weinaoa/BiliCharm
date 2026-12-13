@@ -45,7 +45,8 @@ class HostPipelineChecks : Instrumentation() {
         replyType = host.loadClass("com.bapis.bilibili.community.service.dm.v1.DmSegMobileReply")
 
         val defaults = configType.getConstructor().newInstance()
-        val enabled = setting(setting(defaults, "ENABLED", true), "REPORT_DETAILS", true)
+        val merging = setting(setting(defaults, "ENABLED", true), "TRIM_ENDING", true)
+        val enabled = setting(setting(merging, "DANMU_MARK", "suffix"), "REPORT_DETAILS", true)
         val original = reply(listOf(item(101, 1000, 1, "好看！"), item(102, 2000, 1, "好看"), item(103, 3000, 1, "另一条")))
         val originalBytes = get(original, "toByteArray") as ByteArray
         val report = process(original, enabled)
