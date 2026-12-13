@@ -10,6 +10,7 @@ import android.view.accessibility.*
 import java.util.*
 import java.util.function.Supplier
 import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets
+import androidx.core.view.isEmpty
 import androidx.core.view.size
 
 /**
@@ -326,25 +327,43 @@ class DetailFloatingBarHook {
     companion object {
         private val presented: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 
-        // currentItem still points to the introduction throughout a drag. Bind only the
-        // visible comment page's input, leaving the scroll and inset hooks' selection alone.
-        private fun findVideoDock(activity: Activity, root: View): ViewGroup? {
+        // The reply sheet is a sibling of the pager. Both inputs remain attached and
+        // share IDs, so resolve the visible sheet before consulting the selected tab.
+        private fun replyPage(activity: Activity, root: View): ViewGroup? {
             fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
-            val pager = root.findViewById<View>(id("pager")) as? ViewGroup ?: return findBar(activity, root)
-            val page = pager.findViewById<View>(id("comment_container")) as? ViewGroup ?: return findBar(activity, root)
-            if (!page.isShown || !page.getGlobalVisibleRect(Rect())) return null
+            val panel = root.findViewById<View>(id("fl_tab_pager_container")) as? ViewGroup ?: return null
+            if (!panel.isShown || panel.isEmpty()) return null
+            val title = panel.findViewById<View>(id("cmt3_page_title_container")) ?: return null
+            val page = title.parent as? ViewGroup ?: return null
+            return page.takeIf { it.isShown && it.getGlobalVisibleRect(Rect()) &&
+                it.findViewById<View>(id("cmt3_recycler")) != null }
+        }
+
+        private fun videoInput(activity: Activity, root: View, page: ViewGroup): ViewGroup? {
+            fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
             val inputId = id("cmt3_fake_input_bar_container")
             val source = page.findViewById<View>(inputId) as? ViewGroup ?: return null
             if (source.findViewById<View>(id("input")) == null || source.findViewById<View>(id("emotion")) == null) return null
             return visibleBar(source, root, mutableSetOf(inputId), activity.resources.displayMetrics.density)
         }
 
+        // currentItem still points to the introduction throughout a drag.
+        private fun findVideoDock(activity: Activity, root: View): ViewGroup? {
+            replyPage(activity, root)?.let { return videoInput(activity, root, it) }
+            fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
+            val pager = root.findViewById<View>(id("pager")) as? ViewGroup ?: return findBar(activity, root)
+            val page = pager.findViewById<View>(id("comment_container")) as? ViewGroup ?: return findBar(activity, root)
+            if (!page.isShown || !page.getGlobalVisibleRect(Rect())) return null
+            return videoInput(activity, root, page)
+        }
+
         @JvmStatic fun findBar(activity: Activity, root: View): ViewGroup? {
             if (HostHome.matches(activity)) {
                 return null
             }
-            var activityName: String = activity.javaClass.getName()
-            if ((activityName.equals("com.bilibili.ship.theseus.detail.UnitedBizDetailsActivity") || activityName.equals("com.bilibili.ship.theseus.playlist.UnitedPlaylistActivity"))) {
+            val activityName = activity.javaClass.name
+            if (activityName == UNITED_VIDEO || activityName == UNITED_PLAYLIST) {
+                replyPage(activity, root)?.let { return videoInput(activity, root, it) }
                 var pagerId: Int = activity.getResources().externalIdentifier("pager", "id", "tv.danmaku.bili")
                 var pager: View? = (if ((pagerId == 0)) null else root.findViewById(pagerId))
                 if ((pager != null)) {
