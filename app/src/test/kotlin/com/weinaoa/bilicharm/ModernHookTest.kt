@@ -200,6 +200,17 @@ class ModernHookTest {
                 check((e == nativeFailure), "after failure retains native throwable")
             }
             var host: Host = (Reflector.newInstance(Host::class.java) as Host)
+            val getters = Reflector.GetterCache()
+            val items = arrayListOf(1)
+            check(getters.read(items, "size") == 1, "inherited getter")
+            items.add(2)
+            check(getters.read(items, "size") == 2, "cached getter reads current state")
+            check(getters.read(arrayListOf<Int>(), "size") == 0, "getter uses current receiver")
+            check(getters.read(hashSetOf(1), "size") == 1, "getter is scoped by runtime class")
+            repeat(2) {
+                check(runCatching { getters.read(host, "widen") }.exceptionOrNull() is NoSuchMethodException,
+                    "getter cannot match a method requiring arguments")
+            }
             check((Reflector.getIntField(host, "code") == 17), "inherited private field")
             check(Reflector.callMethod(host, "inherited", "x")!!.equals("parent:x"), "inherited private method")
             check(Reflector.callMethod(host, "overloaded", "x")!!.equals("string"), "exact overload wins")

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * AritxOnly/HyperModifier @ 5cd969a5eb1b0746b672bb508973693a67d21faa; package/resource imports adapted only.
+ * AritxOnly/HyperModifier @ 5cd969a5eb1b0746b672bb508973693a67d21faa; shared material defaults exposed to the native header adapter.
  */
 package com.weinaoa.bilicharm.hypermodifier.ui.material.glass
 
@@ -41,15 +41,18 @@ val LocalProgressiveTopBarMaterialHosted = staticCompositionLocalOf { false }
 val LocalTopBarButtonMaterialProgress = staticCompositionLocalOf { 0f }
 val LocalTopBarScrollProgress = staticCompositionLocalOf<Float?> { null }
 
-private const val BlurRadiusDp = 8f
-private const val BlurFadeStart = 0.60f
-private const val OverlayTopAlpha = 0.94f
-private const val OverlayEndFraction = 0.80f
+internal object ProgressiveTopBarDefaults {
+    const val BlurRadiusDp = 8f
+    const val BlurFadeStart = 0.60f
+    const val OverlayTopAlpha = 0.94f
+    const val OverlayEndFraction = 0.80f
+}
+
 private const val ContentEndFraction = 0.75f
 private const val MinimumContentHeightDp = 56f
 private const val MaterialHeightTrimDp = 18f
 
-/** Direct copy of Deadliner's progressive top-bar material host. */
+/** Deadliner progressive top-bar material host. */
 @Composable
 fun ProgressiveTopBarMaterial(
     enabled: Boolean,
@@ -107,13 +110,13 @@ private fun DeadlinerProgressiveTopBarBackground(progress: Float, modifier: Modi
             Box(Modifier.matchParentSize().progressiveTextureBlur(
                 backdrop = backdrop,
                 shape = RectangleShape,
-                blurRadius = BlurRadiusDp,
-                gradient = ProgressiveBlur.Top.copy(startFraction = BlurFadeStart),
+                blurRadius = ProgressiveTopBarDefaults.BlurRadiusDp,
+                gradient = ProgressiveBlur.Top.copy(startFraction = ProgressiveTopBarDefaults.BlurFadeStart),
             ))
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to MaterialTheme.colorScheme.surface.copy(alpha = OverlayTopAlpha),
-            OverlayEndFraction to Color.Transparent,
+            0f to MaterialTheme.colorScheme.surface.copy(alpha = ProgressiveTopBarDefaults.OverlayTopAlpha),
+            ProgressiveTopBarDefaults.OverlayEndFraction to Color.Transparent,
             1f to Color.Transparent,
         )))
     }

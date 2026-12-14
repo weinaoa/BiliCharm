@@ -14,6 +14,26 @@ class Reflector {
 
     }
 
+    /** UI-thread cache scoped to one host screen. Only no-argument instance methods
+     * have a fixed lookup signature independent of the values passed by the caller. */
+    internal class GetterCache {
+        private val methods = mutableMapOf<Pair<Class<*>, String>, Method?>()
+
+        fun read(target: Any?, name: String): Any? {
+            val type = target?.javaClass ?: return null
+            val key = type to name
+            if (key !in methods) {
+                methods[key] = try {
+                    method(type, name, false, emptyArray())
+                } catch (_: NoSuchMethodException) {
+                    null
+                }
+            }
+            val getter = methods[key] ?: throw NoSuchMethodException("${type.name}.$name")
+            return getter.invoke(target)
+        }
+    }
+
     companion object {
         @JvmStatic @Throws(ReflectiveOperationException::class)
         fun findAndHookMethod(type: Class<*>, name: String, vararg signature: Any?): MethodHook.Unhook {

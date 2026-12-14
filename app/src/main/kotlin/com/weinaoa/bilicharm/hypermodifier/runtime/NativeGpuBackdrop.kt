@@ -196,6 +196,9 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
             runCatching { View::class.java.getDeclaredField("mRenderNode").apply { isAccessible = true } }.getOrNull()
 
         private val field by lazy { renderNodeField() }
+        internal fun retainedNode(source: View): RenderNode? =
+            runCatching { field?.get(source) as? RenderNode }.getOrNull()
+
         fun create(source: View, consumer: View, nativeTextureFrames: Boolean = false): NativeGpuBackdrop? {
             if (source.isAttachedToWindow && !source.isHardwareAccelerated) return null
             var ancestor: View? = consumer
@@ -203,7 +206,7 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
                 if (ancestor === source) return null // Never capture our own chrome.
                 ancestor = ancestor.parent as? View
             }
-            val node = runCatching { field?.get(source) as? RenderNode }.getOrNull() ?: return null
+            val node = retainedNode(source) ?: return null
             android.util.Log.i("MyHyperModifier", "Retained GPU backdrop: ${source.javaClass.name}")
             return NativeGpuBackdrop(source, consumer, node).also { if (nativeTextureFrames) frameConsumers.add(WeakReference(it)) }
         }

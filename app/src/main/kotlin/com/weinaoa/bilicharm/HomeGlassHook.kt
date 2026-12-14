@@ -26,6 +26,8 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         state.decor.viewTreeObserver.addOnScrollChangedListener(state.scroll)
     }
     fun install(application: Application, dex: HostDex) {
+        runCatching { HomeComposeFeed.install(dex) }
+            .onFailure { HookRuntime.log("HOME_COMPOSE_UNAVAILABLE: $it") }
         iconFields = runCatching { findIconFields(dex) }
             .onFailure { HookRuntime.log("HOME_TAB_ICONS_UNSUPPORTED: $it") }.getOrNull()
         Reflector.findAndHookMethod(ViewGroup::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
@@ -44,7 +46,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             override fun onActivityResumed(a: Activity) { states[a]?.let { it.resumed = true; it.handler.removeCallbacks(it.tick); it.update(); it.handler.post(it.tick) } }
             override fun onActivityPaused(a: Activity) { states[a]?.let { it.resumed = false; it.handler.removeCallbacks(it.tick); it.overlay?.interactive(false) } }
             override fun onActivityDestroyed(a: Activity) { states.remove(a)?.let { s ->
-                s.resumed = false; s.handler.removeCallbacksAndMessages(null); s.restore()
+                s.resumed = false; s.handler.removeCallbacksAndMessages(null); s.header.clear(); s.restore()
                 if (s.decor.viewTreeObserver.isAlive) { s.decor.viewTreeObserver.removeOnPreDrawListener(s.draw); s.decor.viewTreeObserver.removeOnScrollChangedListener(s.scroll) }
             } }
             override fun onActivityStarted(a: Activity) {}
@@ -101,6 +103,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         val handler = Handler(Looper.getMainLooper())
         var resumed = false
         var overlay: HyperHomeOverlay? = null
+        val header = HomeTopGlass(activity)
         private var bar: ViewGroup? = null
         private var originalAlpha = 1f
         private var originalAccessibility = 0
@@ -118,13 +121,20 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             // A bar may be inflated or have its alpha reset by the host between two ticks.
             val native = find(decor, "bottom_navigation") as? ViewGroup
             if (resumed && (native !== bar || overlay == null || !eligible() || SystemClock.uptimeMillis() - checked > 100)) update()
+            if (resumed) header.align(settings.get())
             if (enabled()) bar?.takeIf { it in hidden }?.let { suppress(it) }
             if (resumed) bar?.let { overlay?.collapse(HomeBottomBarHook.collapseFraction(it)) }
             true
         }
         private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
+        // Resolve even missing splash/skin IDs only once per Activity. The host can
+        // replace its views during a tab change, so always search the current tree.
+        private val resourceIds = mutableMapOf<String, Int>()
+        private fun hostId(name: String) = resourceIds.getOrPut(name) {
+            activity.resources.externalIdentifier(name, "id", activity.packageName)
+        }
         private fun find(root: View, name: String): View? {
-            val id = activity.resources.externalIdentifier(name, "id", activity.packageName)
+            val id = hostId(name)
             return if (id == 0) null else root.findViewById(id)
         }
         private fun enabled(): Boolean = settings.get().b("HOME_GLASS_BOTTOM_BAR") &&
@@ -157,6 +167,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             updating = true; checked = SystemClock.uptimeMillis()
             try {
                 val config = settings.get(); SoftGlassRuntime.update(config)
+                header.update(config)
                 if (!eligible()) { restore(); return }
                 val native = find(decor, "bottom_navigation") as? ViewGroup
                 if (native == null || !native.isShown) { restore(); return }
@@ -192,9 +203,13 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 restore(); HookRuntime.log("[BiliCharm] SOFT_GLASS_HOME_BYPASS "+failure.javaClass.simpleName+": "+failure.message)
             } finally { updating = false }
         }
+        // The periodic refresh must not enumerate the full View hierarchy's methods.
+        // Cache accessors only. Selection, models and layout managers remain live.
+        private val getters = Reflector.GetterCache()
+
         private fun read(native: ViewGroup, controls: ViewGroup, config: Config): List<SoftDockItem> {
-            val models = try { Reflector.callMethod(native,"getTabs") as? List<*> } catch (_: Exception) { null }
-            val selected = try { (Reflector.callMethod(native,"getCurrentItem") as Number).toInt() } catch (_: Exception) { -1 }
+            val models = try { getters.read(native,"getTabs") as? List<*> } catch (_: Exception) { null }
+            val selected = try { (getters.read(native,"getCurrentItem") as Number).toInt() } catch (_: Exception) { -1 }
             val out = ArrayList<SoftDockItem>()
             for (i in 0 until minOf(controls.childCount, 8)) {
                 val source=controls.getChildAt(i)
@@ -259,13 +274,13 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 var type: Class<*>?=view.javaClass
                 while (type != null) {
                     if (type.name == "androidx.recyclerview.widget.RecyclerView") {
-                        vertical=try { Reflector.callMethod(Reflector.callMethod(view,"getLayoutManager"),"getOrientation") != 0 } catch (_: Exception) { true }; break
+                        vertical=try { getters.read(getters.read(view,"getLayoutManager"),"getOrientation") != 0 } catch (_: Exception) { true }; break
                     }
                     type=type.superclass
                 }
                 if (vertical && area.width() > decor.width*.6f && area.height() > decor.height*.25f) {
                     seen.add(group)
-                    padding.getOrPut(group) { Safety(group,view.id == activity.resources.externalIdentifier("mine_recycle","id",activity.packageName)) }.apply(required)
+                    padding.getOrPut(group) { Safety(group,view.id == hostId("mine_recycle")) }.apply(required)
                     return
                 }
                 for (i in 0 until group.childCount) visit(group.getChildAt(i))

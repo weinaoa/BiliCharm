@@ -66,6 +66,7 @@ internal object SettingsSearch {
     )
 
     fun choices(key: String): List<String> = when (key) {
+        TopBackground.KEY -> TopBackground.labels
         MinePageStyle.KEY -> MinePageStyle.labels
         "HOME_GLASS_ICON_STYLE" -> listOf("B 站原图标","HyperModifier 图标")
         "APP_THEME" -> listOf("跟随系统", "浅色", "深色")

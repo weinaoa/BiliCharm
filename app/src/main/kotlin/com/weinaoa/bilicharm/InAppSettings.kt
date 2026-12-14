@@ -660,7 +660,16 @@ class InAppSettings {
     }
 
     private fun dependent(f: Config.Field): Boolean {
-        return ((((((f.key().equals("HOME_GLASS_BOTTOM_BAR") && (android.os.Build.VERSION.SDK_INT < 33)) && !(config)!!.b("HOME_GLASS_BOTTOM_BAR")) || (f.key().equals("HOME_FLOATING_GLASS_EFFECTS") && !(config)!!.b("HOME_GLASS_BOTTOM_BAR"))) || ((((f.key().equals("LIVE_MEDAL_COUNT") || f.key().equals("LIVE_MEDAL_AUTO_REFRESH"))) && !(config)!!.b("LIVE_MEDAL")))) || ((f.key().equals("FULLSCREEN_GESTURE_REVERSE")) && !(config)!!.b("FULLSCREEN_GESTURE"))) || (f.key().equals("REPORT_DETAILS") && !(config)!!.b("REPORT_STATS")))
+        val current = config!!
+        return when (f.key) {
+            TopBackground.KEY -> Build.VERSION.SDK_INT < 33 && current.s(f.key) == TopBackground.OFF
+            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "HOME_FLOATING_GLASS_EFFECTS" ->
+                Build.VERSION.SDK_INT < 33 && !current.b(f.key)
+            "LIVE_MEDAL_COUNT", "LIVE_MEDAL_AUTO_REFRESH" -> !current.b("LIVE_MEDAL")
+            "FULLSCREEN_GESTURE_REVERSE" -> !current.b("FULLSCREEN_GESTURE")
+            "REPORT_DETAILS" -> !current.b("REPORT_STATS")
+            else -> false
+        }
     }
 
     private fun disabled(f: Config.Field): Boolean {
@@ -668,7 +677,7 @@ class InAppSettings {
         if (SettingsPages.requiredMaster(SettingsPages.pageFor(f))?.let { !config!!.b(it) } == true) return true
         if (f.key() in CommentFilter.keys) return CommentFilter.disabled(config!!, f.key())
         if (f.key() == SoftGlassParameters.KEY) return android.os.Build.VERSION.SDK_INT < 33 ||
-            !config!!.b("HOME_GLASS_BOTTOM_BAR") || !config!!.b("HOME_FLOATING_GLASS_EFFECTS")
+            !config!!.b("HOME_FLOATING_GLASS_EFFECTS")
         if (f.key() == "STATUS_BAR_PROTECTION") return !config!!.b("IMMERSIVE_STATUS_BAR")
         if (f.key() == "HOME_GLASS_ACTION_COLOR_MODE" || f.key() == "HOME_GLASS_ACTION_COLOR") {
             return FloatingActionStyle.disabled(config!!, f.key())
@@ -679,7 +688,6 @@ class InAppSettings {
     private fun help(f: Config.Field): String {
         if (f.key() == SoftGlassParameters.KEY) return when {
             android.os.Build.VERSION.SDK_INT < 33 -> "需要 Android 13 或更高版本"
-            !config!!.b("HOME_GLASS_BOTTOM_BAR") -> "先开启悬浮底栏，再开启背景模糊与玻璃特效"
             !config!!.b("HOME_FLOATING_GLASS_EFFECTS") -> "开启背景模糊与玻璃特效后可调节"
             else -> "固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿"
         }
@@ -700,6 +708,7 @@ class InAppSettings {
         if (f.key() == "PLAYER_LONG_PRESS_SPEED_VALUE") return PlayerSpeedPolicy.longPressLabel(PlayerSpeedPolicy.longPressSpeed(config!!))
         var value: String = ((config)!!.values.get(f.key()))!!.toString()
         return when (f.key()) {
+            TopBackground.KEY -> TopBackground.labels[TopBackground.modes.indexOf(value)]
             MinePageStyle.KEY -> MinePageStyle.label(value)
             SoftGlassParameters.KEY -> "调节与预览"
             "DANMU_MARK" -> when (value) {
@@ -854,6 +863,10 @@ class InAppSettings {
         }
         if (f.key() in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) {
             editExemptionThreshold(f)
+            return
+        }
+        if (f.key() == TopBackground.KEY) {
+            choices(f, TopBackground.modes.toTypedArray(), TopBackground.labels.toTypedArray())
             return
         }
         if (f.key() == MinePageStyle.KEY) {

@@ -181,7 +181,7 @@ internal class SoftGlassSettingsPage(private val context: Context, initial: Soft
                 fine("饱和度", .75f, 1.25f, tuning.saturationMultiplier) { p, v -> p.copy(saturationMultiplier = v) }
                 fine("亮度", -.2f, .2f, tuning.brightness) { p, v -> p.copy(brightness = v) }
                 fine("对比度", .75f, 1.25f, tuning.contrast) { p, v -> p.copy(contrast = v) }
-                fine("底栏底色不透明度", .2f, 1f, tuning.navigationTintAlpha) { p, v -> p.copy(navigationTintAlpha = v) }
+                fine("玻璃底色不透明度", .2f, 1f, tuning.navigationTintAlpha) { p, v -> p.copy(navigationTintAlpha = v) }
                 fine("玻璃底色倍率", .5f, 1.5f, tuning.glassTintAlphaMultiplier) { p, v -> p.copy(glassTintAlphaMultiplier = v) }
                 fine("浅色底色灰度", 0f, 1f, tuning.glassTintLightGray) { p, v -> p.copy(glassTintLightGray = v) }
                 fine("深色底色灰度", 0f, 1f, tuning.glassTintDarkGray) { p, v -> p.copy(glassTintDarkGray = v) }

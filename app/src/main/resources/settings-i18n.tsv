@@ -180,7 +180,6 @@
 系统媒体通知 • 超级岛拖拽分享	系統媒體通知 • 超級島拖曳分享	System media notification • HyperIsland drag to share
 外观	外觀	Appearance
 底栏	底欄	Bottom bar
-滑动收起 • 原生底栏 • 悬浮底栏	滑動收起 • 原生底欄 • 懸浮底欄	Scroll to hide • Native bar • Floating bar
 页面样式	頁面樣式	Page style
 视频播放	影片播放	Video playback
 视频	影片	Video
@@ -213,7 +212,6 @@
 原生底栏设置	原生底欄設定	Native bottom bar settings
 入口显示与排列顺序	入口顯示與排列順序	Tab visibility and order
 悬浮底栏设置	懸浮底欄設定	Floating bottom bar settings
-材质、图标、入口与配色	材質、圖示、入口與配色	Material, icons, tabs and colors
 入口与顺序	入口與順序	Tabs and order
 背景材质	背景材質	Background material
 图标	圖示	Icons
@@ -307,7 +305,6 @@ B 站与小工具设置的列表延伸到底部，末项保留安全距离。	B 
 安全距离与状态栏	安全距離與狀態列	Clearance and status bar
 底部安全距离由系统提供；视频与直播顶部由“沉浸状态栏”单独控制。	底部安全距離由系統提供；影片與直播頂部由“沉浸狀態列”單獨控制。	Bottom clearance comes from the system; video and live-room top spacing is controlled separately by the immersive status bar.
 需要 Android 13 或更高版本	需要 Android 13 或更高版本	Requires Android 13 or later
-先开启悬浮底栏，再开启背景模糊与玻璃特效	先開啟懸浮底欄，再開啟背景模糊與玻璃特效	Enable the floating bar, then background blur and glass effects
 开启背景模糊与玻璃特效后可调节	開啟背景模糊與玻璃特效後可調節	Enable background blur and glass effects to adjust this
 固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿	固定預覽，調節模糊、折射、配色與尺寸；應用後加入設定草稿	Pinned preview for blur, refraction, colors and dimensions; apply to the settings draft
 视频及横屏开播的直播：画面中部单指	影片及橫屏開播的直播：畫面中部單指	Videos and landscape live rooms: swipe with one finger in the center to 
@@ -523,7 +520,6 @@ UP 主的评论免过滤	UP 主的評論免過濾	Exempt the uploader's comments
 玻璃模糊倍率	玻璃模糊倍率	Glass blur multiplier
 背景色彩	背景色彩	Background color
 对比度	對比度	Contrast
-底栏底色不透明度	底欄底色不透明度	Bar background opacity
 玻璃底色倍率	玻璃底色倍率	Glass background multiplier
 浅色底色灰度	淺色底色灰度	Light background gray level
 深色底色灰度	深色底色灰度	Dark background gray level
@@ -712,3 +708,17 @@ HyperModifier 默认	HyperModifier 預設	HyperModifier default
 版本 %s	版本 %s	Version %s
 GitHub 仓库	GitHub 儲存庫	GitHub repository
 未找到可打开仓库链接的应用	找不到可開啟儲存庫連結的應用程式	No app can open the repository link
+顶栏	頂欄	Top bar
+去除顶栏背景	移除頂欄背景	Remove top bar background
+全部去除	全部移除	Remove completely
+去除一部分	移除一部分	Remove partially
+可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+	可全部移除首頁裝扮背景，或保留上方並向下漸隱，需 Android 13+	Remove the home header artwork or fade it out from top to bottom. Requires Android 13+
+顶栏背景模式无效	頂欄背景模式無效	Invalid top bar background mode
+柔光玻璃顶栏	柔光玻璃頂欄	Soft glass top bar
+为首页搜索栏和频道栏添加柔光玻璃背景，需 Android 13+	為首頁搜尋欄和頻道欄加入柔光玻璃背景，需 Android 13+	Apply soft glass to the search and channel bars on Home (Android 13+)
+柔光玻璃	柔光玻璃	Soft glass
+柔光玻璃材质	柔光玻璃材質	Soft glass material
+背景材质 • 顶栏 • 悬浮底栏	背景材質 • 頂欄 • 懸浮底欄	Material • Top bar • Floating bottom bar
+滑动收起 • 原生底栏	滑動收起 • 原生底欄	Scroll to hide • Native bar
+图标、入口与配色	圖示、入口與配色	Icons, tabs and colors
+玻璃底色不透明度	玻璃底色不透明度	Glass tint opacity

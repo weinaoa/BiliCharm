@@ -4,11 +4,20 @@ package com.weinaoa.bilicharm
 import java.util.*
 import java.util.regex.Pattern
 
-/**
+internal object TopBackground {
+    const val KEY = "HOME_TOP_BACKGROUND_REMOVAL"
+    const val OFF = "off"
+    const val ALL = "all"
+    const val PARTIAL = "partial"
+    val modes = listOf(OFF, ALL, PARTIAL)
 
- * Shared schema used by the engine, validation, persistence and settings UI.
+    // The toolbar can collapse before the first card reaches the channel row.
+    fun reveal(collapse: Float, overlap: Float): Int =
+        (224 * maxOf(collapse, overlap).coerceIn(0f, 1f) + .5f).toInt()
+    val labels = listOf("关闭", "全部去除", "去除一部分")
+}
 
- */
+/** Shared schema used by the engine, validation, persistence and settings UI. */
 class Config {
     data class Field(val key: String, val section: String, val label: String, val value: Any?, val min: Int, val max: Int, val help: String) {
         fun key(): String = key
@@ -69,6 +78,7 @@ class Config {
         }
         require(m["APP_LANGUAGE"] in listOf("zh-CN", "zh-TW", "en")) { "界面语言无效" }
         require((m["IGNORED_UPDATE"] as String).length <= 80) { "版本号过长" }
+        require(m[TopBackground.KEY] in TopBackground.modes) { "顶栏背景模式无效" }
         require(m[MinePageStyle.KEY] in MinePageStyle.modes) { "我的页面样式无效" }
         if (!Arrays.asList("auto", "x", "multiply", "square", "round", "subscript").contains(m.get("MARK_STYLE"))) {
             throw IllegalArgumentException("标记样式无效")
@@ -127,6 +137,8 @@ class Config {
             s("HOME_GLASS_ACTION_COLOR", "首页", "自定义独立按钮背景颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮")
             s("HOME_GLASS_COLOR_MODE", "首页", "详情选中颜色", "pink", "用于动态详情的选中图文；主界面颜色遵循所选图标方案")
             s("HOME_GLASS_COLOR", "首页", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色")
+            b("HOME_GLASS_TOP_BAR", "首页", "柔光玻璃顶栏", "为首页搜索栏和频道栏添加柔光玻璃背景，需 Android 13+")
+            s(TopBackground.KEY, "首页", "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+")
             b("HOME_GLASS_BOTTOM_BAR", "首页", "悬浮底栏", "主界面与详情页使用悬浮底栏，需 Android 13+")
             s(SoftGlassParameters.KEY, "首页", "柔光玻璃参数", "", "固定预览，调节模糊、折射、颜色与尺寸")
             b("HOME_FLOATING_GLASS_EFFECTS", "首页", "背景模糊与玻璃特效", "半透明模糊与折射，关闭后使用纯色")

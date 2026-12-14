@@ -78,7 +78,7 @@ class BiliCharmModule : XposedModule() {
         DiagnosticLogs.attach(application) {
             val c = options.config
             listOf("IMMERSIVE_STATUS_BAR", "NAVIGATION_EDGE_TO_EDGE", "STATUS_BAR_PROTECTION", "HOME_HIDE_BOTTOM_BAR",
-                "HOME_GLASS_BOTTOM_BAR", "FULLSCREEN_GESTURE", "PLAYER_LONG_PRESS_SPEED", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP")
+                "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "FULLSCREEN_GESTURE", "PLAYER_LONG_PRESS_SPEED", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP")
                 .joinToString(" ") { "$it=${c.b(it)}" }
         }
         try { PlaybackDiagnostics.install(application) }

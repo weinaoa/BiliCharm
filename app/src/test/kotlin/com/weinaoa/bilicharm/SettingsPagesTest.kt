@@ -12,10 +12,30 @@ object SettingsPagesTest {
         val pages = SettingsPages.allPages()
         check(pages.distinct() == pages)
         check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))
-        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("底栏", "我的"))
+        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("柔光玻璃", "底栏", "我的"))
+        val upgraded = Config(mutableMapOf("HOME_GLASS_BOTTOM_BAR" to true))
+        check(!Config().b("HOME_GLASS_TOP_BAR") && !upgraded.b("HOME_GLASS_TOP_BAR"))
+        check(!Config().with("HOME_GLASS_TOP_BAR", true).b("HOME_GLASS_BOTTOM_BAR"))
+        check(SettingsPages.path("柔光玻璃") == "外观 › 柔光玻璃")
+        check(SettingsPages.requiredMaster("柔光玻璃") == null)
+        check(SettingsPages.groups("柔光玻璃").first().keys == listOf("HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY))
+        check(SettingsPages.groups("柔光玻璃").drop(1).map { it.keys } ==
+            listOf(listOf("HOME_GLASS_TOP_BAR", TopBackground.KEY), listOf("HOME_GLASS_BOTTOM_BAR")))
+        check(TopBackground.reveal(0f, 0f) == 0)
+        check(TopBackground.reveal(1f, 0f) == 224)
+        check(TopBackground.reveal(0f, 1f) == 224)
+        check(TopBackground.reveal(.5f, .25f) == 112)
+        check(TopBackground.reveal(.25f, .5f) == 112)
+        check(Config().s(TopBackground.KEY) == "off" && upgraded.s(TopBackground.KEY) == "off")
+        for (mode in listOf("all", "partial")) {
+            val selected = upgraded.with(TopBackground.KEY, mode)
+            check(selected.s(TopBackground.KEY) == mode && !selected.b("HOME_GLASS_TOP_BAR"))
+        }
+        check(runCatching { upgraded.with(TopBackground.KEY, "invalid") }.isFailure)
+        check(SettingsPages.groups("悬浮底栏设置").none { SoftGlassParameters.KEY in it.keys })
         check(SettingsPages.categories.filter { it.group == "系统" }.map { it.title } == listOf("系统栏", "媒体通知"))
         check(SettingsPages.categories.filter { it.group == "优化" }.map { it.title } == listOf("视频", "直播", "弹幕", "评论区"))
-        check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏 • 悬浮底栏")
+        check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏")
         fun depth(page: String): Int = if (page == "home") 1 else SettingsPages.parent(page)?.let { depth(it) + 1 } ?: 2
         check(pages.all { depth(it) <= 3 }) { "Feature parameters must not create fourth-level pages" }
         val controls = pages.flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }

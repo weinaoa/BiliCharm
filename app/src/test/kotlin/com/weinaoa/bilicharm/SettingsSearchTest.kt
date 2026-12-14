@@ -37,7 +37,9 @@ object SettingsSearchTest {
         check(SettingsSearch.find("日志").all { it.page == "运行诊断" })
         check(SettingsSearch.find("弹幕统计").any { it.page == "弹幕合并设置" })
         check(entries.single { it.field.key == "HOME_HIDE_BOTTOM_BAR" }.page == "底栏")
-        check(entries.single { it.field.key == "HOME_GLASS_BOTTOM_BAR" }.page == "底栏")
+        for (key in listOf("HOME_GLASS_BOTTOM_BAR", "HOME_GLASS_TOP_BAR", TopBackground.KEY, "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
+            check(entries.single { it.field.key == key }.category == "外观 › 柔光玻璃")
+        }
         check(SettingsSearch.find("弹幕") == SettingsSearch.find("弹幕"))
         val regressions = mapOf(
             "导航栏沉浸" to "NAVIGATION_EDGE_TO_EDGE", "粉丝牌点亮" to "LIVE_MEDAL",

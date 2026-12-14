@@ -7,7 +7,8 @@ internal object SettingsPages {
     data class Link(val page: String, val title: String, val summary: String, val enabledBy: String? = null)
     data class Section(val title: String, val keys: List<String>, val links: List<Link> = emptyList())
     val categories = listOf(
-        Category("底栏", "底栏", "滑动收起 • 原生底栏 • 悬浮底栏", "home", "外观"),
+        Category("柔光玻璃", "柔光玻璃", "背景材质 • 顶栏 • 悬浮底栏", "appearance", "外观"),
+        Category("底栏", "底栏", "滑动收起 • 原生底栏", "home", "外观"),
         Category("我的", "我的", "页面样式", "mine", "外观"),
         Category("系统栏", "系统栏", "状态栏沉浸 • 导航栏沉浸", "appearance", "系统"),
         Category("媒体通知", "媒体通知", "系统媒体通知 • 超级岛拖拽分享", "live", "系统"),
@@ -30,10 +31,13 @@ internal object SettingsPages {
         "系统栏" to listOf(section("状态栏", "IMMERSIVE_STATUS_BAR", "STATUS_BAR_PROTECTION"),
             Section("导航栏", listOf("NAVIGATION_EDGE_TO_EDGE"), listOf(Link("导航栏适配说明", "适配说明", "支持的页面与底部安全距离")))),
         "媒体通知" to listOf(section("媒体通知", "LIVE_MEDIA_NOTIFICATION", MediaIslandShare.SETTING)),
+        "柔光玻璃" to listOf(
+            section("柔光玻璃材质", "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY),
+            section("顶栏", "HOME_GLASS_TOP_BAR", TopBackground.KEY),
+            feature("悬浮底栏", "HOME_GLASS_BOTTOM_BAR", "悬浮底栏设置", "图标、入口与配色")),
         "底栏" to listOf(section("滑动收起", "HOME_HIDE_BOTTOM_BAR"),
-            section("原生底栏", "HOME_CUSTOM_BOTTOM_BAR", "HOME_BOTTOM_ITEMS"),
-            feature("悬浮底栏", "HOME_GLASS_BOTTOM_BAR", "悬浮底栏设置", "材质、图标、入口与配色")),
-        "悬浮底栏设置" to listOf(section("背景材质", "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY),
+            section("原生底栏", "HOME_CUSTOM_BOTTOM_BAR", "HOME_BOTTOM_ITEMS")),
+        "悬浮底栏设置" to listOf(
             section("图标", "HOME_GLASS_ICON_STYLE"),
             section("入口与按钮", "HOME_GLASS_CUSTOM_ITEMS", "HOME_GLASS_ITEMS", "HOME_GLASS_ACTION"),
             section("选中颜色", "HOME_GLASS_COLOR_MODE", "HOME_GLASS_COLOR"),
