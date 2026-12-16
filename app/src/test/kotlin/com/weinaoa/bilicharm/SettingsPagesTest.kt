@@ -21,11 +21,13 @@ object SettingsPagesTest {
         check(SettingsPages.groups("柔光玻璃").first().keys == listOf("HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY))
         check(SettingsPages.groups("柔光玻璃").drop(1).map { it.keys } ==
             listOf(listOf("HOME_GLASS_TOP_BAR", TopBackground.KEY), listOf("HOME_GLASS_BOTTOM_BAR")))
-        check(TopBackground.reveal(0f, 0f) == 0)
-        check(TopBackground.reveal(1f, 0f) == 224)
-        check(TopBackground.reveal(0f, 1f) == 224)
-        check(TopBackground.reveal(.5f, .25f) == 112)
-        check(TopBackground.reveal(.25f, .5f) == 112)
+        for (position in listOf(0f, .5f, 1f)) {
+            check(TopBackground.erase(TopBackground.ALL, position) == 255)
+            check(TopBackground.erase(TopBackground.OFF, position) == 0)
+        }
+        check(TopBackground.erase(TopBackground.PARTIAL, 0f) == 0)
+        check(TopBackground.erase(TopBackground.PARTIAL, .5f) == 128)
+        check(TopBackground.erase(TopBackground.PARTIAL, 1f) == 255)
         check(Config().s(TopBackground.KEY) == "off" && upgraded.s(TopBackground.KEY) == "off")
         for (mode in listOf("all", "partial")) {
             val selected = upgraded.with(TopBackground.KEY, mode)

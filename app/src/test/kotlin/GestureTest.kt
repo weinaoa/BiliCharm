@@ -47,6 +47,7 @@ object GestureTest {
         check(swipe.move(160F, 119F, 1, true, false).cancelNative, "becomes vertical later")
         swipe = start()
         check(!swipe.move(181F, 140F, 1, true, false).consume, "horizontal native")
+        check(swipe.finalConsumption() == false, "forward remaining horizontal moves")
         check(swipe.move(150F, 80F, 1, true, false).target == -1, "horizontal direction latched")
         swipe = start()
         swipe.move(150F, 155F, 1, true, false)
@@ -69,6 +70,57 @@ object GestureTest {
         swipe = start()
         swipe.move(150F, 148F, 1, true, false)
         check(swipe.move(150F, 140F, 1, true, true).target == -1, "external state change cancels")
+        val exit = LandscapeExit()
+        repeat(6) {
+            check(exit.advance(true, 1, false, false) == LandscapeExit.Action.WAIT,
+                "quick swipe followed by hold keeps full player until portrait")
+        }
+        check(exit.advance(true, 1, true, false) == LandscapeExit.Action.BACK, "portrait completes exit")
+        check(exit.advance(true, 1, true, true) == LandscapeExit.Action.DONE, "no second back from timeout")
+        val rotated = LandscapeExit()
+        check(rotated.advance(true, 0, false, false) == LandscapeExit.Action.DONE, "host already exited")
+        check(rotated.advance(true, 1, true, false) == LandscapeExit.Action.DONE, "never exit next session")
+        check(LandscapeExit().advance(false, 1, true, true) == LandscapeExit.Action.DONE, "obsolete request")
+        check(LandscapeExit().advance(true, -1, true, true) == LandscapeExit.Action.DONE, "unknown mode")
+        check(LandscapeExit().advance(true, 1, false, true) == LandscapeExit.Action.BACK, "rotation ignored")
+        for (target in 0..1) {
+            val pending = FullscreenTransition(target, 100L)
+            check(pending.blocks(1 - target, 101L), "ignore duplicate while mode unchanged")
+            check(!pending.blocks(target, 102L), "reverse immediately without waiting for layout")
+            check(!pending.blocks(1 - target, 103L), "completed request stays cleared")
+            check(!FullscreenTransition(target, 100L).blocks(1 - target, 1700L), "failed request expires")
+        }
+        for (full in listOf(false, true)) for (reverse in listOf(false, true)) {
+            val sign = if (full xor reverse) 1f else -1f
+            for (fast in listOf(false, true)) {
+                val gate = NativePressGate(450f, 450f, 24)
+                val video = FullscreenSwipe()
+                video.down(450f, 450f, 900f, 900f, 3f, full, reverse, true,
+                    panSlopDp = 0f, nativePan = true)
+                fun drag(dp: Float): FullscreenSwipe.Decision {
+                    val y = 450f + sign * dp * 3f
+                    check(gate.move(450f, y), "native pan accepted")
+                    return video.move(450f, y, 1, true, full)
+                }
+                if (!fast) {
+                    val first = drag(10.5f)
+                    check(video.finalConsumption() == null, "keep tracking until threshold")
+                    check(first.cancelNative && first.target == -1, "strict native threshold")
+                }
+                val result = drag(20f)
+                check(video.finalConsumption() == true, "consume remaining moves without host queries")
+                check(result.cancelNative == fast && result.consume, "cancel once even on a single move")
+                check(result.target == (if (full) 0 else 1), "ordinary video switch")
+                if (fast && full) {
+                    repeat(8) {
+                        val hold = drag(20f)
+                        check(hold.consume && !hold.cancelNative && hold.target == -1,
+                            "stationary finger after fast exit must not restart a native gesture")
+                    }
+                }
+                check(drag(30f).target == -1, "no second switch")
+            }
+        }
         check(!Config().b("FULLSCREEN_GESTURE"), "opt in default")
         println("GestureTest PASS: $checks checks")
     }

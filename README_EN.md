@@ -43,6 +43,15 @@
 | Framework | LSPosed (root) or NPatch (no root, Android 9+), with libxposed API 102 |
 | Scope     | Bilibili (`tv.danmaku.bili`)                                           |
 
+## Installation & Usage
+
+### Root (LSPosed)
+
+1. Download and install the BiliCharm APK from the [Releases](https://github.com/weinaoa/BiliCharm/releases) or [CI](https://github.com/weinaoa/BiliCharm/actions) page.
+2. Enable BiliCharm in LSPosed, ensuring that only "Bilibili" is selected within the module scope.
+3. Force-stop and relaunch Bilibili. You can access the settings via "My" → "Settings" → "BiliCharm," or by tapping "Open Module Settings" within the standalone BiliCharm app.
+4. After adjusting the desired features, tap "Save and Restart."
+
 ### No-Root (NPatch)
 
 **Using NPatch in "Local Mode" is highly recommended.**
@@ -51,13 +60,6 @@
 2. In NPatch, select the official Bilibili APK, patch it using "Local Mode," and install it—ensure the original package name, `tv.danmaku.bili`, is retained.
 3. In NPatch, go to "Manage" → "Apps" → "Bilibili" → "Module Scope," check "BiliCharm," and tap the ✓ icon in the bottom-right corner to save. Keep both the NPatch Manager and the BiliCharm module app installed.
 4. Force-stop and relaunch Bilibili. Navigate to "My" → "Settings" → "BiliCharm," adjust your preferred options, and tap "Save and Restart."
-
-### Root (LSPosed)
-
-1. Download and install the BiliCharm APK from the [Releases](https://github.com/weinaoa/BiliCharm/releases) or [CI](https://github.com/weinaoa/BiliCharm/actions) page.
-2. Enable BiliCharm in LSPosed, ensuring that only "Bilibili" is selected within the module scope.
-3. Force-stop and relaunch Bilibili. You can access the settings via "My" → "Settings" → "BiliCharm," or by tapping "Open Module Settings" within the standalone BiliCharm app.
-4. After adjusting the desired features, tap "Save and Restart."
 
 ## Project Structure
 

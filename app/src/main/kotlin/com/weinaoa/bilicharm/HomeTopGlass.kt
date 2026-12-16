@@ -4,10 +4,8 @@ package com.weinaoa.bilicharm
 import android.app.Activity
 import android.content.res.Configuration
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-import com.weinaoa.bilicharm.hypermodifier.ui.material.glass.ProgressiveTopBarDefaults
 import android.graphics.*
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -118,8 +116,7 @@ internal class HomeTopGlass(private val activity: Activity) {
         private var topImage: Drawable? = null
         private var tabImage: Drawable? = null
         private var split = -1
-        private var fadeStart = 0
-        private var skinTint = 0
+        private var gutter = Color.TRANSPARENT
         private var left = 0
         private val topMatrix = Matrix()
         private val tabMatrix = Matrix()
@@ -131,15 +128,14 @@ internal class HomeTopGlass(private val activity: Activity) {
             val y = offset[1] - origin[1]
             val bleed = if (cover == null) 0 else tabs.height
             val height = maxOf(top.height, y + tabs.height + bleed)
-            val fade = cover?.fadeStart ?: 0
-            val tint = cover?.skinTint ?: 0
-            if (node.hasDisplayList() && split == y && fadeStart == fade && skinTint == tint &&
+            val background = cover?.gutter ?: Color.TRANSPARENT
+            if (node.hasDisplayList() && split == y &&
+                gutter == background &&
                 node.width == top.width && node.height == height &&
                 topImage === top.drawable && tabImage === tabs.drawable && left == x &&
                 topMatrix == top.imageMatrix && tabMatrix == tabs.imageMatrix) return false
             split = y
-            fadeStart = fade
-            skinTint = tint
+            gutter = background
             left = x
             topMatrix.set(top.imageMatrix)
             tabMatrix.set(tabs.imageMatrix)
@@ -383,27 +379,55 @@ internal class HomeTopGlass(private val activity: Activity) {
 
     private var warned = false
 
-    // Both the native skin and the glass sample use the same cover, without changing host drawables.
-    private inner class SkinCover(val views: Header, val mode: String, val surface: Int, private val glass: Boolean) {
+    // Erase only the host artwork. The feed is drawn after this drawable, and the
+    // glass and native controls are siblings outside the isolated image layer.
+    private class SkinEraser(private val image: ImageView, private val mode: String) : Drawable() {
+        private val paint = Paint().apply { blendMode = BlendMode.DST_OUT }
+        private val backing = Paint().apply { blendMode = BlendMode.DST_OVER }
+        private var ownsLayer = false
+
+        fun attach() {
+            ownsLayer = image.layerType == View.LAYER_TYPE_NONE
+            if (ownsLayer) image.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            image.overlay.add(this)
+        }
+
+        fun detach() {
+            image.overlay.remove(this)
+            if (ownsLayer && image.layerType == View.LAYER_TYPE_HARDWARE) {
+                image.setLayerType(View.LAYER_TYPE_NONE, null)
+            }
+            ownsLayer = false
+        }
+
+        fun resize(gutter: Int) {
+            if (bounds.right == image.width && bounds.bottom == image.height && backing.color == gutter) return
+            backing.color = gutter
+            setBounds(0, 0, image.width, image.height)
+            if (mode == TopBackground.PARTIAL && !bounds.isEmpty) {
+                val colors = IntArray(9) { TopBackground.erase(mode, it / 8f) shl 24 }
+                paint.shader = LinearGradient(0f, 0f, 0f, image.height * .96f, colors, null, Shader.TileMode.CLAMP)
+            }
+            invalidateSelf()
+        }
+
+        override fun draw(canvas: Canvas) {
+            canvas.drawRect(bounds, paint)
+            if (backing.alpha > 0) canvas.drawRect(bounds, backing)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        @Deprecated("Deprecated in Android") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private inner class SkinCover(val views: Header, val mode: String, val surface: Int, glass: Boolean) {
         private val feed = HomeHeaderFeed(views.top, views.tabs, views.pager, ::id, glass, surface, mode)
         private val status = activity.window.insetsController
         private var originalStatus: Int? = null
-        private val top: Drawable = if (mode == TopBackground.PARTIAL) GradientDrawable().apply {
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            val clear = surface and 0xffffff
-            setColors(intArrayOf(clear, clear, surface), floatArrayOf(0f, .55f, 1f))
-        } else (if (mode == TopBackground.OFF) Color.TRANSPARENT else surface).toDrawable()
-        private val location = IntArray(2)
-        val fadeStart get() = top.bounds.top
-        var skinTint = 0
-            private set
-        private val tabs: Drawable = when {
-            mode == TopBackground.OFF -> Color.TRANSPARENT.toDrawable()
-            glass && mode == TopBackground.PARTIAL -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(surface, surface))
-            else -> surface.toDrawable()
-        }
-        private val base = Paint().apply { color = surface }
+        // Keep the original upper artwork even when the toolbar has collapsed.
+        private val top = if (mode == TopBackground.ALL) SkinEraser(views.top, mode) else null
+        private val tabs = if (mode != TopBackground.OFF) SkinEraser(views.tabs, mode) else null
+        val gutter get() = feed.gutter
 
         private var visible = false
 
@@ -412,15 +436,15 @@ internal class HomeTopGlass(private val activity: Activity) {
             visible = value
             if (!value) {
                 feed.setVisible(false)
-                views.top.overlay.remove(top)
-                views.tabs.overlay.remove(tabs)
+                top?.detach()
+                tabs?.detach()
                 originalStatus?.let { status?.setSystemBarsAppearance(it, APPEARANCE_LIGHT_STATUS_BARS) }
                 originalStatus = null
                 return
             }
             resize()
-            views.top.overlay.add(top)
-            views.tabs.overlay.add(tabs)
+            top?.attach()
+            tabs?.attach()
             feed.setVisible(true)
             if (status != null && mode != TopBackground.OFF) {
                 val before = status.systemBarsAppearance and APPEARANCE_LIGHT_STATUS_BARS
@@ -433,45 +457,17 @@ internal class HomeTopGlass(private val activity: Activity) {
         }
 
         fun resize() {
-            // Keep the fade relative to the visible artwork as the toolbar slides offscreen.
-            views.top.getLocationInWindow(location)
-            val hidden = if (mode == TopBackground.PARTIAL) (-location[1]).coerceIn(0, views.top.height) else 0
-            top.setBounds(0, hidden, views.top.width, views.top.height)
-            tabs.setBounds(0, 0, views.tabs.width, views.tabs.height)
             feed.align()
-            // Release the solid tab backing as the feed arrives. The two skin
-            // planes meet at the same opacity, including during toolbar collapse.
-            if (glass && top is GradientDrawable) {
-                val collapse = hidden.toFloat() / views.toolbar.height.coerceAtLeast(1)
-                val reveal = TopBackground.reveal(collapse, feed.overlap)
-                if (skinTint != reveal) {
-                    skinTint = reveal
-                    top.alpha = 255 - reveal
-                    // Carry the skin through the channel row, easing into the page
-                    // color only at the bottom, even with no card under the header.
-                    val start = (surface and 0xffffff) or ((255 - reveal) shl 24)
-                    (tabs as GradientDrawable).setColors(intArrayOf(start, surface))
-                }
-            } else if (top is GradientDrawable) {
-                val tint = (feed.overlap * ProgressiveTopBarDefaults.OverlayTopAlpha * 120).roundToInt()
-                if (skinTint != tint) {
-                    skinTint = tint
-                    val start = (surface and 0xffffff) or (tint shl 24)
-                    top.setColors(intArrayOf(start, start, surface), floatArrayOf(0f, .55f, 1f))
-                }
-            }
+            top?.resize(gutter)
+            tabs?.resize(gutter)
         }
 
         fun draw(view: ImageView, canvas: Canvas) {
-            (if (view === views.top) top else tabs).draw(canvas)
+            (if (view === views.top) top else tabs)?.draw(canvas)
             if (view === views.top) feed.sampleUpper(canvas)
         }
 
-        fun sample(canvas: Canvas) {
-            canvas.drawRect(0f, views.tabs.height.toFloat(), views.tabs.width.toFloat(),
-                2f * views.tabs.height, base)
-            feed.sample(canvas)
-        }
+        fun sample(canvas: Canvas) = feed.sample(canvas)
 
         fun detach() {
             setVisible(false)

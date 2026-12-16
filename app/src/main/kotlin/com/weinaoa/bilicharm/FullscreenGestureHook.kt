@@ -2,6 +2,7 @@ package com.weinaoa.bilicharm
 
 import android.app.Activity
 import android.content.*
+import android.content.pm.ActivityInfo
 import android.os.*
 import android.view.*
 import java.lang.reflect.*
@@ -20,7 +21,8 @@ class FullscreenGestureHook {
     private val swipes: MutableMap<Any?, FullscreenSwipe> = WeakHashMap()
     private val presses = WeakHashMap<Any?, NativePressGate>()
     private data class Request(val control: Any, val activity: Activity, val target: Int)
-    private val transitions = WeakHashMap<Activity, Request>()
+    private val transitions = WeakHashMap<Any, FullscreenTransition>()
+    private val inlineOrientation = WeakHashMap<Activity, Int>()
 
     private val failed: AtomicBoolean = AtomicBoolean()
 
@@ -28,12 +30,9 @@ class FullscreenGestureHook {
 
     private var api: Api? = null
 
-    private var traceCount: Int = 0
-
     private fun trace(reason: String) {
         lastTrace = reason
         lastTraceTime = System.currentTimeMillis()
-        android.util.Log.i("BiliCharmGesture", reason)
     }
 
     constructor(settings: Supplier<Config>) {
@@ -162,152 +161,211 @@ class FullscreenGestureHook {
 
     @Throws(Throwable::class)
     private fun dispatch(param: MethodHook.MethodHookParam) {
-        if ((Looper.myLooper() != Looper.getMainLooper())) {
-            return
-        }
-        var detector: Any? = param.thisObject
-        var event: MotionEvent = (param.args[0] as MotionEvent)
-        var action: Int = event.getActionMasked()
-        var config: Config? = settings.get()
-        if (!(config)!!.b("FULLSCREEN_GESTURE")) {
+        if (Looper.myLooper() != Looper.getMainLooper()) return
+        val detector = param.thisObject
+        val event = param.args[0] as MotionEvent
+        val action = event.actionMasked
+        val config = settings.get()
+        if (!config.b("FULLSCREEN_GESTURE")) {
             presses.remove(detector)
-            var pending: FullscreenSwipe? = swipes.remove(detector)
-            if ((pending != null)) {
-                (pending)!!.reset()
-            }
-            return
-        }
-        var swipe: FullscreenSwipe? = swipes.get(detector)
-        if ((action == MotionEvent.ACTION_DOWN)) {
-            swipe = FullscreenSwipe()
-            swipes.put(detector, swipe)
-            val context = ((api)!!.getContext.invoke((api)!!.container.get(detector)) as Context)
-            presses[detector] = NativePressGate(event.x,event.y,(FullscreenSwipe.PAN_SLOP_DP * context.resources.displayMetrics.density).toInt())
-        }
-        if ((swipe == null)) {
-            return
-        }
-        if (((action == MotionEvent.ACTION_UP) || (action == MotionEvent.ACTION_CANCEL))) {
-            trace((((((if ((action == MotionEvent.ACTION_CANCEL)) "cancel " else "up ")) + (swipe)!!.diagnostic()) + " reverse=") + (config)!!.b("FULLSCREEN_GESTURE_REVERSE")))
-            if ((traceCount++ < 80)) {
-                HookRuntime.log((((("[BiliCharm] GESTURE_TRACE " + ((if ((action == MotionEvent.ACTION_CANCEL)) "cancel " else "up "))) + (swipe)!!.diagnostic()) + " reverse=") + (config)!!.b("FULLSCREEN_GESTURE_REVERSE")))
-            }
-            val release = swipe.end()
-            if (release.consume) {
-                param.setResult(true)
-            }
             swipes.remove(detector)
+            return
+        }
+        val swipe = if (action == MotionEvent.ACTION_DOWN) {
             presses.remove(detector)
-            return
-        }
-        if (((action == MotionEvent.ACTION_POINTER_DOWN) || (action == MotionEvent.ACTION_POINTER_UP))) {
-            if ((swipe)!!.cancelPointers().consume()) {
-                param.setResult(true)
+            FullscreenSwipe().also { swipes[detector] = it }
+        } else swipes[detector] ?: return
+
+        when (action) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val end = if (action == MotionEvent.ACTION_CANCEL) "cancel" else "up"
+                trace("$end ${swipe.diagnostic()} reverse=${config.b("FULLSCREEN_GESTURE_REVERSE")}")
+                if (swipe.end().consume) param.setResult(true)
+                swipes.remove(detector)
+                presses.remove(detector)
+                return
             }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+                if (swipe.cancelPointers().consume) param.setResult(true)
+                return
+            }
+            MotionEvent.ACTION_MOVE -> {
+                // Once ownership is final, no more host lookups until the next DOWN.
+                swipe.finalConsumption()?.let {
+                    if (it) param.setResult(true)
+                    return
+                }
+                if (presses[detector]?.move(event.x, event.y) != true) return
+            }
+            MotionEvent.ACTION_DOWN -> Unit
+            else -> return
+        }
+
+        val host = api ?: return
+        val player = host.container.get(detector) ?: return swipe.reset()
+        val control = host.getControl.invoke(player) ?: return swipe.reset()
+        val context = host.getContext.invoke(player) as Context
+        val activity = findActivity(context)
+        val screen = screen(control)
+        val full = screen == 1
+        val allowed = screen >= 0 && activity != null && !activity.isFinishing &&
+            !activity.isDestroyed && !activity.isInPictureInPictureMode && !host.isLocked(detector) &&
+            transitions[control]?.blocks(screen, SystemClock.uptimeMillis()) != true &&
+            host.enabled.invoke(control) as Boolean && host.getDelegate.invoke(control) != null
+        if (action == MotionEvent.ACTION_DOWN) {
+            val density = context.resources.displayMetrics.density
+            presses[detector] = NativePressGate(event.x, event.y, (FullscreenSwipe.PAN_SLOP_DP * density).toInt())
+            // NativePressGate handles slop. Preserve DOWN for single-move swipes.
+            swipe.down(event.x, event.y, (host.width.invoke(detector) as Int).toFloat(),
+                (host.height.invoke(detector) as Int).toFloat(), density, full,
+                config.b("FULLSCREEN_GESTURE_REVERSE"), allowed && event.pointerCount == 1,
+                panSlopDp = 0f, nativePan = true)
             return
         }
-        var player: Any? = (api)!!.container.get(detector)
-        if ((player == null)) {
-            (swipe)!!.reset()
-            return
-        }
-        var context: Context = ((api)!!.getContext.invoke(player) as Context)
-        var activity: Activity? = findActivity(context)
-        var control: Any? = (api)!!.getControl.invoke(player)
-        if ((control == null)) {
-            (swipe)!!.reset()
-            return
-        }
-        var screen: Int = screen(control)
-        var full: Boolean = (screen == 1)
-        var allowed: Boolean = (((((((((config)!!.b("FULLSCREEN_GESTURE") && !(api)!!.isLocked(detector)) && (screen >= 0)) && (activity != null)) && !(activity)!!.isFinishing()) && !(activity)!!.isDestroyed()) && !(activity)!!.isInPictureInPictureMode()) && ((api)!!.enabled.invoke(control) as Boolean)) && ((api)!!.getDelegate.invoke(control) != null))
-        allowed = allowed && activity != null && !transitioning(activity)
-        if ((action == MotionEvent.ACTION_DOWN)) {
-            var density: Float = context.getResources().getDisplayMetrics().density
-            trace(((((("touch-start screen=" + screen) + " allowed=") + allowed) + " locked=") + (api)!!.isLocked(detector)))
-            (swipe)!!.down(event.getX(), event.getY(), (((api)!!.width.invoke(detector) as Int).toFloat()), (((api)!!.height.invoke(detector) as Int).toFloat()), density, full, (config)!!.b("FULLSCREEN_GESTURE_REVERSE"), (allowed && (event.getPointerCount() == 1)))
-            return
-        }
-        if ((action != MotionEvent.ACTION_MOVE)) {
-            return
-        }
-        if(presses[detector]?.move(event.x,event.y) == false) return
-        var decision: FullscreenSwipe.Decision = (swipe)!!.move(event.getX(), event.getY(), event.getPointerCount(), allowed, full)
-        if (decision.cancelNative()) {
-            DiagnosticLogs.record("GESTURE_CANCEL_NATIVE", "reason=${swipe.diagnostic()} elapsed=${event.eventTime-event.downTime}")
-            var cancel: MotionEvent = MotionEvent.obtain(event)
-            cancel.setAction(MotionEvent.ACTION_CANCEL)
+
+        val decision = swipe.move(event.x, event.y, event.pointerCount, allowed, full)
+        if (decision.cancelNative) {
+            val cancel = MotionEvent.obtain(event)
+            cancel.action = MotionEvent.ACTION_CANCEL
             try {
-                HookRuntime.invokeOriginalMethod((api)!!.touch, detector, arrayOf(cancel))
+                HookRuntime.invokeOriginalMethod(host.touch, detector, arrayOf(cancel))
             } finally {
                 cancel.recycle()
             }
         }
-        if (decision.consume()) {
-            param.setResult(true)
-        }
-        if ((decision.target() >= 0)) {
-            commit(detector, Request(control, activity!!, decision.target()))
+        if (decision.consume) param.setResult(true)
+        if (decision.target >= 0 && activity != null) {
+            commit(detector, Request(control, activity, decision.target))
         }
     }
 
-    private fun transitioning(activity: Activity): Boolean =
-        transitions.containsKey(activity)
-
     private fun commit(detector: Any?, request: Request) {
         val activity = request.activity
-        if (transitioning(activity)) return
-        transitions[activity] = request
+        val transition = FullscreenTransition(request.target, SystemClock.uptimeMillis())
+        transitions[request.control] = transition
         main.post {
+            if (transitions[request.control] !== transition) return@post
             try {
                 if (!settings.get().b("FULLSCREEN_GESTURE") || activity.isFinishing ||
                     activity.isDestroyed || !activity.hasWindowFocus() || activity.isInPictureInPictureMode ||
                     api!!.isLocked(detector) ||
                     api!!.getControl.invoke(api!!.container.get(detector)) !== request.control ||
                     !((api!!.enabled.invoke(request.control)) as Boolean) || screen(request.control) != 1 - request.target) {
-                    transitions.remove(activity)
+                    transitions.remove(request.control)
                     return@post
                 }
                 if (request.target == 1) {
                     val delegate = api!!.getDelegate.invoke(request.control)
-                    if (delegate == null) { transitions.remove(activity); return@post }
+                    if (delegate == null) { transitions.remove(request.control); return@post }
+                    val decor = activity.window.decorView
+                    if (decor.height > decor.width && !activity.isInMultiWindowMode) {
+                        inlineOrientation[activity] = activity.requestedOrientation
+                    } else inlineOrientation.remove(activity)
                     api!!.enter.invoke(delegate)
                 } else {
-                    activity.onBackPressed()
+                    exitFullscreen(detector, request, transition)
                 }
                 HookRuntime.log("[BiliCharm] GESTURE_REQUEST ${if (request.target == 1) "enter" else "exit"} during-move pili")
-                awaitLayout(request, SystemClock.uptimeMillis(), 0)
             } catch (error: Throwable) {
-                transitions.remove(activity)
+                transitions.remove(request.control)
                 if (failed.compareAndSet(false, true)) HookRuntime.log("[BiliCharm] GESTURE_BYPASS action: $error")
             }
         }
     }
 
-    private fun awaitLayout(request: Request, started: Long, stable: Int) {
-        main.postDelayed({
-            val activity = request.activity
-            if (transitions[activity] !== request) return@postDelayed
-            if (activity.isFinishing || activity.isDestroyed) {
-                transitions.remove(activity)
-                return@postDelayed
+    // PiliPlus resets rotation before publishing the inline state. Here the host
+    // owns that state: let it react to rotation first and never back out twice.
+    private fun exitFullscreen(detector: Any?, request: Request, transition: FullscreenTransition) {
+        val activity = request.activity
+        val decor = activity.window.decorView
+        val owner = activity.javaClass.name
+        val control = request.control
+        val original = inlineOrientation.remove(activity)
+        if ((owner != UNITED_VIDEO && owner != UNITED_PLAYLIST) || activity.isInMultiWindowMode ||
+            !decor.isAttachedToWindow || decor.width <= decor.height ||
+            (api!!.getState.invoke(control) as? Enum<*>)?.name != "LANDSCAPE_FULLSCREEN" ||
+            (original == null && activity.resources.configuration.smallestScreenWidthDp >= 600)) {
+            activity.onBackPressed()
+            return
+        }
+
+        val before = activity.requestedOrientation
+        val portrait = when (original) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT -> original
+            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        val exit = LandscapeExit()
+        val host = api!!
+        val finish = object : Runnable, View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int,
+                oldL: Int, oldT: Int, oldR: Int, oldB: Int) {
+                if (b - t > r - l) {
+                    main.removeCallbacks(this)
+                    main.post(this)
+                }
             }
-            val decor = activity.window.decorView
-            val settled = runCatching {
-                val orientation = activity.resources.configuration.orientation
-                val rotated = if (orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-                    decor.width > decor.height else decor.height > decor.width
-                screen(request.control) == request.target && !decor.isLayoutRequested &&
-                    rotated &&
-                    (request.target != 0 || (activity.resources.configuration.orientation ==
-                        android.content.res.Configuration.ORIENTATION_PORTRAIT && decor.height > decor.width))
-            }.getOrDefault(false)
-            val count = if (settled) stable + 1 else 0
-            if (count >= 3 || SystemClock.uptimeMillis() - started >= 1600L) {
-                transitions.remove(activity)
-                trace("transition target=${request.target} settled=$settled size=${decor.width}x${decor.height}")
-            } else awaitLayout(request, started, count)
-        }, 80L)
+
+            val fallback = Runnable { complete(true) }
+            override fun run() = complete(false)
+
+            fun clear() {
+                decor.removeOnLayoutChangeListener(this)
+                main.removeCallbacks(this)
+                main.removeCallbacks(fallback)
+            }
+
+            private fun complete(timeout: Boolean) {
+                if (transitions[control] !== transition || activity.isDestroyed || activity.isFinishing) {
+                    clear()
+                    return
+                }
+                try {
+                    val current = decor.isAttachedToWindow && !activity.isInMultiWindowMode &&
+                        !activity.isInPictureInPictureMode && settings.get().b("FULLSCREEN_GESTURE") &&
+                        host.getControl.invoke(host.container.get(detector)) === control
+                    if (!current) {
+                        clear()
+                        return
+                    }
+                    val state = screen(control)
+                    // Focus can lag behind the first portrait layout during rotation.
+                    if (state == 1 && !timeout && !activity.hasWindowFocus()) {
+                        main.postDelayed(this, 16L)
+                        return
+                    }
+                    val action = exit.advance(current, state, decor.height > decor.width, timeout)
+                    if (action == LandscapeExit.Action.WAIT) return
+                    clear()
+                    val back = action == LandscapeExit.Action.BACK && activity.hasWindowFocus() &&
+                        !host.isLocked(detector) && host.enabled.invoke(control) as Boolean
+                    if (back) activity.onBackPressed()
+                    // Respect any orientation policy the host installed during back.
+                    if (!activity.isFinishing && !activity.isDestroyed && activity.requestedOrientation == portrait) {
+                        if (state == 0 || (back && screen(control) == 0)) {
+                            if (original != null && original != portrait) activity.requestedOrientation = original
+                        } else if (!back && state == 1) {
+                            activity.requestedOrientation = before
+                            transitions.remove(control)
+                        }
+                    }
+                } catch (error: Throwable) {
+                    clear()
+                    transitions.remove(control)
+                    HookRuntime.log("[BiliCharm] GESTURE_EXIT_BYPASS: $error")
+                }
+            }
+        }
+        decor.addOnLayoutChangeListener(finish)
+        main.postDelayed(finish.fallback, 450L)
+        try {
+            activity.requestedOrientation = portrait
+        } catch (error: RuntimeException) {
+            finish.clear()
+            HookRuntime.log("[BiliCharm] GESTURE_ROTATION_BYPASS: $error")
+            if (screen(control) == 1) activity.onBackPressed()
+        }
     }
 
     @Throws(ReflectiveOperationException::class)

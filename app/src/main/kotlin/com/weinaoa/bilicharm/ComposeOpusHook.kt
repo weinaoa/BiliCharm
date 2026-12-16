@@ -166,15 +166,19 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                         it.paramTypeNames == listOf(host.modifier.name, paddingValues.type.name)
                 }.getMethodInstance(loader)
                 val bodyScope = ComposeRenderScope<BodyPadding>()
-                HookRuntime.hookMethod(body.getMethodInstance(loader), bodyScope.around { param ->
+                // Compose can restart the screen content without invoking the Scaffold bridge.
+                // Scope the padding override to the method that actually builds the modifier.
+                HookRuntime.hookMethod(content.getMethodInstance(loader), bodyScope.around { param ->
                     val active = session.current ?: return@around null
                     val config = settings.get()
                     if (Build.VERSION.SDK_INT < 33 || placement == null || !active.eligible ||
                         !config.b("HOME_GLASS_BOTTOM_BAR")) return@around null
-                    val view = host.view(param.args[1])?.takeIf { it.rootView === active.window } ?: return@around null
+                    val flags = param.args.lastIndex
+                    val view = host.view(param.args[flags - 1])?.takeIf { it.rootView === active.window } ?: return@around null
                     active.observeLayout()
                     if (active.keyboard) return@around null
-                    val native = param.args[0]?.takeIf(paddingValues.type::isInstance) ?: return@around null
+                    val native = param.args[flags - 2]?.takeIf(paddingValues.type::isInstance) ?: return@around null
+                    param.args[flags] = (param.args[flags] as Int) or 1
                     val density = active.activity.resources.displayMetrics.density
                     val bottom = if (floatingHeight(active) <= 0) null else if (active.immersive) 0f else active.inset / density
                     // Position the catalogue for the expanded dock from the first composition.
@@ -185,8 +189,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     val hideCatalog = catalogPending.getOrPut(active) { SystemClock.uptimeMillis() + 1200L } != 0L
                     BodyPadding(native, bottom, windowPage(view, active.window), hideCatalog, planned)
                 })
-                // Keep the Scaffold lambda's arguments and dirty word intact. Only
-                // the body's layout modifier should see the replacement padding.
+                // Preserve Scaffold's padding object for all other controls.
                 HookRuntime.hookMethod(bodyPadding, object : MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val request = bodyScope.current() ?: return
@@ -231,7 +234,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         }
         fun recordPager(instance: Any?) {
             val active = session.current ?: return
-            active.observeList(listState.get(instance))
+            active.observePager(listState.get(instance))
         }
 
         HookRuntime.hookMethod(render, layout.around { p ->
@@ -398,9 +401,14 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val active = sessions.current ?: return
                 if (!active.eligible || active.keyboard || !active.observes(param.args[1])) return
+                // Opus measures the pinned comment viewport inside the outer lazy list.
+                // Padding both lists shortens that viewport by the entire dock height.
+                if (active.isPager(param.args[1])) return
+                if (host.view(param.args[10])?.rootView !== active.window) return
+                // A direct jump to comments can compose the list before the dock is measured.
+                active.observeLayout()
                 val height = floatingHeight(active)
                 if (height <= 0 && (!active.immersive || !active.hideOnScroll)) return
-                if (host.view(param.args[10])?.rootView !== active.window) return
                 val collapse = if (active.hideOnScroll) active.renderFraction(onlyEndpoints = height > 0) else 0f
                 val safe = active.inset
                 val pixels = if (height > 0) {

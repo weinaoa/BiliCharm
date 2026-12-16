@@ -3,6 +3,29 @@ package com.weinaoa.bilicharm
 
 import kotlin.math.abs
 
+/** One exit per swipe, even if rotation itself already took the host out of fullscreen. */
+internal class LandscapeExit {
+    enum class Action { WAIT, BACK, DONE }
+    private var finished = false
+
+    fun advance(current: Boolean, screen: Int, portrait: Boolean, timeout: Boolean): Action {
+        if (finished) return Action.DONE
+        if (current && screen != 0 && !portrait && !timeout) return Action.WAIT
+        finished = true
+        return if (current && screen == 1) Action.BACK else Action.DONE
+    }
+}
+
+/** Suppress duplicate requests only until the player reports its new mode. */
+internal class FullscreenTransition(private val target: Int, private val started: Long) {
+    private var pending = true
+
+    fun blocks(screen: Int, now: Long): Boolean {
+        if (screen == target || now - started >= 1600L) pending = false
+        return pending
+    }
+}
+
 /**
  * Kotlin port of PiliPlus _onPanUpdate/_onPanEnd's centre fullscreen branch.
  * Source: 217fb54f51f6764176319bbdedab2a7522d75401, pl_player/view/view.dart.
@@ -23,6 +46,7 @@ class FullscreenSwipe {
     private var startX = 0F
     private var startY = 0F
     private var panSlop = 0F
+    private var nativePan = false
     private var width = 0F
     private var density = 1F
     private var initialFull = false
@@ -32,9 +56,16 @@ class FullscreenSwipe {
 
     fun diagnostic() = reason
 
+    internal fun finalConsumption(): Boolean? = when (gesture) {
+        Gesture.UNDECIDED, Gesture.CENTER -> null
+        else -> owned
+    }
+
     fun down(x: Float, y: Float, width: Float, height: Float, density: Float,
-             full: Boolean, reversed: Boolean, allowed: Boolean, panSlopDp: Float = PAN_SLOP_DP) {
+             full: Boolean, reversed: Boolean, allowed: Boolean, panSlopDp: Float = PAN_SLOP_DP,
+             nativePan: Boolean = false) {
         reset()
+        this.nativePan = nativePan
         this.density = density.takeIf { it > 0F } ?: 1F
         panSlop = panSlopDp
         startX = x / this.density
@@ -69,6 +100,7 @@ class FullscreenSwipe {
             }
             return Decision(false, false, -1)
         }
+        var cancelNative = false
         if (gesture == Gesture.UNDECIDED) {
             if (dx * dx + dy * dy < 1F) return Decision(false, false, -1)
             if (dx > 3F * abs(dy)) {
@@ -83,20 +115,22 @@ class FullscreenSwipe {
                     gesture = Gesture.CENTER
                     owned = true
                     reason = "center"
-                    return Decision(true, true, -1)
+                    if (!nativePan) return Decision(true, true, -1)
+                    cancelNative = true
                 }
             }
-            return Decision(false, false, -1)
+            if (!cancelNative) return Decision(false, false, -1)
         }
-        // Match the upstream strict threshold and latch even a non-switching direction.
-        if (dy > 2.5F || dy < -2.5F) {
+        // Native pans measure from DOWN, including the gate's initial travel.
+        val threshold = if (nativePan) PAN_SLOP_DP + 2.5F else 2.5F
+        if (abs(dy) > threshold) {
             val up = dy < 0F
             gesture = if (up) Gesture.CENTER_UP else Gesture.CENTER_DOWN
             val target = up != reverse
             reason = if (target == initialFull) "wrong-direction" else if (target) "enter-request" else "exit-request"
-            return Decision(true, false, if (target == initialFull) -1 else if (target) 1 else 0)
+            return Decision(true, cancelNative, if (target == initialFull) -1 else if (target) 1 else 0)
         }
-        return Decision(true, false, -1)
+        return Decision(true, cancelNative, -1)
     }
 
     fun cancelPointers(): Decision {

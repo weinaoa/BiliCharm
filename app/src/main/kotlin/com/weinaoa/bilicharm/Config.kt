@@ -11,9 +11,15 @@ internal object TopBackground {
     const val PARTIAL = "partial"
     val modes = listOf(OFF, ALL, PARTIAL)
 
-    // The toolbar can collapse before the first card reaches the channel row.
-    fun reveal(collapse: Float, overlap: Float): Int =
-        (224 * maxOf(collapse, overlap).coerceIn(0f, 1f) + .5f).toInt()
+    // The fade belongs to the channel row, independent of scroll position.
+    fun erase(mode: String, rowFraction: Float): Int = when (mode) {
+        ALL -> 255
+        PARTIAL -> {
+            val t = rowFraction.coerceIn(0f, 1f)
+            (255 * t * t * (3 - 2 * t) + .5f).toInt()
+        }
+        else -> 0
+    }
     val labels = listOf("关闭", "全部去除", "去除一部分")
 }
 

@@ -46,6 +46,13 @@
 
 ## 安装与使用
 
+### Root（LSPosed）
+
+1. 前往[release](https://github.com/weinaoa/BiliCharm/releases) / [CI](https://github.com/weinaoa/BiliCharm/actions) 安装 BiliCharm APK
+2. 在 LSPosed 中启用 BiliCharm，作用域只勾选「哔哩哔哩」
+3. 强行停止并重新打开哔哩哔哩。进入「我的 → 设置 → BiliCharm」，也可在 BiliCharm 桌面应用中点击「打开模块设置」
+4. 调整功能选项后，点击「保存并重启」
+
 ### 免 Root（NPatch）
 
 **仅建议使用 NPatch 本地模式**
@@ -54,13 +61,6 @@
 2. 在 NPatch 中选择官方哔哩哔哩 APK，使用「本地模式」修补并安装，保留原包名 `tv.danmaku.bili`
 3. 打开 NPatch「管理 → 应用 → 哔哩哔哩 → 模块作用域」，勾选 BiliCharm，点击右下角的 ✓ 保存。保留管理器和模块应用
 4. 强行停止并重新打开哔哩哔哩，进入「我的 → 设置 → BiliCharm」，调整选项后点击「保存并重启」
-
-### Root（LSPosed）
-
-1. 前往[release](https://github.com/weinaoa/BiliCharm/releases) / [CI](https://github.com/weinaoa/BiliCharm/actions) 安装 BiliCharm APK
-2. 在 LSPosed 中启用 BiliCharm，作用域只勾选「哔哩哔哩」
-3. 强行停止并重新打开哔哩哔哩。进入「我的 → 设置 → BiliCharm」，也可在 BiliCharm 桌面应用中点击「打开模块设置」
-4. 调整功能选项后，点击「保存并重启」
 
 ## 项目结构
 

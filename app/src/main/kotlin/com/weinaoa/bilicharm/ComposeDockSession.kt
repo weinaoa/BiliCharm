@@ -31,7 +31,8 @@ internal class ComposeDockSession(
     private val defaultBarHeight = (46f * activity.resources.displayMetrics.density).roundToInt()
     private val listScroll = TouchedListScroll(ViewConfiguration.get(activity).scaledTouchSlop)
     private val touchInset = NavigationTouchSafety.Reservation()
-    private val observedLists = WeakHashMap<Any, Unit>()
+    private enum class ListRole { Pager, Comments }
+    private val observedLists = WeakHashMap<Any, ListRole>()
     private var dock: View? = null
     private var gestureSurface: View? = null
     private var extent = 0
@@ -49,10 +50,15 @@ internal class ComposeDockSession(
     val collapse: Float get() = last
 
     fun observeList(list: Any?) {
-        if (list != null) observedLists[list] = Unit
+        if (list != null) observedLists[list] = ListRole.Comments
+    }
+
+    fun observePager(list: Any?) {
+        if (list != null) observedLists[list] = ListRole.Pager
     }
 
     fun observes(list: Any?): Boolean = list in observedLists
+    fun isPager(list: Any?): Boolean = observedLists[list] == ListRole.Pager
 
     fun attachedDock(): View? = dock?.takeIf { it.isAttachedToWindow && it.rootView === window }
 

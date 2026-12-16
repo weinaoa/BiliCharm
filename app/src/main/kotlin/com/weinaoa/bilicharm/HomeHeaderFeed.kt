@@ -3,6 +3,8 @@ package com.weinaoa.bilicharm
 
 import android.graphics.*
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.RequiresApi
@@ -62,18 +64,36 @@ internal class HomeHeaderFeed(
         }
     }
 
+    // The page gutter may differ from the card surface used by the window.
+    // Use the first opaque background on the active list's own ancestry.
+    private fun pageColor(list: View): Int {
+        var view: View? = list
+        while (view != null) {
+            val color = when (val background = view.background) {
+                is ColorDrawable -> background.color
+                is GradientDrawable -> background.color?.defaultColor
+                else -> null
+            }
+            if (color != null && Color.alpha(color) == 255) return color
+            if (view === pager) break
+            view = view.parent as? View
+        }
+        return Color.TRANSPARENT
+    }
+
+    var gutter = Color.TRANSPARENT
+        private set
+
     private val pages = mutableMapOf<View, Page>()
     private val origin = IntArray(2)
     private val at = IntArray(2)
     private val band = RenderNode("Home header cards")
     private val visible = RenderNode("Home header transition")
-    private val sampleTint = Paint()
+    private val sampleTint = Paint().apply { blendMode = BlendMode.SRC_ATOP }
     private val leadingEdge = Paint().apply { blendMode = BlendMode.DST_IN }
     private var rowHeight = 0
     private var headerHeight = 0
     private var upperOffset = 0
-    var overlap = 0f
-        private set
     // Capture past the bottom edge so a moving row never becomes the blur's clamped border.
     private fun configure(height: Int) {
         headerHeight = height
@@ -95,7 +115,7 @@ internal class HomeHeaderFeed(
             val opacity = when (mode) {
                 TopBackground.ALL -> mask(0f to 38, rowStart to 72, rowMiddle to 160, 1f to 255)
                 TopBackground.OFF -> mask(0f to 72, rowStart to 100, rowMiddle to 148, 1f to 255)
-                else -> mask(0f to 76, rowStart to 108, rowMiddle to 166, 1f to 255)
+                else -> mask(0f to 28, rowStart to 48, rowMiddle to 135, 1f to 255)
             }
             RenderEffect.createBlendModeEffect(source, opacity, BlendMode.DST_IN)
         } else {
@@ -104,9 +124,14 @@ internal class HomeHeaderFeed(
             val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL)
             val soft = RenderEffect.createBlendModeEffect(blur,
                 mask(0f to 75, Material.BlurFadeStart to 96, 1f to 0), BlendMode.DST_IN)
-            val sharp = RenderEffect.createBlendModeEffect(source,
-                mask(0f to 63, Material.BlurFadeStart to 45, Material.OverlayEndFraction to 64, 1f to 255),
-                BlendMode.DST_IN)
+            // Without a glass pill, keep sharp card text below the channel labels.
+            val detail = if (mode == TopBackground.PARTIAL) {
+                val labelEnd = 1f - rowHeight * .25f / end
+                mask(0f to 48, labelEnd to 32, 1f to 255)
+            } else {
+                mask(0f to 63, Material.BlurFadeStart to 45, Material.OverlayEndFraction to 64, 1f to 255)
+            }
+            val sharp = RenderEffect.createBlendModeEffect(source, detail, BlendMode.DST_IN)
             RenderEffect.createBlendModeEffect(soft, sharp, BlendMode.SRC_OVER)
         }
         visible.setRenderEffect(transition)
@@ -174,7 +199,7 @@ internal class HomeHeaderFeed(
                 changed = true
             }
         }
-        var coverage = 0f
+        var background = Color.TRANSPARENT
         for (i in 0 until pager.childCount) {
             val root = pager.getChildAt(i)
             if (unsupported.containsKey(root)) continue
@@ -192,6 +217,9 @@ internal class HomeHeaderFeed(
             page.list.getLocationInWindow(at)
             val x = at[0] - origin[0] - page.list.left
             val y = at[1] - origin[1] - page.list.top
+            if (mode != TopBackground.OFF && kotlin.math.abs(x) <= tabs.width / 2 && page.list.isShown) {
+                background = pageColor(page.list)
+            }
             // A texture update can restrict window damage to the video bounds, slicing
             // through the blurred row. Refresh the entire retained band in this same
             // traversal, without scheduling another frame or invalidating the list.
@@ -199,10 +227,6 @@ internal class HomeHeaderFeed(
             // Content above the crop cannot affect the clip. Avoid recording a new
             // display list for every pixel once the first card has passed the edge.
             val start = page.cardStart().coerceAtLeast(-y - rowHeight)
-            // Derive skin visibility from actual overlap, including partially visible pages.
-            val width = (tabs.width - kotlin.math.abs(x)).coerceAtLeast(0)
-            val fraction = ((depth - y - start).toFloat() / depth).coerceIn(0f, 1f)
-            coverage += fraction * width / tabs.width
             if (page.x != x || page.y != y || page.start != start) {
                 page.start = start
                 page.x = x
@@ -210,7 +234,7 @@ internal class HomeHeaderFeed(
                 changed = true
             }
         }
-        overlap = coverage.coerceIn(0f, 1f)
+        gutter = background
         if (!warned && pages.isEmpty() && pager.isNotEmpty()) {
             HookRuntime.log("HOME_HEADER_FEED_UNAVAILABLE: waiting for a supported home list")
             warned = true
