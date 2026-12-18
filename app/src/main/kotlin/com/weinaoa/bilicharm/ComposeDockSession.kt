@@ -203,7 +203,10 @@ internal class ComposeDockSessions(
         if (current !== session) current?.let(::pause)
         current = session
         handler.removeCallbacks(tick)
-        if (start) handler.post(tick)
+        if (start) {
+            session.invalidateLayout()
+            handler.post(tick)
+        }
     }
 
     override fun onActivityPaused(activity: Activity) {
@@ -221,16 +224,15 @@ internal class ComposeDockSessions(
     // During a transition the outgoing window is still drawn after onPause.
     override fun onActivityStopped(activity: Activity) {
         if (pauseDock == null) return
-        states[activity]?.let { session ->
-            session.pause()
-            releaseDock(session)
-        }
+        // A stopped Compose destination keeps its composition. Returning to it may
+        // skip the toolbar entirely, so retain its binding until the window dies.
+        states[activity]?.pause()
     }
 
     override fun onActivityDestroyed(activity: Activity) {
         onActivityPaused(activity)
         onActivityStopped(activity)
-        states.remove(activity)
+        states.remove(activity)?.let(releaseDock)
     }
 }
 

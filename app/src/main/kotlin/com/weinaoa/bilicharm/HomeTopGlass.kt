@@ -377,6 +377,8 @@ internal class HomeTopGlass(private val activity: Activity) {
         }
     }
 
+    private var missingSince = 0L
+    private var warnedMissing = false
     private var warned = false
 
     // Erase only the host artwork. The feed is drawn after this drawable, and the
@@ -563,10 +565,20 @@ internal class HomeTopGlass(private val activity: Activity) {
             if (current != null && glass && channels != null && hideWhileAway(current)) return
             val views = resolve()
             if (views == null) {
-                if (!warned) HookRuntime.log("HOME_TOP_GLASS_UNSUPPORTED: home header unavailable")
-                warned = true
-                return clear()
+                // Resume can precede inflation. Retry on the existing update tick, without
+                // consuming the warning for an incompatible layout or capture failure.
+                if (header != null) clear()
+                if (!warnedMissing) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (missingSince == 0L) missingSince = now
+                    if (now - missingSince >= 3000L) {
+                        HookRuntime.log("HOME_TOP_GLASS_UNAVAILABLE: home header missing for 3s")
+                        warnedMissing = true
+                    }
+                }
+                return
             }
+            missingSince = 0L
             val (top, tabs, toolbar) = views
             if (!top.isShown || !tabs.isShown || !toolbar.isShown || top.width <= 0 ||
                 tabs.width != top.width || tabs.height <= 0 || toolbar.height <= 0 ||
@@ -677,6 +689,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     }
 
     fun clear() {
+        missingSince = 0L
         if (header == null) return
         away = false
         clearActions()

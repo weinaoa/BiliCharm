@@ -405,6 +405,10 @@ internal class NavigationBarHook(
                 val fillsScreen = messageDialog && attributes.height == WindowManager.LayoutParams.MATCH_PARENT
                 val atBottom = attributes.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM
                 if (attributes.width != WindowManager.LayoutParams.MATCH_PARENT || (!atBottom && !fillsScreen)) return false
+                // The reply editor is a separate resize window. Keep its original
+                // insets from the first frame, before Android reports a visible IME.
+                if (atBottom && ComposeCommentHook.ownsReply(activity) &&
+                    replyDialogResizesForIme(activity.javaClass.name, attributes.height, attributes.softInputMode)) return false
                 // The video comment dialog relies on adjustResize. Extending it behind the
                 // navigation bar leaves its editor at the screen bottom under the IME.
                 if (imeVisible && atBottom && videoDialogResizesForIme(
@@ -579,7 +583,7 @@ internal class NavigationBarHook(
             val settingsPage = !nativeHome && !composeHome && settingsInsets.bind(view)
             val details = !nativeHome && !composeHome && !settingsPage && detailInsets.bind(view)
             val quickConsume = activity.javaClass.name == "com.bilibili.bplus.followinglist.quick.consume.QuickConsumeActivity"
-            val opusDock = composeDockOwnsInsets(activity)
+            val opusDock = composeDockOwnsInsets(activity) || ComposeCommentHook.ownsReply(activity)
             if (!quickConsume && !composeHome && !opusDock &&
                 !nativeHome && !settingsPage && !details) {
                 return pageInsets.apply(view, bottomInset, window)

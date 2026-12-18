@@ -9,6 +9,10 @@ import java.util.function.Supplier
 
 internal class ComposeCommentHook(private val settings: Supplier<Config>) {
     companion object {
+        private val replyPages = java.util.WeakHashMap<android.app.Activity, java.lang.ref.WeakReference<View>>()
+        fun ownsReply(activity: android.app.Activity): Boolean =
+            replyPages[activity]?.get()?.isAttachedToWindow == true
+
         @Volatile var installed = false
             private set
     }
@@ -20,7 +24,63 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
         } ?: return false
         val loader = application.classLoader
         val host = ComposeHostRuntime(loader)
-        val sessions = ComposeDockSessions(host, settings, setOf(UNITED_VIDEO, UNITED_PLAYLIST, COMPOSE_VERTEX))
+        val subject = ComposeRenderScope<Boolean>()
+        val reply = if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
+            val parent = entry.callers.distinctBy { it.descriptor }.single {
+                it.usingStrings.any { text -> text.startsWith("kntr.common.comment.page.ui.CommentPageInputBar (") }
+            }
+            require(parent.className.startsWith("kntr.common.comment.page.ui."))
+            require(entry.invokes.any { it.name.startsWith("getEmoji_circle_line") &&
+                it.className == "com.bilibili.compose.iconfont.BiliIconfont" })
+            val alpha = host.type("androidx.compose.ui.draw.AlphaKt")
+                .getMethod("alpha", host.modifier, Float::class.javaPrimitiveType)
+            val invoke = host.type("kotlin.jvm.functions.Function1").getMethod("invoke", Any::class.java)
+            // An absent subject can produce the same hint as a closed comment
+            // section. Check the same backing data as the host, not its localized label.
+            runCatching {
+                val model = "kntr.common.comment.common.model.SubjectDescription"
+                val config = parent.invokes.distinctBy { it.descriptor }.single {
+                    it.className == parent.paramTypeNames.first() && it.paramCount == 0 &&
+                        it.returnTypeName == model + "\$InputConfig"
+                }
+                val reader = parent.invokes.distinctBy { it.descriptor }.single {
+                    it.returnTypeName == model && it.paramCount == 0 &&
+                        config.invokes.any { call -> call.descriptor == it.descriptor }
+                }
+                val data = parent.usingFields.filter { it.usingType.isRead() }.map { it.field }
+                    .distinctBy { it.descriptor }.single {
+                        it.className == config.className && it.typeName == reader.className
+                    }.getFieldInstance(loader).apply { isAccessible = true }
+                val read = reader.getMethodInstance(loader).apply { isAccessible = true }
+                HookRuntime.hookMethod(parent.getMethodInstance(loader), subject.around { param ->
+                    if (!settings.get().b("HOME_GLASS_BOTTOM_BAR")) return@around null
+                    val source = data.get(param.args[0]) ?: return@around null
+                    read.invoke(source) != null
+                })
+            }.onFailure { HookRuntime.log("COMMENT_SUBJECT_UNAVAILABLE $it") }
+            alpha to invoke
+        }.onFailure { HookRuntime.log("COMMENT_DOCK_UNAVAILABLE $it") }.getOrNull() else null
+        val docks = java.util.WeakHashMap<ComposeDockSession, ComposeOpusFloatingDock>()
+        val sessions = ComposeDockSessions(host, settings, setOf(UNITED_VIDEO, UNITED_PLAYLIST, COMPOSE_VERTEX),
+            synchronizeDock = { page ->
+                if (android.os.Build.VERSION.SDK_INT >= 33) docks[page]?.let { dock ->
+                    runCatching { dock.synchronize() }.onFailure {
+                        dock.release()
+                        HookRuntime.log("COMMENT_DOCK_BYPASS $it")
+                    }
+                }
+            },
+            pauseDock = { page ->
+                if (android.os.Build.VERSION.SDK_INT >= 33) docks[page]?.pause()
+                if (page !in docks) page.pause()
+            },
+            releaseDock = { page ->
+                replyPages.remove(page.activity)
+                if (android.os.Build.VERSION.SDK_INT >= 33) docks.remove(page)?.release()
+            },
+            onCollapse = { page, value ->
+                if (android.os.Build.VERSION.SDK_INT >= 33) docks[page]?.move(value)
+            })
         val lists = ComposeLazyListBinding(host, dex)
         val motion = ComposeBarMotion(dex)
         val viewport = CommentViewport(dex)
@@ -46,8 +106,25 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                 val collapse = page.renderFraction()
                 val editing = page.keyboard
                 val managesOwnEditor = page.activity.javaClass.name == COMPOSE_VERTEX
-                if (!page.eligible || (editing && managesOwnEditor)) return
+                if (!page.eligible) return
+                if (managesOwnEditor) replyPages[page.activity] = java.lang.ref.WeakReference(composition)
                 val reserve = page.inset
+                if (android.os.Build.VERSION.SDK_INT >= 33 && managesOwnEditor && reply != null &&
+                    settings.get().b("HOME_GLASS_BOTTOM_BAR") && p.args[2] == true && p.args[3] != null) {
+                    val dock = docks[page]?.takeIf { it.source === composition && it.replacesNative }
+                        ?: ComposeOpusFloatingDock(page, composition, settings::get, reply = true) {}.also {
+                            docks.put(page, it)?.release()
+                            composition.post { sessions.refreshDock(page) }
+                        }
+                    dock.bindReply(p.args[0] as? String ?: "", p.args[3]!!, reply.second, subject.current())
+                    val hidden = reply.first.invoke(null, call.modifier, 0f)
+                    call.assign(4, motion.apply(hidden, if (page.hideOnScroll) collapse else 0f,
+                        reserve, dock.minimumHeight, page::measured))
+                    call.assign(insetSlot, createInsets.invoke(null, 0, 0, 0, reserve))
+                    return
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 33) docks.remove(page)?.release()
+                if (editing && managesOwnEditor) return
                 if (page.hideOnScroll) {
                     val visibility = if (editing) 0f else collapse
                     val localLayout = motion.apply(call.modifier, visibility, reserve, measured = page::measured)

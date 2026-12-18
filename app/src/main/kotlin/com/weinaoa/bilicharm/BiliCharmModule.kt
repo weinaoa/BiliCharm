@@ -192,7 +192,7 @@ class BiliCharmModule : XposedModule() {
         try {
             AirborneHook.install(dex, lambda@ { options.config })
         } catch (e: Throwable) {
-            log(("AIRBORNE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+            log("AIRBORNE_UNSUPPORTED: $e")
         }
         try {
             PlayerSpeedHook(java.util.function.Supplier { options.config }).install(dex)

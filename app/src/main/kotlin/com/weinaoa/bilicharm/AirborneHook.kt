@@ -88,10 +88,35 @@ class AirborneHook {
                 }
             }
             val receive = entry.getMethodInstance(dex.loader)
-            val playerGetter = entry.invokes.distinctBy { it.descriptor }.single {
-                it.paramCount == 0 && it.returnTypeName == "tv.danmaku.biliplayerv2.PlayerContainer"
-            }.getMethodInstance(dex.loader).apply { isAccessible = true }
+            val container = dex.loader.loadClass("tv.danmaku.biliplayerv2.PlayerContainer")
+            val getters = entry.invokes.distinctBy { it.descriptor }.filter { it.paramCount == 0 }
+            val direct = getters.filter { it.returnTypeName == container.name }
+            // Newer Chronos receives an interaction service instead of the container.
+            // Verify its bind contract and the field used by its seek implementation.
+            val getter = if (direct.isNotEmpty()) direct.single() else getters.single { call ->
+                val owner = dex.loader.loadClass(call.className)
+                owner.isAssignableFrom(receive.declaringClass) && owner.declaredMethods.any {
+                    it.name == "onBindPlayerContainer" && it.parameterTypes.singleOrNull()?.name == call.returnTypeName
+                }
+            }
+            val playerGetter = getter.getMethodInstance(dex.loader).apply { isAccessible = true }
             require(playerGetter.declaringClass.isAssignableFrom(receive.declaringClass))
+            val delegate = if (playerGetter.returnType == container) null else {
+                val service = playerGetter.returnType
+                require(service.isInterface)
+                service.getMethod("seekTo", Int::class.javaPrimitiveType)
+                val seek = dex.method("Chronos delegated player seek") {
+                    matcher {
+                        declaredClass { addInterface { className(service.name) } }
+                        name("seekTo"); paramTypes("int"); returnType("void")
+                        addInvoke { name("getPlayerCoreService"); paramTypes() }
+                        addInvoke { name("seekTo"); paramTypes("int"); returnType("void") }
+                    }
+                }
+                seek.usingFields.filter { it.usingType.isRead() && it.field.typeName == container.name &&
+                    it.field.className == seek.className }.map { it.field }.distinctBy { it.descriptor }
+                    .single().getFieldInstance(dex.loader).apply { isAccessible = true }
+            }
             HookRuntime.hookMethod(receive, object : MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     if ((!enabled(settings.get()) || (param.args[0] == null))) {
@@ -112,7 +137,11 @@ class AirborneHook {
                         if ((seconds == null)) {
                             return
                         }
-                        val player = playerGetter.invoke(param.thisObject)
+                        val source = playerGetter.invoke(param.thisObject) ?: return
+                        val player = if (delegate == null) source else {
+                            if (!delegate.declaringClass.isInstance(source)) return
+                            delegate.get(source) ?: return
+                        }
                         var core: Any? = Reflector.callMethod(player, "getPlayerCoreService")
                         var duration: Int = ((Reflector.callMethod(core, "getDuration") as Number)).toInt()
                         var target: Int = (seconds * 1000)
@@ -147,6 +176,7 @@ class AirborneHook {
                     }
                 }
             })
+            HookRuntime.log("AIRBORNE_READY delegated=${delegate != null}")
         }
     }
 }

@@ -22,9 +22,21 @@ internal class LynxRankBindings(dex: HostDex) {
     private val dimensions = resolveDimensions(dex)
     private val labelWriter = named(dex, base, "setAccessibilityLabel", "void")
     private val label = reader(dex, labelWriter.writtenField(base, "java.lang.String"), "java.lang.CharSequence")
-    private val textLayout = dex.method("Lynx flattened text layout") {
-        matcher { declaredClass("$uiPackage.text.FlattenUIText"); paramTypes(); returnType(Layout::class.java) }
-    }.getMethodInstance(dex.loader)
+    private val flatText = "$uiPackage.text.FlattenUIText"
+    private val textLayout = dex.optionalMethod("Lynx flattened text layout") {
+        matcher { declaredClass(flatText); paramTypes(); returnType(Layout::class.java) }
+    }?.getMethodInstance(dex.loader)
+    private val drawnLayout = if (textLayout != null) null else {
+        val draw = dex.method("Lynx flattened text draw") {
+            matcher {
+                declaredClass(flatText); paramTypes("android.graphics.Canvas"); returnType("void")
+                addInvoke { declaredClass(Layout::class.java); name("draw"); paramTypes("android.graphics.Canvas") }
+            }
+        }
+        draw.usingFields.filter { it.usingType.isRead() && it.field.className == flatText &&
+            it.field.typeName == Layout::class.java.name }.map { it.field }.distinctBy { it.descriptor }
+            .single().getFieldInstance(dex.loader).apply { isAccessible = true }
+    }
     private val view = dex.method("Lynx native view") {
         matcher { declaredClass("$uiPackage.LynxUI"); paramTypes(); returnType(View::class.java) }
     }.getMethodInstance(dex.loader)
@@ -32,17 +44,27 @@ internal class LynxRankBindings(dex: HostDex) {
     private val backgroundField = backgroundWriter.usingFields.map { it.field }.distinctBy { it.descriptor }
         .single { it.className == base && it.typeName.startsWith("$uiPackage.utils.") }
         .getFieldInstance(dex.loader).apply { isAccessible = true }
-    private val helperColor = backgroundWriter.invokes.single {
+    private val colorWriter = backgroundWriter.invokes.single {
         it.className == backgroundField.type.name && it.paramTypeNames == listOf("int") && it.returnTypeName == "void"
-    }.writtenField(backgroundField.type.name, "int").getFieldInstance(dex.loader).apply { isAccessible = true }
+    }
+    private val helperColor = colorWriter.writtenField(backgroundField.type.name, "int").getFieldInstance(dex.loader).apply { isAccessible = true }
     private val nativeColor = named(dex, drawableType, "setColor", "void").writtenField(drawableType, "int")
         .getFieldInstance(dex.loader).apply { isAccessible = true }
-    private val drawable = dex.method("Lynx background drawable access") {
+    private val drawable = dex.optionalMethod("Lynx background drawable access") {
         matcher {
             declaredClass(backgroundField.type); paramTypes(); returnType(drawableType)
             opNames(listOf("invoke-super", "move-result-object", "check-cast", "return-object"))
         }
-    }.getMethodInstance(dex.loader)
+    }?.getMethodInstance(dex.loader)
+    private val cachedDrawable = if (drawable != null) null else {
+        require(colorWriter.invokes.any { it.className == drawableType && it.name == "setColor" })
+        val parent = requireNotNull(backgroundField.type.superclass)
+        val shape = requireNotNull(nativeColor.declaringClass.superclass)
+        require(Drawable::class.java.isAssignableFrom(shape))
+        colorWriter.usingFields.single {
+            it.usingType.isRead() && it.field.className == parent.name && it.field.typeName == shape.name
+        }.field.getFieldInstance(dex.loader).apply { isAccessible = true }
+    }
 
     private fun resolveDimensions(dex: HostDex): List<java.lang.reflect.Method> {
         val sizeFields = layoutWriter.usingFields.filter { it.usingType.isWrite() }
@@ -89,7 +111,11 @@ internal class LynxRankBindings(dex: HostDex) {
     fun label(node: Any) = label.invoke(node)?.toString()
 
     fun layout(node: Any): Layout? =
-        if (textLayout.declaringClass.isInstance(node)) textLayout.invoke(node) as? Layout else null
+        when {
+            textLayout != null && textLayout.declaringClass.isInstance(node) -> textLayout.invoke(node) as? Layout
+            drawnLayout != null && drawnLayout.declaringClass.isInstance(node) -> drawnLayout.get(node) as? Layout
+            else -> null
+        }
 
     fun nativeBackground(node: Any): Drawable? =
         if (view.declaringClass.isInstance(node)) {
@@ -99,7 +125,8 @@ internal class LynxRankBindings(dex: HostDex) {
     fun background(node: Any, native: Drawable?): Pair<Drawable, Int>? {
         if (native != null) return native to nativeColor.getInt(native)
         val helper = backgroundField.get(node) ?: return null
-        val shape = drawable.invoke(helper) as? Drawable ?: return null
+        val shape = (drawable?.invoke(helper) ?: cachedDrawable?.get(helper)) as? Drawable ?: return null
+        if (!nativeColor.declaringClass.isInstance(shape)) return null
         return shape to helperColor.getInt(helper)
     }
 }

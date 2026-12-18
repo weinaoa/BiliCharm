@@ -15,17 +15,20 @@ internal class ComposeOpusFloatingDock(
     private val session: ComposeDockSession,
     val source: View,
     private val settings: () -> Config,
+    private val reply: Boolean = false,
     private val firstPlacement: () -> Unit,
 ) {
     private var bounds: Rect? = null
     private var actions = emptyList<SoftDetailAction>()
     private var selection: NativeActionSelection? = null
     private var lastRead = 0L
+    private val count = ToolbarActionCount()
+    private var actionsVerified = false
     private var overlay: FloatingDockOverlay? = null
     private var dock: SoftDetailDock? = null
     // Keep the measured strip available to accessibility without painting it for
     // the few frames between the first placement and action verification.
-    private val deadline = SystemClock.uptimeMillis() + 600L
+    private var deadline = SystemClock.uptimeMillis() + 1800L
     var minimumHeight = plannedHeight(session.window, settings())
         private set
     val replacesNative: Boolean get() = minimumHeight > 0
@@ -33,6 +36,7 @@ internal class ComposeOpusFloatingDock(
         get() = overlay?.surface()?.let { it.isLaidOut && !it.isLayoutRequested } == true
 
     fun pause() {
+        if (dock != null) deadline = Long.MAX_VALUE
         overlay?.interactive(false)
         dock?.sampling(false)
     }
@@ -45,7 +49,28 @@ internal class ComposeOpusFloatingDock(
         if (session.collapse > 0.01f || region.width() < source.width * .65f || region.height() <= 0) return
         val first = bounds == null
         bounds = region
-        if (first) source.post { firstPlacement() }
+        if (first) {
+            deadline = SystemClock.uptimeMillis() + 1200L
+            source.post { firstPlacement() }
+        }
+    }
+
+    private var replyReady = true
+
+    fun bindReply(label: String, callback: Any, invoke: java.lang.reflect.Method, ready: Boolean?) {
+        // The inner composable can restart without its parent.
+        val previous = replyReady
+        if (ready != null) replyReady = ready
+        // The native input and emoji targets share Function1<Boolean, Unit>.
+        fun action(text: String, emoji: Boolean) = SoftDetailAction(source, null, -1, Rect(), text, false, replyReady,
+            click = {
+                if (replyReady && session.window.hasWindowFocus() && !session.keyboard) {
+                    runCatching { invoke.invoke(callback, emoji) }
+                        .onFailure { HookRuntime.log("COMMENT_DOCK_ACTION_FAILED $it") }
+                }
+            })
+        actions = listOf(action(if (replyReady) label else "", false), action("表情", true))
+        if (previous != replyReady) source.post { dock?.refresh(true) }
     }
 
     fun updateSelection(value: NativeActionSelection?) {
@@ -61,13 +86,12 @@ internal class ComposeOpusFloatingDock(
             release()
             return
         }
-        // Prepare actions during the entrance transition, but never paint over
-        // the editor between IME dismissal and the return of window focus.
+        // Ignore incomplete semantics while a dialog owns the window.
         val keyboard = session.keyboard
         val visible = !keyboard && session.window.hasWindowFocus()
-        if (!keyboard && session.collapse <= .01f &&
-            ((dock == null && replacesNative) || SystemClock.uptimeMillis() - lastRead >= 360)) readActions()
-        if (dock == null && actions.isEmpty() && replacesNative && SystemClock.uptimeMillis() >= deadline) {
+        if (!reply && replacesNative && visible && session.collapse <= .01f &&
+            (!actionsVerified || SystemClock.uptimeMillis() - lastRead >= 360)) readActions()
+        if (visible && dock == null && actions.isEmpty() && replacesNative && SystemClock.uptimeMillis() >= deadline) {
             CompatibilityDiagnostics.record("OPUS_FLOATING_INITIAL_BIND_TIMEOUT")
             release()
             return
@@ -75,7 +99,12 @@ internal class ComposeOpusFloatingDock(
         if (dock == null && !keyboard && actions.isNotEmpty()) {
             val host = FloatingDockOverlay(activity)
             overlay = host
-            dock = SoftDetailDock(activity, source, host.content(), dynamic = true, composeActions = { actions })
+            dock = SoftDetailDock(activity, source, host.content(), dynamic = !reply,
+                composeActions = { actions }, page = if (reply) "评论详情" else "动态",
+                verifyClick = {
+                    if (!reply) readActions()
+                    reply || actionsVerified
+                })
             session.invalidateLayout()
         }
         val host = overlay ?: return
@@ -96,7 +125,8 @@ internal class ComposeOpusFloatingDock(
         }
         SoftGlassRuntime.update(config)
         host.collapse(if (session.hideOnScroll) session.collapse else 0f)
-        host.visible(visible)
+        // Dialogs cover the retained dock. Focus only controls dispatch.
+        host.visible(true)
         host.interactive(visible)
         surface.layout(sides?.left ?: 0, sides?.right ?: 0, safe, parameters)
         val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -104,14 +134,25 @@ internal class ComposeOpusFloatingDock(
         surface.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
             config.s("HOME_GLASS_COLOR_MODE") == "theme")
         host.layout(safe, parameters.lift, height)
-        surface.sampling(visible && session.collapse < .999f)
+        surface.sampling(session.collapse < .999f)
     }
 
     private fun readActions() {
         val region = bounds ?: return
         lastRead = SystemClock.uptimeMillis()
         val entries = SoftDetailAction.read(source, region, selection)
-        if (entries.isNotEmpty()) actions = entries
+        actionsVerified = count.accept(actions.size, entries.size, lastRead)
+        if (actionsVerified) {
+            deadline = Long.MAX_VALUE
+            actions = entries
+            dock?.refresh(true)
+        }
+        // Do not retain an inert overlay if the host has permanently replaced its actions.
+        if (!actionsVerified && deadline == Long.MAX_VALUE) deadline = lastRead + 1800L
+        if (!actionsVerified && dock != null && lastRead >= deadline) {
+            CompatibilityDiagnostics.record("OPUS_FLOATING_ACTIONS_LOST")
+            release()
+        }
         CompatibilityDiagnostics.record("OPUS_FLOATING_ACTIONS verified=${entries.size}")
     }
 

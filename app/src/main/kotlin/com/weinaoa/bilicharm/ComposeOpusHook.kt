@@ -116,7 +116,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             require(fill.parameterTypes.first() == host.modifier && fill.returnType == host.modifier)
             HookRuntime.hookMethod(caller.getMethodInstance(loader), shell.around { p ->
                 val active = session.current ?: return@around null
-                if (!active.eligible || active.keyboard || host.view(p.args[0])?.rootView !== active.window) return@around null
+                if (!active.eligible || host.view(p.args[0])?.rootView !== active.window) return@around null
                 active.observeLayout()
                 val floating = Build.VERSION.SDK_INT >= 33 && floatingDocks[active]?.replacesNative == true
                 val fraction = active.renderFraction(onlyEndpoints = true)
@@ -176,7 +176,6 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     val flags = param.args.lastIndex
                     val view = host.view(param.args[flags - 1])?.takeIf { it.rootView === active.window } ?: return@around null
                     active.observeLayout()
-                    if (active.keyboard) return@around null
                     val native = param.args[flags - 2]?.takeIf(paddingValues.type::isInstance) ?: return@around null
                     param.args[flags] = (param.args[flags] as Int) or 1
                     val density = active.activity.resources.displayMetrics.density
@@ -243,7 +242,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             active.bindDock(view)
             active.observeLayout()
             p.args[7] = (p.args[7] as Int) or 1
-            if (!active.eligible || active.keyboard) return@around null
+            if (!active.eligible || (active.keyboard && floatingHeight(active) == 0)) return@around null
             val config = settings.get()
             val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && config.b("HOME_GLASS_BOTTOM_BAR")) {
                 floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get) {
@@ -400,7 +399,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         HookRuntime.hookMethod(column, object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val active = sessions.current ?: return
-                if (!active.eligible || active.keyboard || !active.observes(param.args[1])) return
+                if (!active.eligible || !active.observes(param.args[1])) return
                 // Opus measures the pinned comment viewport inside the outer lazy list.
                 // Padding both lists shortens that viewport by the entire dock height.
                 if (active.isPager(param.args[1])) return

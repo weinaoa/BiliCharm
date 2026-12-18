@@ -14,6 +14,10 @@ internal fun videoDialogResizesForIme(owner: String, height: Int, softInputMode:
     (owner == UNITED_VIDEO || owner == UNITED_PLAYLIST) && height == LayoutParams.MATCH_PARENT &&
         softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
+internal fun replyDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
+    owner == COMPOSE_VERTEX && height == LayoutParams.MATCH_PARENT &&
+        softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
 internal fun supportsContinuousKeyboard(activity: Activity): Boolean {
     if (Build.VERSION.SDK_INT < 30) return false
     return when (activity.javaClass.name) {

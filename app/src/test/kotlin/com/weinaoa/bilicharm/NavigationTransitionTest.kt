@@ -15,6 +15,10 @@ object NavigationTransitionTest {
             check(!videoDialogResizesForIme(owner, full, LayoutParams.SOFT_INPUT_ADJUST_NOTHING))
         }
         check(!videoDialogResizesForIme(COMPOSE_VERTEX, full, resize))
+        check(replyDialogResizesForIme(COMPOSE_VERTEX, full, resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
+        check(!replyDialogResizesForIme(COMPOSE_VERTEX, LayoutParams.WRAP_CONTENT, resize))
+        check(!replyDialogResizesForIme(COMPOSE_VERTEX, full, LayoutParams.SOFT_INPUT_ADJUST_PAN))
+        check(!replyDialogResizesForIme(UNITED_VIDEO, full, resize))
 
         val windows = List(2) { NavigationVisibility() }
         val outgoing = windows.first()

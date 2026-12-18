@@ -50,7 +50,8 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     private val destination: FrameLayout,private val dynamic: Boolean,
     private val targetKey: String=if(dynamic) NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO,
     private val composeActions: (() -> List<SoftDetailAction>)? = null,
-    private val page: String=if(dynamic) "动态" else "视频") {
+    private val page: String=if(dynamic) "动态" else "视频",
+    private val verifyClick: (() -> Boolean)? = null) {
     val panel=FrameLayout(activity).apply { clipChildren=false;clipToPadding=false }
     val surface=View(activity).apply { alpha=0f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val compose=ComposeView(injectedComposeContext(activity))
@@ -114,7 +115,7 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     fun refresh(force: Boolean=false) {
         if(released || !force && SystemClock.uptimeMillis()-checked<400) return
         checked=SystemClock.uptimeMillis()
-        entries=if(dynamic) composeActions?.invoke() ?: SoftDetailAction.read(source) else {
+        entries=composeActions?.invoke() ?: if(dynamic) SoftDetailAction.read(source) else {
             val input=find("input");val emotion=find("emotion")
             if(input==null || emotion==null) emptyList()
             else listOf(SoftDetailAction.forView(source,input,"写评论"),SoftDetailAction.forView(source,emotion,"表情"))
@@ -167,7 +168,7 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
             } else Color.Unspecified
             MiuixFloatingTabItem(key=index.toString(),label=entry.label.ifBlank { kind },
                 selectedIcon=painter,unselectedIcon=painter,enabled=entry.enabled,
-                contentColor=actionColor,
+                contentColor=actionColor, actionButton=true,
                 iconContent={ _,tint ->
                     Icon(painter,null,Modifier.fillMaxSize().semantics {
                         contentDescription="$page"+"底栏："+kind
@@ -188,8 +189,8 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
                         .floatingNavigationShadow(Capsule(),dark)
                         .miuixControlFeedback(enabled=entries.first().enabled,shape=Capsule())) {
                         SoftGlassSurface(Modifier.fillMaxSize(),backdrop=backdrop) {
-                            val inputSource=if(dynamic) null else find("input") as? TextView
-                            val label=if(dynamic) "写评论" else inputSource?.text?.takeIf { it.isNotBlank() }?.toString()
+                            val inputSource=if(dynamic || composeActions != null) null else find("input") as? TextView
+                            val label=if(dynamic) "写评论" else if (composeActions != null) entries.first().label.ifBlank { "写评论" } else inputSource?.text?.takeIf { it.isNotBlank() }?.toString()
                                 ?: inputSource?.hint?.toString() ?: "说点什么吧"
                             Box(Modifier.fillMaxSize().clickable(interactionSource=feedback,indication=null,
                                 enabled=entries.first().enabled,role=Role.Button,onClick={invoke(0)})
@@ -209,9 +210,20 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
                         SoftGlassIconButton(onClick={invoke(1)},enabled=entries[1].enabled,
                             modifier=Modifier.region("actions").semantics { contentDescription="$page"+"底栏：表情" },
                             size=height,backdrop=backdrop) {
-                            val painter=items.first().unselectedIcon
-                            Icon(painter,null,Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),
-                                tint=Color(FloatingBarColors.normal(dark)))
+                            if (composeActions != null) {
+                                val ink = Color(FloatingBarColors.normal(dark))
+                                androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+                                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.7.dp.toPx())
+                                    drawCircle(ink, size.width * .44f, style = stroke)
+                                    for (x in listOf(.35f, .65f)) drawCircle(ink, size.width * .05f,
+                                        androidx.compose.ui.geometry.Offset(size.width*x, size.height*.4f))
+                                    drawArc(ink, 25f, 130f, false, center * .55f, size * .45f, style = stroke)
+                                }
+                            } else {
+                                val painter=items.first().unselectedIcon
+                                Icon(painter,null,Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),
+                                    tint=Color(FloatingBarColors.normal(dark)))
+                            }
                         }
                     }
                 }
@@ -220,7 +232,12 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     }
     private fun invoke(index: Int) {
         if(released) return
-        refresh(true);entries.getOrNull(index)?.perform()
+        val expected = entries.getOrNull(index) ?: return
+        if (verifyClick?.invoke() == false) return
+        refresh(true)
+        val current = entries.getOrNull(index) ?: return
+        if (current.nativeAction != expected.nativeAction) return
+        current.perform()
         for(delay in longArrayOf(80,300,700)) panel.postDelayed({if(!released) refresh(true)},delay)
     }
     fun release() {

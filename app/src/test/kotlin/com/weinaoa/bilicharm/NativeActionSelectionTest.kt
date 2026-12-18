@@ -2,6 +2,19 @@ package com.weinaoa.bilicharm
 
 object NativeActionSelectionTest {
     @JvmStatic fun main(args: Array<String>) {
+        val count = ToolbarActionCount()
+        check(count.accept(0, 4, 0))
+        check(count.accept(4, 5, 50))
+        repeat(8) { cycle ->
+            val time = 1000L * cycle
+            check(!count.accept(5, 4, time))
+            check(!count.accept(5, 4, time + 350))
+            check(count.accept(5, 5, time + 400))
+        }
+        check(!count.accept(5, 4, 8000))
+        check(!count.accept(5, 0, 8500))
+        check(!count.accept(5, 4, 8800))
+        check(count.accept(5, 4, 9500))
         val store=NativeActionSelectionStore()
         val first=Any();val second=Any()
         check(store.get(first)==null)

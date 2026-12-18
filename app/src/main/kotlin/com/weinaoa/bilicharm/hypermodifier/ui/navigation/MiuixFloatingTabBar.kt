@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -102,6 +103,7 @@ data class MiuixFloatingTabItem(
     val iconContent: (@Composable (selected: Boolean, tint: Color) -> Unit)? = null,
     /** Override the shared foreground for both the icon and its label. */
     val contentColor: Color = Color.Unspecified,
+    val actionButton: Boolean = false,
 )
 
 enum class MiuixFloatingTabLayout {
@@ -416,6 +418,16 @@ private fun FloatingTabItemContent(
         label = "floating_tab_content_color",
     )
     val interactionSource = remember { MutableInteractionSource() }
+    // The detail actions share one capsule. Keep feedback on the glyph so
+    // the narrow hit rectangle never paints a second pill behind the count.
+    val pressScale = if (item.actionButton) {
+        val pressed by interactionSource.collectIsPressedAsState()
+        animateFloatAsState(
+            targetValue = if (pressed) 0.90f else 1f,
+            animationSpec = androidx.compose.animation.core.tween(if (pressed) 65 else 130),
+            label = "detail_action_press",
+        )
+    } else null
     val itemModifier = modifier
         .clip(MiuixFloatingTabBarDefaults.IndicatorShape)
         // Injected Compose runs against the host app's resource table. `selectable` emits
@@ -425,7 +437,7 @@ private fun FloatingTabItemContent(
             enabled = item.enabled,
             interactionSource = interactionSource,
             // The selected capsule owns its press animation; avoid a second Sink transform.
-            indication = if (selected) null else DefaultClickFeedback,
+            indication = if (selected || item.actionButton) null else DefaultClickFeedback,
             onClick = onClick,
         )
     val icon: @Composable () -> Unit = {
@@ -433,7 +445,7 @@ private fun FloatingTabItemContent(
             val iconModifier = Modifier
                 .size(MiuixFloatingTabBarDefaults.TabIconSize)
                 .graphicsLayer {
-                    val itemScale = item.iconScale.coerceIn(0.75f, 1.25f)
+                    val itemScale = item.iconScale.coerceIn(0.75f, 1.25f) * (pressScale?.value ?: 1f)
                     scaleX = itemScale
                     scaleY = itemScale
                 }

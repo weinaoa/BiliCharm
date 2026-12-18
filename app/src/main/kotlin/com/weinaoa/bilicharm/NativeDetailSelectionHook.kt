@@ -96,12 +96,46 @@ internal object NativeDetailSelectionHook {
             val method = render.getMethodInstance(loader)
             val calls = render.invokes.distinctBy { it.descriptor }
             val model = method.parameterTypes[0]
+            // Optimized hosts inline the model accessors. Keep the native click path
+            // when only the rendered fields can be verified.
+            if (calls.none { it.className == model.name && it.returnTypeName == "java.util.List" }) {
+                val fields = render.usingFields.filter { it.usingType.isRead() }
+                    .map { it.field }.distinctBy { it.descriptor }
+                val list = fields.single { it.className == model.name && it.typeName == "java.util.List" }
+                    .getFieldInstance(loader).apply { isAccessible = true }
+                val type = fields.single { it.typeName == OPUS + "BottomItemType" && it.className != it.typeName }
+                    .getFieldInstance(loader).apply { isAccessible = true }
+                val item = type.declaringClass
+                val kind = type.type
+                val kinds = requireNotNull(kind.enumConstants)
+                val like = kinds.single { (it as Enum<*>).name == "Like" }
+                require(kinds.any { (it as Enum<*>).name == "Favorite" })
+                val constructor = dex.method("masked opus item constructor") {
+                    matcher {
+                        declaredClass(item); name("<init>")
+                        paramTypes(kind.name, "boolean", "boolean", "long", "int")
+                    }
+                }
+                require(constructor.invokes.all { it.className == "java.lang.Object" && it.name == "<init>" })
+                require(constructor.usingFields.count { it.usingType.isWrite() && it.field.className == item.name } == 4)
+                val create = constructor.getConstructorInstance(loader).apply { isAccessible = true }
+                val selected = fields.filter { it.className == item.name && it.typeName == "boolean" }
+                    .map { it.getFieldInstance(loader).apply { isAccessible = true } }
+                    .single { it.getBoolean(create.newInstance(like, false, true, 0L, 0)) &&
+                        !it.getBoolean(create.newInstance(like, true, false, 0L, 0)) }
+                attach(method, 8, read = { value ->
+                    val active = (list.get(value) as List<*>).filter { item.isInstance(it) && selected.getBoolean(it) }
+                        .map { (type.get(it) as Enum<*>).name }
+                    NativeActionSelection("Like" in active, "Favorite" in active)
+                }, actions = { emptyMap() })
+                return@hook
+            }
             val list = calls.single { it.className == model.name && it.paramCount == 0 && it.returnTypeName == "java.util.List" }
                 .getMethodInstance(loader)
             val kind = Class.forName(OPUS + "BottomItemType", false, loader)
             val type = calls.single { it.paramCount == 0 && it.returnTypeName == kind.name }.getMethodInstance(loader)
             val item = type.declaringClass
-            require(kind.enumConstants.map { (it as Enum<*>).name }.containsAll(listOf("Like","Favorite")))
+            require(requireNotNull(kind.enumConstants).map { (it as Enum<*>).name }.containsAll(listOf("Like","Favorite")))
             val constructor = dex.method("native opus bottom item model") {
                 matcher {
                     declaredClass(item)
@@ -112,7 +146,7 @@ internal object NativeDetailSelectionHook {
             require(constructor.invokes.all { it.className == "java.lang.Object" && it.name == "<init>" })
             require(constructor.usingFields.count { it.usingType.isWrite() && it.field.className == item.name } == 4)
             val createItem = constructor.getConstructorInstance(loader).apply { isAccessible = true }
-            val like = kind.enumConstants.single { (it as Enum<*>).name == "Like" }
+            val like = requireNotNull(kind.enumConstants).single { (it as Enum<*>).name == "Like" }
             // The native constructor takes enabled and selected flags in that order.
             val selectedProbe = createItem.newInstance(like, false, true, 0L)
             val enabledProbe = createItem.newInstance(like, true, false, 0L)
@@ -150,6 +184,35 @@ internal object NativeDetailSelectionHook {
             val calls = render.invokes.distinctBy { it.descriptor }
             val model = method.parameterTypes[0]
             val modelPackage = model.name.substringBeforeLast('.') + "."
+            if (calls.none { it.className == model.name && it.returnTypeName.startsWith(modelPackage) }) {
+                val positions = Class.forName(DYNAMIC + "BottomItemPosition", false, loader)
+                    .enumConstants.orEmpty().map { (it as Enum<*>).name }
+                require("LIKE_ACTION" in positions && "FAVORITE_ACTION" !in positions)
+                val fields = render.usingFields.filter { it.usingType.isRead() }
+                    .map { it.field }.distinctBy { it.descriptor }
+                fun child(owner: Class<*>) = fields.single {
+                    it.className == owner.name && it.typeName.startsWith(modelPackage)
+                }.getFieldInstance(loader).apply { isAccessible = true }
+                val stats = child(model)
+                val info = child(stats.type)
+                val liked = fields.single { it.className == info.type.name && it.typeName == "boolean" }
+                    .getFieldInstance(loader).apply { isAccessible = true }
+                dex.method("dynamic like info construction") {
+                    matcher {
+                        declaredClass(stats.type); name("<init>")
+                        addInvoke { name("getLikeInfo"); paramTypes() }
+                        addInvoke { name("getIsLike"); paramTypes(); returnType("boolean") }
+                    }
+                }.also { init ->
+                    require(init.usingFields.any { it.usingType.isWrite() && it.field.className == info.type.name &&
+                        it.field.name == liked.name })
+                }
+                attach(method, 2, read = { value ->
+                    val state = stats.get(value)?.let { info.get(it) }
+                    NativeActionSelection(state != null && liked.getBoolean(state), false)
+                }, actions = { emptyMap() })
+                return@hook
+            }
             val stats = calls.single { it.className == model.name && it.paramCount == 0 && it.returnTypeName.startsWith(modelPackage) }
                 .getMethodInstance(loader)
             val favoriteReaders = mutableListOf<org.luckypray.dexkit.result.MethodData>()
@@ -169,7 +232,7 @@ internal object NativeDetailSelectionHook {
             val liked = calls.single { it.className == likeInfo.returnType.name && it.paramCount == 0 && it.returnTypeName == "boolean" }
                 .getMethodInstance(loader)
             val click=Class.forName("kotlin.jvm.functions.Function1",false,loader).getMethod("invoke",Any::class.java)
-            val positions=Class.forName(DYNAMIC+"BottomItemPosition",false,loader).enumConstants.associateBy { (it as Enum<*>).name }
+            val positions=Class.forName(DYNAMIC+"BottomItemPosition",false,loader).enumConstants.orEmpty().associateBy { (it as Enum<*>).name }
             attach(method,2,read={ value ->
                 val state=stats.invoke(value)
                 val info=likeInfo.invoke(state)

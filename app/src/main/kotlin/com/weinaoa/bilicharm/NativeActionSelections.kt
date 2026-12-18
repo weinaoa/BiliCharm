@@ -18,3 +18,17 @@ internal class NativeActionSelectionStore {
     @Synchronized fun put(owner: Any, value: NativeActionSelection) { values[owner]=value }
     @Synchronized fun get(owner: Any): NativeActionSelection? = values[owner]
 }
+
+/** A missing favorite during recomposition must not move Like under the user's finger. */
+internal class ToolbarActionCount {
+    private var missingSince: Long? = null
+
+    fun accept(previous: Int, next: Int, now: Long): Boolean {
+        if (previous == 5 && next == 4) {
+            val since = missingSince ?: now.also { missingSince = it }
+            if (now - since < 700L) return false
+        }
+        missingSince = null
+        return next in 4..5
+    }
+}
