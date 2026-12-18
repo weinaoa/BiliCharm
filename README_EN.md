@@ -98,7 +98,7 @@ Both channels use the Release build with R8 and resource shrinking. The original
 
 | Channel | Local build option             | Example signed APK path              |
 | ------- | ------------------------------ | ------------------------------------ |
-| Release | Default                        | `release/BiliCharm-1.1.0.apk`        |
+| Release | Default                        | `release/BiliCharm-1.2.0.apk`        |
 | CI      | Append `-PbilicharmChannel=ci` | `ci/BiliCharm-1.0.0-c146851-r10.apk` |
 
 Pushes to `main` build the CI version with the first seven characters of the commit hash and the commit count. For a release, update the base version manually and run Build APK on `main` with the `release` channel selected. The workflow uploads the artifact without publishing a GitHub Release.
