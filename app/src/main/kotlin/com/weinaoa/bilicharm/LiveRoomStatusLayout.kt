@@ -19,8 +19,7 @@ internal class LiveRoomStatusLayout(
     private val pagerId = resources.externalIdentifier("rv_room_list", "id", packageName)
     private val foregroundId = resources.externalIdentifier("root_layout", "id", packageName)
     private val coverId = resources.externalIdentifier("cover", "id", packageName)
-    private val chronosId = if (chronosLayout == null) 0 else
-        resources.externalIdentifier(LiveRoomChronosLayout.VIEW_ID, "id", packageName)
+    private val chronosId = resources.externalIdentifier(LiveRoomChronosLayout.VIEW_ID, "id", packageName)
     private val pages = mutableMapOf<FrameLayout, Page>()
     private val windowLocation = IntArray(2)
 
@@ -82,17 +81,19 @@ internal class LiveRoomStatusLayout(
             // area from the static cover when its fitted image bounds are available.
             val cover = layers.filterIsInstance<ImageView>().singleOrNull { it.id == coverId }
 
-            val nativeCrop = wallpaper?.bind(view, cover) == true
+            val viewport = if (chronosId == 0) null else view.findViewById<FrameLayout>(chronosId)?.takeIf {
+                fillsParent(it) && it.parent is FrameLayout
+            }
+            val height = if (viewport?.isShown == true) decor.height else 0
+            val nativeCrop = wallpaper?.bind(view, cover, height) == true
             val layerTop = if (nativeCrop) 0 else extension
-            val layerBottom = if (nativeCrop) {
-                -(pagerBottom - windowBottom + navigationInset).coerceIn(0, navigationInset)
-            } else {
-                val expandedBottom = windowBottom + (safeTop - navigationInset).coerceAtLeast(0)
-                (expandedBottom - pagerBottom).coerceIn(0, safeTop + navigationInset)
-            }
-            val renderer = view.findViewById<FrameLayout>(chronosId)?.takeIf {
-                fillsParent(it) && chronosLayout?.manages(it) == true
-            }
+            val renderer = viewport?.takeIf { chronosLayout?.manages(it) == true }
+            val overlap = (pagerBottom - windowBottom + navigationInset).coerceIn(0, navigationInset)
+            // Keep Chronos at the native height even for rooms without a bitmap.
+            // Only the outer gradient needs to extend beyond the content at both ends.
+            val keepViewport = nativeCrop || (extension > 0 && cover != null && renderer == null)
+            if (keepViewport && viewport != null) layers.add(viewport)
+            val layerBottom = if (nativeCrop) -overlap else (extension - overlap).coerceAtLeast(0)
             if (chronos !== renderer) chronos?.let { chronosLayout?.place(it, 0) }
             chronos = renderer
             if (renderer != null) {
@@ -102,7 +103,12 @@ internal class LiveRoomStatusLayout(
             val removed = backdrops.keys.filterNot(layers::contains)
             for (layer in removed) changed = backdrops.remove(layer)!!.restore() || changed
             for (layer in layers) {
-                changed = backdrops.getOrPut(layer) { Margin(layer) }.place(layerTop, layerBottom) || changed
+                val margin = backdrops.getOrPut(layer) { Margin(layer) }
+                changed = if (keepViewport && layer === viewport) {
+                    margin.place(0, -overlap)
+                } else {
+                    margin.place(layerTop, layerBottom)
+                } || changed
             }
             val clip = nativeClip && (extension == 0 || layers.isEmpty())
             if (view.clipToPadding != clip) {

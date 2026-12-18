@@ -19,20 +19,24 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.WeakHashMap
 import java.util.function.Consumer
+import org.luckypray.dexkit.query.enums.StringMatchType
 
 /** Extend the host's static wallpaper into the bars using its existing image transform. */
 internal class LiveRoomWallpaper private constructor(
     private val imageImplementation: Method,
+    private val holder: Field?,
     private val hierarchyGetter: Method,
     private val imageBounds: Method,
     private val imageField: Field,
 ) {
     private val bindings = WeakHashMap<View, Extension>()
 
-    fun bind(page: View, cover: ImageView?): Boolean {
+    fun bind(page: View, cover: ImageView?, viewportHeight: Int): Boolean {
         val implementation = cover?.takeIf(imageImplementation.declaringClass::isInstance)
             ?.let { imageImplementation.invoke(it) }
-        val hierarchy = implementation?.takeIf(hierarchyGetter.declaringClass::isInstance)
+        val receiver = if (holder == null) implementation else
+            implementation?.takeIf(holder.declaringClass::isInstance)?.let(holder::get)
+        val hierarchy = receiver?.takeIf(hierarchyGetter.declaringClass::isInstance)
             ?.let { hierarchyGetter.invoke(it) }
         val drawable = hierarchy?.takeIf(imageBounds.declaringClass::isInstance)
             ?.let { imageField.get(it) as? Drawable }
@@ -42,8 +46,10 @@ internal class LiveRoomWallpaper private constructor(
             return false
         }
         val current = bindings[page]
-        if (current == null || current.cover.get() !== cover || current.hierarchy.get() !== hierarchy || current.bitmap !== bitmap) {
-            bindings[page] = Extension(cover, hierarchy, bitmap)
+        if (current == null || current.cover.get() !== cover || current.hierarchy.get() !== hierarchy ||
+            current.bitmap !== bitmap || current.viewportHeight != viewportHeight
+        ) {
+            bindings[page] = Extension(cover, hierarchy, bitmap, viewportHeight)
             page.invalidate()
         }
         return true
@@ -62,6 +68,15 @@ internal class LiveRoomWallpaper private constructor(
         imageBounds.invoke(hierarchy, artwork.bounds)
         if (artwork.bounds.isEmpty) return
         artwork.bounds.offset((cover.left + cover.paddingLeft).toFloat(), (cover.top + cover.paddingTop).toFloat())
+        // Chronos fits tall artwork within the window, while Fresco fills the
+        // cover width. Both crops share the center of the original room.
+        val height = artwork.viewportHeight
+        if (height >= cover.height && artwork.bounds.height() > height) {
+            val width = height.toFloat() * bitmap.width / bitmap.height
+            val left = (cover.left + cover.right - width) / 2f
+            val top = (cover.top + cover.bottom - height) / 2f
+            artwork.bounds.set(left, top, left + width, top + height)
+        }
         artwork.updateShader()
         artwork.paint.alpha = (cover.alpha * 255f).toInt()
         if (cover.top > 0) {
@@ -72,7 +87,7 @@ internal class LiveRoomWallpaper private constructor(
         }
     }
 
-    private class Extension(cover: ImageView, hierarchy: Any, val bitmap: Bitmap) {
+    private class Extension(cover: ImageView, hierarchy: Any, val bitmap: Bitmap, val viewportHeight: Int) {
         val cover = WeakReference(cover)
         val hierarchy = WeakReference(hierarchy)
         val bounds = RectF()
@@ -95,30 +110,46 @@ internal class LiveRoomWallpaper private constructor(
             val getImplementation = dex.method("live cover image implementation") {
                 matcher {
                     declaredClass("com.bilibili.lib.image2.view.BiliImageView")
-                    name("getImageImpl\$imageloader_release")
+                    // Kotlin appends the host's build-dependent module name.
+                    name("getImageImpl\$", StringMatchType.StartsWith)
                     paramCount(0)
                     usingStrings("imageViewImpl")
                 }
             }.getMethodInstance(dex.loader)
-            val initialize = dex.method("live cover image initialization") {
+            fun initializer(marker: String) = dex.optionalMethod("live cover image initialization") {
                 matcher {
                     declaredClass(getImplementation.declaringClass)
                     paramTypes("android.content.Context")
                     returnType("void")
-                    usingStrings("imageViewImpl")
+                    usingStrings(marker)
                 }
             }
+            val initialize = initializer("imageViewImpl") ?: initializer("DraweeView#init")
+                ?: throw NoSuchMethodException("live cover image initialization")
             val implementation = initialize.invokes.distinctBy { it.descriptor }.single {
                 it.name == "<init>" && it.paramCount == 1
             }.getConstructorInstance(dex.loader).declaringClass
             require(getImplementation.returnType.isAssignableFrom(implementation))
-            val getHierarchy = dex.method("live cover hierarchy") {
+            val direct = dex.optionalMethod("live cover hierarchy") {
                 matcher {
                     declaredClass(implementation)
                     paramCount(0)
                     returnType("com.facebook.drawee.generic.GenericDraweeHierarchy")
                 }
-            }.getMethodInstance(dex.loader).apply { isAccessible = true }
+            }?.getMethodInstance(dex.loader)
+            // Some host builds inline the wrapper and access the Fresco holder directly.
+            val holder = if (direct != null) null else implementation.declaredFields.single {
+                it.type.name == "com.facebook.drawee.view.DraweeHolder" &&
+                    !java.lang.reflect.Modifier.isStatic(it.modifiers)
+            }.apply { isAccessible = true }
+            val getHierarchy = (direct ?: dex.method("live cover holder hierarchy") {
+                matcher {
+                    declaredClass(requireNotNull(holder).type)
+                    name("getHierarchy")
+                    paramCount(0)
+                    returnType("com.facebook.drawee.interfaces.DraweeHierarchy")
+                }
+            }.getMethodInstance(dex.loader)).apply { isAccessible = true }
             val getBounds = dex.method("live cover fitted image bounds") {
                 matcher {
                     declaredClass("com.facebook.drawee.generic.GenericDraweeHierarchy")
@@ -134,7 +165,7 @@ internal class LiveRoomWallpaper private constructor(
                 .getFieldInstance(dex.loader).apply { isAccessible = true }
             require(Drawable::class.java.isAssignableFrom(image.type))
             val render = ViewGroup::class.java.getDeclaredMethod("dispatchDraw", Canvas::class.java)
-            val wallpaper = LiveRoomWallpaper(getImplementation, getHierarchy, boundsMethod, image)
+            val wallpaper = LiveRoomWallpaper(getImplementation, holder, getHierarchy, boundsMethod, image)
             HookRuntime.hookMethod(render, object : MethodHook() {
                 override fun intercept(chain: XposedInterface.Chain, logger: Consumer<Throwable>): Any? {
                     val page = chain.thisObject as View

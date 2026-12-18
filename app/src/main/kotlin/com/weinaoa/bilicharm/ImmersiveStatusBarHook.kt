@@ -179,6 +179,7 @@ class ImmersiveStatusBarHook {
         fun deactivate() {
             active = false
             handler.removeCallbacks(tick)
+            if (!applied) liveLayout?.restore()
             if (!keepExitAppearance) restore()
         }
 
@@ -300,6 +301,18 @@ class ImmersiveStatusBarHook {
         }
 
         fun adjustMenu(): Boolean {
+            if (live && !applied && liveLayout != null) {
+                val config = settings.get()
+                if (active && activity.acceptsPortraitInsets() && config.b("NAVIGATION_EDGE_TO_EDGE") &&
+                    !config.b("IMMERSIVE_STATUS_BAR") &&
+                    window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN == 0
+                ) {
+                    val raw = decor.rootWindowInsets ?: return false
+                    return liveLayout.place(0, navigationHeight(raw))
+                }
+                liveLayout.restore()
+                return false
+            }
             if (!applied || !eligible()) return false
             val insets = decor.rootWindowInsets ?: return false
             safeTop = window.fullWidthSafeTop(insets)
@@ -326,14 +339,15 @@ class ImmersiveStatusBarHook {
             }
 
             val raw = decor.rootWindowInsets ?: return false
-            val navigationInset = if (Build.VERSION.SDK_INT >= 30) {
-                raw.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
-            } else {
-                raw.stableInsetBottom
-            }
-            val changedPage = liveLayout?.place(safeTop, navigationInset) == true
+            val changedPage = liveLayout?.place(safeTop, navigationHeight(raw)) == true
             val changedRoom = liveRoomPadding.place(find(liveRoomId), nativeNavInset())
             return changedPage || changedRoom
+        }
+
+        private fun navigationHeight(raw: WindowInsets) = if (Build.VERSION.SDK_INT >= 30) {
+            raw.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+        } else {
+            raw.stableInsetBottom
         }
 
         private fun nativeNavInset(): Int {
