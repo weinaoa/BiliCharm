@@ -47,32 +47,36 @@ internal object PlayerSpeedTipLayout {
         return PlayerTipGeometry.Bounds(location[0], location[1], location[0] + view.width, location[1] + view.height)
     }
 
-    private fun placement(anchor: View, width: Int, height: Int): Placement? {
+    private fun placement(anchor: View, width: Int, height: Int, story: Boolean = false): Placement? {
         val window = anchor.context.activityOwner()?.window
         val decor = window?.decorView ?: anchor.rootView
         val frame = bounds(decor)
         val player = bounds(anchor)
         val edges = ViewCompat.getRootWindowInsets(decor)
-        val top = decor.rootWindowInsets?.let { window?.visibleStatusTop(it) }
+        // Story hides system bars during a hold. Keep its native 36dp top margin
+        // below the stable status inset so the confirmation stays put on release.
+        val stableTop = if (story) edges?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top else null
+        val top = stableTop ?: decor.rootWindowInsets?.let { window?.visibleStatusTop(it) }
             ?: edges?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
         val holes = edges?.displayCutout?.boundingRects.orEmpty().map { cutout ->
             val x = frame.left + cutout.left
             val y = frame.top + cutout.top
             PlayerTipGeometry.Bounds(x, y, x + cutout.width(), y + cutout.height())
         }
-        val gap = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, BUBBLE_CLEARANCE_DP,
+        val gap = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
+            if (story) 36f else BUBBLE_CLEARANCE_DP,
             anchor.resources.displayMetrics).roundToInt()
         val status = frame.top + top
         val point = PlayerTipGeometry.place(player, frame, status, holes, width, height, gap) ?: return null
         return Placement(point, frame, player, status, gap, holes)
     }
 
-    fun layoutOverlay(anchor: ViewGroup, tip: TextView) {
+    fun layoutOverlay(anchor: ViewGroup, tip: TextView, story: Boolean) {
         val margin = 24 * anchor.resources.displayMetrics.density
         val widthLimit = maxOf(1, (anchor.width - margin).roundToInt())
         tip.measure(View.MeasureSpec.makeMeasureSpec(widthLimit, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.UNSPECIFIED)
-        val resolved = placement(anchor, tip.measuredWidth, tip.measuredHeight) ?: return
+        val resolved = placement(anchor, tip.measuredWidth, tip.measuredHeight, story) ?: return
         with(resolved) {
             val localLeft = point.left - player.left
             val localTop = point.top - player.top

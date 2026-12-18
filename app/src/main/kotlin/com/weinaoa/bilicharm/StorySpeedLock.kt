@@ -2,6 +2,7 @@
 package com.weinaoa.bilicharm
 
 import android.app.Activity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,65 +25,73 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
     }.getMethodInstance(dex.loader)
     private val service = report.declaringClass
     private val playerType = report.parameterTypes.single()
-    private val controller = dex.method("story slide lock UI") {
+    private val begin = dex.method("story slide lock UI") {
         searchPackages("com.bilibili.video.story.action.longpress")
         matcher {
             declaredClass("com.bilibili.video.story.action.longpress.LongPressSlideLockUiController")
             paramTypes(playerType.name, "float", "boolean")
             returnType("void")
         }
-    }.getMethodInstance(dex.loader).declaringClass
+    }.getMethodInstance(dex.loader)
+    private val controller = begin.declaringClass
     private val dispatch = dex.method("story gesture motion dispatch") {
         searchPackages("com.bilibili.video.story.gesture")
         matcher {
-            declaredClass("com.bilibili.video.story.gesture.StoryGestureService")
             paramTypes("android.view.MotionEvent")
             returnType("boolean")
             usingStrings("mGestureDetector")
         }
     }.getMethodInstance(dex.loader)
-    private val gesture = dispatch.declaringClass
-    private val view = service.declaredFields.single { it.type == ViewGroup::class.java }.apply { isAccessible = true }
+    // The container moved from the service to StoryAbsController in newer hosts.
+    private val containerOwner = if (service.declaredFields.any { it.type == ViewGroup::class.java }) null
+    else service.declaredFields.single {
+        it.type.name == "com.bilibili.video.story.action.StoryAbsController"
+    }.apply { isAccessible = true }
+    private val view = (containerOwner?.type ?: service).declaredFields.single {
+        it.type == ViewGroup::class.java
+    }.apply { isAccessible = true }
     private val controllerOf = service.declaredMethods.single {
         it.parameterCount == 0 && it.returnType.isInterface && it.returnType.isAssignableFrom(controller)
     }.apply { isAccessible = true }
 
+    // The native slide-lock controller brackets its widget with this callback.
+    // Resolve the host Kotlin interface, which has a different class loader.
+    private val pressMode = controller.declaredFields.single { field ->
+        field.type.name == "kotlin.jvm.functions.Function1" &&
+            (field.genericType as? ParameterizedType)?.actualTypeArguments?.map { (it as? Class<*>)?.name } ==
+            listOf("java.lang.Boolean", "kotlin.Unit")
+    }.apply { isAccessible = true }
+    private val changeMode = pressMode.type.getMethod("invoke", Any::class.java)
+
     private val getSpeed = playerType.getMethod("getPlaySpeed")
     private val setSpeed = playerType.getMethod("setPlaySpeed", Float::class.javaPrimitiveType)
-    private val getState = playerType.getMethod("getState")
-    private val nativeSpeed = dex.method("story native hold speed") {
-        matcher { declaredClass(service); paramCount(0); returnType("float") }
-    }.getMethodInstance(dex.loader).apply { isAccessible = true }
-
-    // The service captures several Function0 fields. Bind by their declared result types.
-    private fun provider(type: Class<*>) = service.declaredFields.single {
-        it.type.name == "kotlin.jvm.functions.Function0" &&
-            (it.genericType as? ParameterizedType)?.actualTypeArguments?.singleOrNull() == type
-    }.apply { isAccessible = true }
-    private val playerOf = provider(playerType)
-    private val gestureOf = provider(gesture)
-    private val invoke = playerOf.type.getMethod("invoke")
+    private data class Press(val host: Any, val event: MotionEvent)
+    private val pending = ThreadLocal<Press>()
     private var current: Session? = null
 
     private fun attach() {
         val listeners = service.declaredFields.map { it.type }.filter { type ->
             type.declaredFields.any { it.type == service }
         }
-        fun listener(label: String, parameter: String, result: String, entryName: String? = null): Method =
+        fun listener(label: String, parameter: String?, result: String, entryName: String? = null): Method =
             listeners.distinct().mapNotNull { type ->
                 dex.optionalMethod(label) {
                     matcher {
                         declaredClass(type)
                         entryName?.let { name(it) }
-                        paramTypes(parameter)
+                        if (parameter == null) paramCount(0) else paramTypes(parameter)
                         returnType(result)
                     }
                 }?.takeIf { entry ->
-                    entry.usingFields.any { it.field.className == entry.className && it.field.typeName == service.name }
+                    (parameter != null || entry.invokes.any { it.name == "setPlaySpeed" }) &&
+                        entry.usingFields.any { it.field.className == entry.className && it.field.typeName == service.name }
                 }
             }.single().getMethodInstance(dex.loader)
         val press = listener("story long-press callback", "android.view.MotionEvent", "boolean", "onLongPress")
-        val reset = listener("story player reset callback", "tv.danmaku.biliplayerv2.PlayerSharingBundle", "void")
+        val bundle = "tv.danmaku.biliplayerv2.PlayerSharingBundle"
+        val reset = listener("story player reset callback", bundle.takeIf {
+            listeners.any { type -> type.declaredMethods.any { it.parameterTypes.singleOrNull()?.name == bundle } }
+        }, "void")
         fun owner(listener: Class<*>) = listener.declaredFields.single { it.type == service }.apply { isAccessible = true }
         val pressOwner = owner(press.declaringClass)
         val resetOwner = owner(reset.declaringClass)
@@ -103,7 +112,6 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
         HookRuntime.hookMethod(dispatch, object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val session = current ?: return
-                if (session.gestures !== param.thisObject) return
                 if (!settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) { session.close(); return }
                 val event = param.args[0] as? MotionEvent ?: return
                 if (!session.state.holding || event.downTime != session.downTime) return
@@ -129,50 +137,70 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
                     (param.thisObject as Activity).window.decorView === session.root.get()?.rootView) session.release(false)
             }
         })
-        // Install the entry last so cleanup is available before the first owned press.
-        HookRuntime.hookMethod(press, object : MethodHook() {
+        // Let Story choose between the panel and speed. Only replace the synchronous
+        // slide-lock start belonging to this listener, using the actual player and rate.
+        HookRuntime.hookMethod(begin, object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
-                if (!settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) return
-                val event = param.args[0] as? MotionEvent ?: return
-                if (event.pointerCount != 1) return
-                val host = pressOwner.get(param.thisObject)
-                val ui = controllerOf.invoke(host)
-                if (!controller.isInstance(ui)) return
-                val player = invoke.invoke(playerOf.get(host)) ?: return
-                if (getState.invoke(player) != 4) return // Story accepts speed holds only while playing.
-                val gestures = invoke.invoke(gestureOf.get(host)) ?: return
-                val parent = view.get(host) as ViewGroup
+                val (host, event) = pending.get() ?: return
+                val ui = param.thisObject ?: return
+                if (controllerOf.invoke(host) !== ui) return
+                val player = param.args[0] ?: return
+                val parent = view.get(containerOwner?.get(host) ?: host) as? ViewGroup ?: return
                 if (!parent.isAttachedToWindow || !parent.hasWindowFocus()) return
+                val windowRoot = parent.rootView as? ViewGroup ?: return
                 val config = settings.get()
                 val speed = if (config.b("PLAYER_LONG_PRESS_SPEED")) config.n("PLAYER_LONG_PRESS_SPEED_VALUE") / 100f
-                    else nativeSpeed.invoke(host) as Float
+                    else param.args[1] as Float
                 if (!speed.isFinite() || speed <= 0f) return
                 val previous = current
-                val session = if (previous?.host === host && previous.player === player && previous.gestures === gestures) previous
+                val session = if (previous?.host === host && previous.player === player && previous.ui === ui && previous.controls.get() === parent) previous
                     else {
                         previous?.close()
-                        Session(host, ui, player, gestures, parent).also { current = it }
+                        Session(host, ui, player, parent, windowRoot).also { current = it }
                     }
                 try {
                     session.start(event, speed, parent)
-                    param.setResult(true)
+                    param.setResult(null)
                 } catch (error: Exception) {
                     session.close()
                     throw error
                 }
             }
         })
+        HookRuntime.hookMethod(press, object : MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (!settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) return
+                val event = param.args[0] as? MotionEvent ?: return
+                if (event.pointerCount == 1) pending.set(Press(pressOwner.get(param.thisObject) ?: return, event))
+            }
+
+            override fun afterHookedMethod(param: MethodHookParam) {
+                pending.remove()
+            }
+        })
     }
 
-    private inner class Session(val host: Any, val ui: Any, val player: Any, val gestures: Any, parent: ViewGroup) :
+    private inner class Session(val host: Any, val ui: Any, val player: Any, parent: ViewGroup, windowRoot: ViewGroup) :
         PlayerSpeedLockFeedback(), View.OnAttachStateChangeListener {
+        // Story controls can be just the author row. Keep touch and detach handling
+        // there, but position feedback against the full Story window.
+        override val story = true
+        val controls = WeakReference(parent)
+        private var activeMode: Any? = null
+
+        private fun restoreControls() {
+            val callback = activeMode ?: return
+            activeMode = null
+            changeMode.invoke(callback, false)
+        }
+
         var downTime = 0L
         private var original = 1f
         private var beforeHold = 1f
         private var applied: Float? = null
 
         init {
-            root = WeakReference(parent)
+            root = WeakReference(windowRoot)
             parent.addOnAttachStateChangeListener(this)
         }
 
@@ -181,6 +209,9 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
 
         fun start(event: MotionEvent, speed: Float, parent: ViewGroup) {
             if (state.holding) release(false)
+            val callback = checkNotNull(pressMode.get(ui))
+            activeMode = callback
+            changeMode.invoke(callback, true)
             beforeHold = read()
             if (!ownsSpeed()) state.reset()
             if (state.lockedSpeed == null) original = beforeHold
@@ -190,6 +221,7 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
             applied = state.speed
             parent.requestDisallowInterceptTouchEvent(true)
             show(state.hint())
+            parent.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
 
         fun move(event: MotionEvent) {
@@ -207,7 +239,8 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
                 finish(target != null && abs(read() - speed) < .001f)
                 applied = state.lockedSpeed
             } finally {
-                root.get()?.requestDisallowInterceptTouchEvent(false)
+                controls.get()?.requestDisallowInterceptTouchEvent(false)
+                restoreControls()
             }
         }
 
@@ -216,11 +249,12 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
             try {
                 if (ownsSpeed()) setSpeed.invoke(player, original)
             } finally {
-                if (state.holding) root.get()?.requestDisallowInterceptTouchEvent(false)
+                if (state.holding) controls.get()?.requestDisallowInterceptTouchEvent(false)
                 applied = null
                 state.reset()
                 hide()
-                root.get()?.removeOnAttachStateChangeListener(this)
+                controls.get()?.removeOnAttachStateChangeListener(this)
+                restoreControls()
             }
         }
 

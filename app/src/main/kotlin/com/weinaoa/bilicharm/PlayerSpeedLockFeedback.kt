@@ -16,6 +16,8 @@ internal open class PlayerSpeedLockFeedback {
     val state = PlayerSpeedLockState()
     var root = WeakReference<ViewGroup>(null)
 
+    protected open val story = false
+
     protected open fun onTipDetached() { state.finish(false) }
 
     fun finish(success: Boolean) {
@@ -29,7 +31,7 @@ internal open class PlayerSpeedLockFeedback {
     private var label: TextView? = null
     private val dismiss = Runnable { hide() }
     private val positionListener = android.view.ViewTreeObserver.OnPreDrawListener {
-        root.get()?.let { parent -> label?.let { PlayerSpeedTipLayout.layoutOverlay(parent, it) } }
+        root.get()?.let { parent -> label?.let { PlayerSpeedTipLayout.layoutOverlay(parent, it, story) } }
         true
     }
     private val detach = object : View.OnAttachStateChangeListener {
@@ -61,7 +63,7 @@ internal open class PlayerSpeedLockFeedback {
             tip.text = text
             DiagnosticLogs.record("PLAYER_LOCK_TIP", text)
         }
-        PlayerSpeedTipLayout.layoutOverlay(view, tip)
+        PlayerSpeedTipLayout.layoutOverlay(view, tip, story)
         if (briefly) main.postDelayed(dismiss, 1600)
     }
 
