@@ -70,6 +70,11 @@ object GestureTest {
         swipe = start()
         swipe.move(150F, 148F, 1, true, false)
         check(swipe.move(150F, 140F, 1, true, true).target == -1, "external state change cancels")
+        fun releaseGate() = NativePressGate(540f, 220f, 22)
+        check(releaseGate().acceptRelease(540f, 470f, 35, 400), "short flick without MOVE")
+        check(!releaseGate().acceptRelease(540f, 227f, 35, 400), "tap jitter")
+        check(!releaseGate().acceptRelease(540f, 470f, 400, 400), "hold cannot switch on release")
+        check(!releaseGate().apply { nativePress() }.acceptRelease(540f, 470f, 90, 400), "native hold")
         val exit = LandscapeExit()
         repeat(6) {
             check(exit.advance(true, 1, false, false) == LandscapeExit.Action.WAIT,

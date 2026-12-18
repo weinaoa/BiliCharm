@@ -42,8 +42,10 @@ class DetailBarScroll {
         return result
     }
 
+    fun pause() { scrollUntil = 0L }
+
     fun reset() {
-        scrollUntil = 0
+        pause()
         progress.reset()
     }
 }

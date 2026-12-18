@@ -15,5 +15,8 @@ internal class NativePressGate(x: Float, y: Float, slop: Int) {
         return mode == 1
     }
 
+    fun acceptRelease(x: Float, y: Float, elapsed: Long, longPressTimeout: Int): Boolean =
+        elapsed >= 0 && elapsed < longPressTimeout && move(x, y)
+
     fun nativePress() { if(mode == 0) mode = 2 }
 }

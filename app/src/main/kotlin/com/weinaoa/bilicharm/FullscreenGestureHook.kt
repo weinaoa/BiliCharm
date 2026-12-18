@@ -178,6 +178,12 @@ class FullscreenGestureHook {
 
         when (action) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // Android may batch away every useful MOVE in a short flick.
+                if (action == MotionEvent.ACTION_UP && swipe.finalConsumption() == null &&
+                    presses[detector]?.acceptRelease(event.x, event.y, event.eventTime - event.downTime,
+                        ViewConfiguration.getLongPressTimeout()) == true) {
+                    processSample(param, detector, event, swipe, config)
+                }
                 val end = if (action == MotionEvent.ACTION_CANCEL) "cancel" else "up"
                 trace("$end ${swipe.diagnostic()} reverse=${config.b("FULLSCREEN_GESTURE_REVERSE")}")
                 if (swipe.end().consume) param.setResult(true)
@@ -201,6 +207,11 @@ class FullscreenGestureHook {
             else -> return
         }
 
+        processSample(param, detector, event, swipe, config)
+    }
+
+    private fun processSample(param: MethodHook.MethodHookParam, detector: Any?, event: MotionEvent,
+                              swipe: FullscreenSwipe, config: Config) {
         val host = api ?: return
         val player = host.container.get(detector) ?: return swipe.reset()
         val control = host.getControl.invoke(player) ?: return swipe.reset()
@@ -212,7 +223,7 @@ class FullscreenGestureHook {
             !activity.isDestroyed && !activity.isInPictureInPictureMode && !host.isLocked(detector) &&
             transitions[control]?.blocks(screen, SystemClock.uptimeMillis()) != true &&
             host.enabled.invoke(control) as Boolean && host.getDelegate.invoke(control) != null
-        if (action == MotionEvent.ACTION_DOWN) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             val density = context.resources.displayMetrics.density
             presses[detector] = NativePressGate(event.x, event.y, (FullscreenSwipe.PAN_SLOP_DP * density).toInt())
             // NativePressGate handles slop. Preserve DOWN for single-move swipes.
@@ -298,20 +309,23 @@ class FullscreenGestureHook {
         }
         val exit = LandscapeExit()
         val host = api!!
-        val finish = object : Runnable, View.OnLayoutChangeListener {
-            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int,
-                oldL: Int, oldT: Int, oldR: Int, oldB: Int) {
-                if (b - t > r - l) {
-                    main.removeCallbacks(this)
-                    main.post(this)
-                }
+        val observer = decor.viewTreeObserver
+        val finish = object : Runnable, ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (decor.height <= decor.width) return true
+                // Keep the last landscape buffer until native back can lay out the
+                // inline player. Never present the intermediate portrait fullscreen.
+                observer.removeOnPreDrawListener(this)
+                main.post(this)
+                return transitions[control] !== transition || !activity.hasWindowFocus() ||
+                    runCatching { screen(control) != 1 }.getOrDefault(true)
             }
 
             val fallback = Runnable { complete(true) }
             override fun run() = complete(false)
 
             fun clear() {
-                decor.removeOnLayoutChangeListener(this)
+                if (observer.isAlive) observer.removeOnPreDrawListener(this)
                 main.removeCallbacks(this)
                 main.removeCallbacks(fallback)
             }
@@ -357,7 +371,7 @@ class FullscreenGestureHook {
                 }
             }
         }
-        decor.addOnLayoutChangeListener(finish)
+        observer.addOnPreDrawListener(finish)
         main.postDelayed(finish.fallback, 450L)
         try {
             activity.requestedOrientation = portrait

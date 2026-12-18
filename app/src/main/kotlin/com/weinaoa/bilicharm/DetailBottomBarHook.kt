@@ -85,7 +85,7 @@ class DetailBottomBarHook {
                 if ((s != null)) {
                     (s)!!.resumed = false
                     (s)!!.handler.removeCallbacks((s)!!.tick)
-                    (s)!!.restore()
+                    s.pause()
                 }
             }
             override fun onActivityDestroyed(a: Activity) {
@@ -215,7 +215,7 @@ class DetailBottomBarHook {
         }
 
         fun update(force: Boolean) {
-            if (changing) {
+            if (!resumed || changing) {
                 return
             }
             if (!eligible()) {
@@ -374,6 +374,12 @@ class DetailBottomBarHook {
                 (bar)!!.setImportantForAccessibility(originalAccessibility)
             }
             applied = false
+        }
+
+        fun pause() {
+            // Keep the floating dock at its current position underneath another Activity.
+            if (bar?.let { fractions.containsKey(it) } == true && !applied) scroll.pause()
+            else restore()
         }
 
         fun restore() {

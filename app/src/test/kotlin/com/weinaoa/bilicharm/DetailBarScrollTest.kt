@@ -27,6 +27,13 @@ class DetailBarScrollTest {
             }
             check(fine.consume(.25f, 8, 1651) { error("expired list query") } == null, "expired touch")
 
+            fine.touch(2000)
+            fine.scrolled(8, 8, false, 2010)
+            fine.pause()
+            check(fine.scrolled(-8, 8, false, 2020) == 1f, "return preserves collapse and ignores stale fling")
+            fine.touch(2030)
+            check(fine.scrolled(-8, 8, false, 2040) == 0f, "fresh touch restores dock")
+
             var scroll: DetailBarScroll = DetailBarScroll()
             var opus: Any? = Any()
             var comments: Any? = Any()

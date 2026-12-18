@@ -51,7 +51,8 @@ class DetailFloatingBarHook {
                 if ((s != null)) {
                     (s)!!.resumed = false
                     (s)!!.handler.removeCallbacks((s)!!.tick)
-                    (s)!!.stopCapture()
+                    s.stopCapture()
+                    s.overlay?.interactive(false)
                 }
             }
             override fun onActivityDestroyed(a: Activity) {
@@ -67,12 +68,8 @@ class DetailFloatingBarHook {
             override fun onActivityStarted(a: Activity) {
 
             }
-            override fun onActivityStopped(a: Activity) {
-                var s: State? = states.get(a)
-                if ((s != null)) {
-                    (s)!!.stopped()
-                }
-            }
+            // The decor can be drawn during the return transition before resume.
+            override fun onActivityStopped(a: Activity) = Unit
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {
 
             }
@@ -181,7 +178,7 @@ class DetailFloatingBarHook {
                 // in the emoji path, instead of abruptly restoring it on return.
                 val covered = !visibility.update(
                     insets.isVisible(WindowInsets.Type.ime()), decor.hasWindowFocus())
-                if (covered) {
+                if (covered || (overlay != null && !decor.hasWindowFocus())) {
                     stopCapture()
                     overlay?.interactive(false)
                     return
@@ -194,30 +191,36 @@ class DetailFloatingBarHook {
                 if (((bar == null) || !(bar)!!.isAttachedToWindow())) {
                     return
                 }
-                if ((overlay == null)) {
-                    originalClip = (bar)!!.getClipToOutline()
-                    originalElevation = (bar)!!.getElevation()
-                    originalSourceAlpha = (bar)!!.getAlpha()
-                    overlay = FloatingDockOverlay(activity)
-                    composeSource = ((hasProvider(bar!!) || ((bar!!)!!.getId() == activity.getResources().externalIdentifier("opus_bottom_layout", "id", "tv.danmaku.bili"))) || ((bar!!)!!.getId() == activity.getResources().externalIdentifier("lay_action", "id", "tv.danmaku.bili")))
-                    (bar)!!.setElevation((0F).toFloat())
-                    (bar)!!.setClipToOutline(false)
-                    if (composeSource) {
-                        presented.add(bar!!)
-                        (bar)!!.setAlpha((0F).toFloat())
-                    } else {
-                        presented.add(bar!!)
-                        video = VideoCommentDock(activity, bar!!, (overlay)!!.content(), targetKey())
-                        contentExtension = DetailContentExtension(activity, bar!!, decor, video!!.surface(), overlay!!)
-                    }
-                }
-                if ((composeSource && (compact == null))) {
-                    if (!CompactDynamicDock.supports(bar!!)) {
+                if (overlay == null) {
+                    val source = bar ?: return
+                    fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
+                    // An editor may itself expose a provider. Its container still owns
+                    // input and emotion, even in a standalone reply Activity.
+                    val comment = source.id == id("cmt3_fake_input_bar_container")
+                    if (comment) {
+                        if (source.findViewById<View>(id("input")) == null ||
+                            source.findViewById<View>(id("emotion")) == null) return
+                    } else if (!CompactDynamicDock.supports(source)) {
+                        // Keep native controls intact until Compose publishes the actions.
                         return
                     }
-                    (bar)!!.setAlpha(originalSourceAlpha)
-                    compact = CompactDynamicDock(activity, bar!!, (overlay)!!.content())
-                    contentExtension = DetailContentExtension(activity, bar!!, decor, (compact)!!.surface(), overlay!!)
+                    originalClip = source.clipToOutline
+                    originalElevation = source.elevation
+                    originalSourceAlpha = source.alpha
+                    val layer = FloatingDockOverlay(activity)
+                    overlay = layer
+                    composeSource = !comment
+                    source.elevation = 0f
+                    source.clipToOutline = false
+                    presented.add(source)
+                    val surface = if (comment) {
+                        VideoCommentDock(activity, source, layer.content(), targetKey())
+                            .also { video = it }.surface()
+                    } else {
+                        CompactDynamicDock(activity, source, layer.content())
+                            .also { compact = it }.surface()
+                    }
+                    contentExtension = DetailContentExtension(activity, source, decor, surface, layer)
                 }
                 val safe = maxOf(insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
                     insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
@@ -257,25 +260,6 @@ class DetailFloatingBarHook {
             }
         }
 
-        fun hasProvider(view: View): Boolean {
-            if ((view.getAccessibilityNodeProvider() != null)) {
-                return true
-            }
-            val group = view as? ViewGroup
-            if (group != null) {
-                run {
-                    var i: Int = 0
-                    while ((i < (group)!!.size)) {
-                        if (hasProvider((group)!!.getChildAt(i))) {
-                            return true
-                        }
-                        i++
-                    }
-                }
-            }
-            return false
-        }
-
         private fun targetKey(): String {
             val opus=activity.resources.externalIdentifier("opus_nested_scroll","id",activity.packageName)
             return if(composeSource || opus!=0 && decor.findViewById<View>(opus)!=null)
@@ -283,13 +267,6 @@ class DetailFloatingBarHook {
         }
 
         fun stopCapture() { compact?.sampling(false); video?.sampling(false) }
-
-        fun stopped() {
-            stopCapture()
-            if ((overlay != null)) {
-                (overlay)!!.visible(false)
-            }
-        }
 
         fun restore() {
             visibility.reset()
