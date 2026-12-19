@@ -40,13 +40,14 @@ internal class VideoHeaderViewport private constructor(
     }
 
     fun extend() {
+        // Keep the host's anchor when it inserts or resizes a banner above the tabs.
         below.setInt(params, -1)
-        top.setInt(params, 0)
+        top.setInt(params, tabId)
         pager.layoutParams = params
     }
 
     fun update(): Boolean {
-        if (pager.layoutParams !== params || below.getInt(params) != -1 || top.getInt(params) != 0) return false
+        if (pager.layoutParams !== params || below.getInt(params) != -1 || top.getInt(params) != tabId) return false
         for (key in ids) {
             val list = pager.findViewById<android.view.View>(key) as? ViewGroup ?: continue
             if (list.width != pager.width || list.height < pager.height / 2) continue
@@ -61,7 +62,7 @@ internal class VideoHeaderViewport private constructor(
     fun restore() {
         padding.values.forEach { it.restore() }
         padding.clear()
-        if (pager.layoutParams === params && below.getInt(params) == -1 && top.getInt(params) == 0) {
+        if (pager.layoutParams === params && below.getInt(params) == -1 && top.getInt(params) == tabId) {
             top.setInt(params, -1)
             below.setInt(params, tabId)
             pager.layoutParams = params
@@ -69,9 +70,10 @@ internal class VideoHeaderViewport private constructor(
     }
 
     companion object {
-        fun bind(pager: ViewGroup, tabId: Int, introId: Int, commentsId: Int, height: Int, headerHeight: Int): VideoHeaderViewport? {
+        fun bind(pager: ViewGroup, tabs: ViewGroup, introId: Int, commentsId: Int, headerHeight: Int): VideoHeaderViewport? {
             if (introId <= 0 || commentsId <= 0 || pager.layoutParams.height != 0 ||
-                height <= 0 || pager.top != height || pager.height <= 0) return null
+                tabs.height <= 0 || pager.top != tabs.bottom || pager.height <= 0) return null
+            val tabId = tabs.id
             return runCatching {
                 VideoHeaderViewport(pager, tabId, introId, commentsId, headerHeight).takeIf {
                     it.below.getInt(it.params) == tabId && it.top.getInt(it.params) == -1

@@ -164,6 +164,9 @@ fun MiuixFloatingTabBar(
     geometryKey: String? = null,
     /** Host composition already applied geometry to a multi-surface toolbar. */
     geometryOverride: FloatingNavigationGeometryOverride? = null,
+    // Native pager owns intermediate frames, including reversals and cancelled swipes.
+    pagerPosition: Float? = null,
+    pagerAccent: Color = Color.Unspecified,
 ) {
     if (items.isEmpty()) return
 
@@ -187,8 +190,10 @@ fun MiuixFloatingTabBar(
     val effectiveFillAvailableWidth =
         fillAvailableWidth && geometry.maximumWidthDp == null
 
-    LaunchedEffect(selectedIndex) {
-        motion.syncExternalSelection(selectedIndex)
+    LaunchedEffect(selectedIndex, pagerPosition) {
+        if (pagerPosition != null) motion.position.snapTo(pagerPosition)
+        else if (pagerAccent != Color.Unspecified) motion.settleTo(selectedIndex)
+        else motion.syncExternalSelection(selectedIndex)
     }
 
     val indicatorPressScale by animateFloatAsState(
@@ -282,7 +287,7 @@ fun MiuixFloatingTabBar(
                     Box(
                         modifier = Modifier
                             .offset(
-                                x = itemWidth * motion.visualPosition -
+                                x = itemWidth * (pagerPosition ?: motion.visualPosition) -
                                     MiuixFloatingTabBarDefaults.IndicatorHorizontalOverflow,
                             )
                             .width(
@@ -390,6 +395,9 @@ fun MiuixFloatingTabBar(
                             FloatingTabItemContent(
                                 item = item,
                                 selected = selected,
+                                pagerColor = if (pagerAccent == Color.Unspecified) null else
+                                    androidx.compose.ui.graphics.lerp(contentColor, pagerAccent,
+                                        (1f - kotlin.math.abs(index - (pagerPosition ?: motion.visualPosition))).coerceIn(0f, 1f)),
                                 contentColor = contentColor,
                                 layout = layout,
                                 onClick = { onItemSelected(item) },
@@ -409,6 +417,7 @@ fun MiuixFloatingTabBar(
 private fun FloatingTabItemContent(
     item: MiuixFloatingTabItem,
     selected: Boolean,
+    pagerColor: Color?,
     contentColor: Color,
     layout: MiuixFloatingTabLayout,
     onClick: () -> Unit,
@@ -498,7 +507,7 @@ private fun FloatingTabItemContent(
             } else {
                 Modifier
             },
-            color = animatedContentColor,
+            color = pagerColor ?: animatedContentColor,
             style = when (layout) {
                 MiuixFloatingTabLayout.Horizontal -> if (item.selectedIcon == null) MaterialTheme.typography.bodyMedium
                     else MaterialTheme.typography.labelMedium

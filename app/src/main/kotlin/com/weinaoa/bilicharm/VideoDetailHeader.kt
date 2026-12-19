@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -51,10 +52,48 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
     private val offIcon by lazy { icon("ic_danmaku_closed") }
     private var binding: Binding? = null
     private var retryAt = 0L
+    private var firstAttempt = 0L
     private var failed = false
     private var reported = false
 
     private fun ViewGroup.unique(key: Int) = if (key > 0) children.singleOrNull { it.id == key } else null
+
+    // The loading Compose layer paints a static tab row while the real strip is empty.
+    private val containerId by lazy { id("fl_tab_pager_container") }
+    private var placeholder: View? = null
+    private val crop = android.graphics.Rect()
+    private val release = Runnable {
+        placeholder?.let { if (it.clipBounds == crop) it.clipBounds = null }
+        placeholder = null
+    }
+
+    private fun clipLoadingRow(now: Long) {
+        if (placeholder != null || boardId <= 0 || now - firstAttempt >= 2000L) return
+        val board = decor.findViewById<View>(boardId) ?: return
+        val parent = board.parent as? ViewGroup ?: return
+        val tabs = parent.unique(tabId) as? ViewGroup ?: return
+        val strip = tabs.getChildAt(0) as? ViewGroup ?: return
+        val container = parent.unique(containerId) ?: return
+        if (parent.unique(boardId) !== board || parent.unique(pagerId) !is ViewGroup ||
+            parent.unique(inputId)?.width != 0 || tabs.childCount != 1 || strip.childCount != 0 ||
+            board.top != 0 || board.height <= 0 || board.bottom != tabs.bottom || board.width != parent.width) return
+        val layer = parent.children.singleOrNull {
+            it.id == View.NO_ID && it.javaClass.name == "androidx.compose.ui.platform.ComposeView" &&
+                it.left == 0 && it.top == 0 && it.width == parent.width && it.height == parent.height &&
+                it.isShown && parent.indexOfChild(it) > parent.indexOfChild(container)
+        } ?: return
+        if (layer.clipBounds != null || layer.height <= board.bottom) return
+        crop.set(0, board.bottom, layer.width, layer.height)
+        placeholder = layer
+        layer.clipBounds = crop
+        decor.postDelayed(release, 2000L - (now - firstAttempt))
+    }
+
+    private fun restorePlaceholder() {
+        if (placeholder == null) return
+        decor.removeCallbacks(release)
+        release.run()
+    }
 
     private fun resolve(config: Config): Binding? {
         val board = if (boardId > 0) decor.findViewById<View>(boardId) else null
@@ -68,41 +107,50 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         if (strip.childCount != 2 || strip.children.any { it.findViewById<View>(titleId) !is TextView }) return null
         val pager = parent.unique(pagerId) as? ViewGroup ?: return null
         if (input.translationX != 0f || input.translationY != 0f || input.scaleX != 1f || input.scaleY != 1f) return null
-        val viewport = VideoHeaderViewport.bind(pager, tabId, introId, commentsId, board.height, dp(52)) ?: return null
+        val viewport = VideoHeaderViewport.bind(pager, tabs, introId, commentsId, dp(52)) ?: return null
         return Binding(board, tabs, strip, input, parent.unique(shadowId), config, pager, viewport)
     }
 
-    fun update(config: Config) {
+    /** Defer just the attachment frame so the new Compose layer can be measured. */
+    fun update(config: Config): Boolean {
         if (failed || !config.b("VIDEO_GLASS_TOP_BAR") || !activity.acceptsPortraitInsets()) {
             clear()
-            return
+            return true
         }
         try {
             val current = binding
-            if (current != null && current.config === config && current.align()) return
-            clear()
+            if (current != null && current.config === config && current.align()) return true
+            if (current != null) clear()
             val now = SystemClock.uptimeMillis()
-            if (now < retryAt) return
-            retryAt = now + 500
+            if (now < retryAt) return true
+            if (firstAttempt == 0L) firstAttempt = now
+            // During inflation, retry on native draws. Back off on unsupported layouts.
+            if (now - firstAttempt > 2000L) retryAt = now + 500
             val next = resolve(config)
             if (next == null || !next.ready()) {
+                clipLoadingRow(now)
                 if (!reported && decor.isLaidOut && decor.hasWindowFocus()) {
                     reported = true
                     HookRuntime.log("VIDEO_HEADER_WAITING: native tab and danmaku pair unavailable")
                 }
-                return
+                return true
             }
+            firstAttempt = 0L
+            retryAt = 0L
+            restorePlaceholder()
             binding = next
             next.attach()
-            next.align()
+            return false
         } catch (error: Throwable) {
             failed = true
             clear()
             HookRuntime.log("VIDEO_HEADER_UNSUPPORTED: $error")
+            return true
         }
     }
 
     fun clear() {
+        restorePlaceholder()
         val old = binding ?: return
         binding = null
         old.dispose()
@@ -118,26 +166,30 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         private val height = board.height
         private var glass: HomeGlassSurfaces? = null
         private var scene: RenderNode? = null
+        private var sampleAt: ((Int) -> Unit)? = null
+        private var sampledTop = -1
         private var items by mutableStateOf(emptyList<MiuixFloatingTabItem>())
+        private var pageOffset by mutableStateOf<Float?>(null)
         private var selected by mutableStateOf("0")
         private var inputWidth by mutableIntStateOf(0)
         private var margin by mutableIntStateOf(0)
-        private val barHeight = dp(40)
+        private val barHeight = dp(HomeGlassSurfaces.CAPSULE_HEIGHT_DP)
         private var hidden = false
         private val first = strip.getChildAt(0)
         private val second = strip.getChildAt(1)
         private val intro = first.findViewById<TextView>(titleId)
         private val comments = second.findViewById<TextView>(titleId)
         private val count = if (countId > 0) second.findViewById<TextView>(countId) else null
+        private val accent = ComposeColor(FloatingBarColors.selected(activity, config))
         private var previousCount = ""
 
         fun ready(): Boolean {
             if (!board.isShown || (!tabs.isShown && !(hidden && tabs.visibility == View.INVISIBLE)) || !input.isShown || !board.isAttachedToWindow ||
                 board.parent !== tabs.parent || input.parent !== tabs.parent || strip.parent !== tabs ||
-                board.width != width || board.height != height || board.left != 0 || board.top != 0 ||
-                tabs.left != 0 || tabs.top != 0 || tabs.height != height || strip.childCount != 2 ||
+                board.width != width || board.height != height || board.left != 0 || board.top < 0 ||
+                tabs.left != 0 || tabs.top != board.top || tabs.height != height || strip.childCount != 2 ||
                 strip.left != 0 || tabs.scrollX != 0 || input.height < height * .6f ||
-                input.top < 0 || input.bottom > height || input.width <= 0 || input.right >= width ||
+                input.top < board.top || input.bottom > board.bottom || input.width <= 0 || input.right >= width ||
                 tabs.translationY != 0f) return false
             return strip.getChildAt(0) === first && strip.getChildAt(1) === second &&
                 first.isClickable && second.isClickable && first.width > 0 && second.width > 0 &&
@@ -167,17 +219,21 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
                         ?: if (dark) 0xff18191c.toInt() else Color.WHITE
                     scene = RenderNode("VideoHeaderContent").apply {
                         setPosition(0, 0, board.width + 2 * bleed, viewport.headerHeight + 2 * bleed)
-                        val canvas = beginRecording()
-                        try {
-                            canvas.drawColor(surface)
-                            canvas.translate(bleed.toFloat(), bleed.toFloat())
-                            canvas.drawRenderNode(source)
-                        } finally { endRecording() }
+                        // The retained pager node draws in its parent's coordinates.
+                        // Record a new origin only when the native tab row moves.
+                        sampleAt = { top ->
+                            val canvas = beginRecording()
+                            try {
+                                canvas.drawColor(surface)
+                                canvas.translate(bleed.toFloat(), (bleed - top).toFloat())
+                                canvas.drawRenderNode(source)
+                            } finally { endRecording() }
+                        }
                     }
                 }
             }
             align()
-            val layer = HomeGlassSurfaces(activity, board, scene, dark, viewport.headerHeight) { backdrop -> Controls(backdrop) }
+            val layer = HomeGlassSurfaces(activity, board, scene, dark, viewport.headerHeight) { backdrop -> Controls(backdrop, dark) }
             glass = layer
             layer.attach(after = tabs)
             layer.begin(null)
@@ -186,27 +242,32 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
 
         fun align(): Boolean {
             if (!ready() || !viewport.update()) return false
-            selected = if (second.isSelected) "1" else "0"
+            if (sampledTop != board.top) {
+                sampledTop = board.top
+                sampleAt?.invoke(sampledTop)
+            }
+            pageOffset = pager.scrollX.takeIf { it > 0 && it < pager.width }?.toFloat()?.div(pager.width)
+            val active = if (second.isSelected) "1" else "0"
             val current = count?.takeIf { it.isVisible }?.text?.toString().orEmpty()
-            if (items.isEmpty() || current != previousCount) {
+            if (items.isEmpty() || current != previousCount || active != selected) {
+                selected = active
                 previousCount = current
-                items = listOf(
-                    MiuixFloatingTabItem("0", intro.text.toString()),
-                    MiuixFloatingTabItem("1", (comments.text.toString() + " " + current).trimEnd())
-                )
+                fun tab(key: String, label: String) = MiuixFloatingTabItem(key, label,
+                    contentColor = if (key == active) accent else ComposeColor.Unspecified)
+                items = listOf(tab("0", intro.text.toString()), tab("1", "${comments.text} $current".trimEnd()))
             }
             inputWidth = maxOf(barHeight, input.width)
             margin = width - input.right
             // Preserve Compose's two hit targets while matching the visible capsule.
             input.scaleY = barHeight.toFloat() / input.height
             input.scaleX = inputWidth.toFloat() / input.width
-            input.translationY = (viewport.headerHeight - input.top - input.bottom) / 2f
+            input.translationY = board.top + (viewport.headerHeight - input.top - input.bottom) / 2f
             input.translationX = (input.width - inputWidth) / 2f
             return true
         }
 
         @Composable
-        private fun Controls(backdrop: LayerBackdrop?) {
+        private fun Controls(backdrop: LayerBackdrop?, dark: Boolean) {
             val density = LocalDensity.current
             val h = with(density) { barHeight.toDp() }
             val w = with(density) { inputWidth.toDp() }
@@ -223,11 +284,12 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
                         }
                     },
                     modifier = Modifier.weight(1f, fill = false).widthIn(max = 188.dp),
-                    height = h, maximumWidth = 188.dp, backdrop = backdrop, shadowVisible = false,
-                    geometryOverride = FloatingNavigationGeometryOverride()
+                    height = h, maximumWidth = 188.dp, backdrop = backdrop,
+                    geometryOverride = FloatingNavigationGeometryOverride(),
+                    pagerPosition = pageOffset, pagerAccent = accent
                 )
                 Spacer(Modifier.width(10.dp))
-                SoftGlassSurface(Modifier.size(w, h),
+                SoftGlassSurface(Modifier.size(w, h).floatingNavigationShadow(shape, dark),
                     shape = shape, backdrop = backdrop) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         if (expanded) {

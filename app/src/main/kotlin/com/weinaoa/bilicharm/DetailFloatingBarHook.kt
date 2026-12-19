@@ -142,7 +142,7 @@ class DetailFloatingBarHook {
         fun beforeDraw(): Boolean {
             if (!resumed) return true
             val now = SystemClock.uptimeMillis()
-            header?.update(settings.get())
+            if (header?.update(settings.get()) == false) return false
             val previous = overlay
             if (overlay == null || now - checked >= 100 ||
                 (commentInputs != null && (commentInputs.current() !== bar || commentTransition.waiting))) {
