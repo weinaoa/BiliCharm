@@ -6,9 +6,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import androidx.core.view.updatePadding
 import kotlin.math.roundToInt
 
-/** Keep the pager full height and move only the controls that intersect the system gesture area. */
+/** Keep the pager full height and reserve gesture space on the whole playback row. */
 internal class StoryNavigationInsets(activity: Activity) {
     private val pagerId = activity.storyId("story_view_pager")
     private val videoId = activity.storyId("video_view")
@@ -53,10 +54,9 @@ internal class StoryNavigationInsets(activity: Activity) {
         }
         var layoutChanged = false
         for ((view, row) in rows) {
-            val tallestControl = row.controls.maxOfOrNull { it.height } ?: continue
-
-            layoutChanged = row.fit(view, tallestControl + overlap) || layoutChanged
+            layoutChanged = row.fit(view, overlap) || layoutChanged
         }
+        // Older layouts may place these controls outside the shared row.
         for ((view, control) in controls) {
             val baseline = control.baseline(view)
             val nativeBottom = bottomOf(view) + (baseline - view.translationY).roundToInt()
@@ -72,24 +72,23 @@ internal class StoryNavigationInsets(activity: Activity) {
         val stale = controls.keys.toMutableSet()
         val staleRows = rows.keys.toMutableSet()
         val staleShades = shades.keys.toMutableSet()
-        rows.values.forEach { it.controls.clear() }
         fun visit(view: View, controller: View?, bottomRow: BottomRow?) {
             val owner = if (view.id == controllerId) view else controller
             if (owner != null && view.id == bottomShadeId && view.background is BitmapDrawable) {
                 staleShades.remove(view)
                 shades.getOrPut(view, ::Shade)
             }
-            val row = if (owner != null && bottomRowId > 0 && view.id == bottomRowId) {
+            val row = if (owner != null && bottomRowId > 0 && view.id == bottomRowId && view is ViewGroup) {
                 staleRows.remove(view)
                 rows.getOrPut(view, ::BottomRow)
             } else bottomRow
             if (view.id in controlIds && owner != null) {
+                if (row != null) return
                 if (controls[view]?.controller !== owner) {
                     controls[view]?.restore(view)
                     controls[view] = Control(owner)
                 }
                 stale.remove(view)
-                row?.controls?.add(view)
             } else if (view is ViewGroup) {
                 for (index in 0 until view.childCount) visit(view.getChildAt(index), owner, row)
             }
@@ -148,26 +147,31 @@ internal class StoryNavigationInsets(activity: Activity) {
     }
 
     private class BottomRow {
-        val controls = mutableListOf<View>()
-        private var originalHeight = 0
-        private var writtenHeight: Int? = null
+        private val padding = BottomSheetInsetState()
+        private val height = BottomSheetInsetState()
 
-        fun fit(view: View, minimumHeight: Int): Boolean {
+        // Grow a fixed-height row by exactly the padding we add. ConstraintLayout
+        // then keeps the native alignment of every child, including optional actions.
+        fun fit(view: View, inset: Int): Boolean {
             val params = view.layoutParams ?: return false
-            if (params.height <= 0) return false
-            if (params.height != writtenHeight) originalHeight = params.height
-            val height = maxOf(originalHeight, minimumHeight)
-            writtenHeight = height
-            if (params.height == height) return false
-            params.height = height
-            view.layoutParams = params
-            return true
+            val bottom = padding.apply(view.paddingBottom, inset)
+            val target = if (params.height > 0) height.apply(params.height, inset) else params.height
+            val changed = view.paddingBottom != bottom || params.height != target
+            if (view.paddingBottom != bottom) view.updatePadding(bottom = bottom)
+            if (params.height != target) {
+                params.height = target
+                view.layoutParams = params
+            }
+            return changed
         }
 
         fun restore(view: View) {
+            val bottom = padding.restore(view.paddingBottom)
+            if (view.paddingBottom != bottom) view.updatePadding(bottom = bottom)
             val params = view.layoutParams ?: return
-            if (params.height == writtenHeight && params.height != originalHeight) {
-                params.height = originalHeight
+            val native = height.restore(params.height)
+            if (params.height != native) {
+                params.height = native
                 view.layoutParams = params
             }
         }
