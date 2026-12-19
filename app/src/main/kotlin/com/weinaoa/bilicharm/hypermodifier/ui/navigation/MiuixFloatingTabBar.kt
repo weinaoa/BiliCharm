@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * AritxOnly/HyperModifier @ c733d97fc29b0e6f46a3675dce571381c0f7aa4e; package relocation; optional host geometry input.
+ * AritxOnly/HyperModifier @ c733d97fc29b0e6f46a3675dce571381c0f7aa4e; package relocation; optional host geometry and text-only tabs.
  */
 package com.weinaoa.bilicharm.hypermodifier.ui.navigation
 
@@ -89,8 +89,8 @@ import kotlin.math.sign
 data class MiuixFloatingTabItem(
     val key: String,
     val label: String,
-    val selectedIcon: Painter,
-    val unselectedIcon: Painter,
+    val selectedIcon: Painter? = null,
+    val unselectedIcon: Painter? = selectedIcon,
     val enabled: Boolean = true,
     val iconScale: Float = 1f,
     /** Vertical correction for stacked icon-and-label docks. */
@@ -470,7 +470,7 @@ private fun FloatingTabItemContent(
                     label = "floating_tab_icon",
                 ) { isSelected ->
                     Icon(
-                        painter = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                        painter = (if (isSelected) item.selectedIcon else item.unselectedIcon) ?: return@AnimatedContent,
                         contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier.fillMaxSize(),
@@ -497,13 +497,16 @@ private fun FloatingTabItemContent(
             },
             color = animatedContentColor,
             style = when (layout) {
-                MiuixFloatingTabLayout.Horizontal -> MaterialTheme.typography.labelMedium
+                MiuixFloatingTabLayout.Horizontal -> if (item.selectedIcon == null) MaterialTheme.typography.bodyMedium
+                    else MaterialTheme.typography.labelMedium
                 MiuixFloatingTabLayout.Stacked -> MaterialTheme.typography.labelSmall.copy(
                     fontSize = 10.sp,
                     lineHeight = 11.sp,
                 )
             },
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (item.selectedIcon == null) {
+                if (selected) FontWeight.Medium else FontWeight.Normal
+            } else if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -511,12 +514,14 @@ private fun FloatingTabItemContent(
 
     when (layout) {
         MiuixFloatingTabLayout.Horizontal -> Row(
-            modifier = itemModifier.padding(horizontal = 8.dp),
+            modifier = itemModifier.padding(horizontal = if (item.selectedIcon == null) 2.dp else 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            icon()
-            Spacer(modifier = Modifier.width(5.dp))
+            if (item.selectedIcon != null || item.iconContent != null) {
+                icon()
+                Spacer(modifier = Modifier.width(5.dp))
+            }
             label()
         }
 

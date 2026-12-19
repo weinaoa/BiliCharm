@@ -53,7 +53,7 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                     }.getFieldInstance(loader).apply { isAccessible = true }
                 val read = reader.getMethodInstance(loader).apply { isAccessible = true }
                 HookRuntime.hookMethod(parent.getMethodInstance(loader), subject.around { param ->
-                    if (!settings.get().b("HOME_GLASS_BOTTOM_BAR")) return@around null
+                    if (!settings.get().b("DYNAMIC_GLASS_BOTTOM_BAR")) return@around null
                     val source = data.get(param.args[0]) ?: return@around null
                     read.invoke(source) != null
                 })
@@ -110,7 +110,7 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                 if (managesOwnEditor) replyPages[page.activity] = java.lang.ref.WeakReference(composition)
                 val reserve = page.inset
                 if (android.os.Build.VERSION.SDK_INT >= 33 && managesOwnEditor && reply != null &&
-                    settings.get().b("HOME_GLASS_BOTTOM_BAR") && p.args[2] == true && p.args[3] != null) {
+                    settings.get().b("DYNAMIC_GLASS_BOTTOM_BAR") && p.args[2] == true && p.args[3] != null) {
                     val dock = docks[page]?.takeIf { it.source === composition && it.replacesNative }
                         ?: ComposeOpusFloatingDock(page, composition, settings::get, reply = true) {}.also {
                             docks.put(page, it)?.release()

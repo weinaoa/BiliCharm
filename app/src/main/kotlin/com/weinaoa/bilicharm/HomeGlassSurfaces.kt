@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.graphics.RenderNode
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.*
@@ -33,19 +34,23 @@ import com.weinaoa.bilicharm.hypermodifier.ui.material.glass.SoftGlassSurface
 import com.weinaoa.bilicharm.hypermodifier.ui.navigation.MiuixFloatingTabBarDefaults
 import com.weinaoa.bilicharm.hypermodifier.ui.navigation.floatingNavigationShadow
 import com.weinaoa.bilicharm.hypermodifier.ui.theme.LocalAdvancedMaterialSpec
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Draw only the dock surfaces behind native home controls. The host owns all input. */
+/** Shared HyperModifier material for native home surfaces and the interactive video header. */
 @RequiresApi(33)
 internal class HomeGlassSurfaces(
-    activity: Activity, private val plane: View, private val scene: RenderNode?, private val dark: Boolean
+    activity: Activity, private val plane: View, private val scene: RenderNode?, private val dark: Boolean,
+    private val fixedHeight: Int? = null,
+    private val controls: (@Composable (LayerBackdrop?) -> Unit)? = null
 ) {
+    private val surfaceHeight get() = fixedHeight ?: plane.height
     private val owner = InjectedViewTreeOwner()
     private val compose = ComposeView(injectedComposeContext(activity))
     private val root = object : FrameLayout(activity) {
-        override fun dispatchTouchEvent(ev: MotionEvent) = false
+        override fun dispatchTouchEvent(ev: MotionEvent) = controls != null && super.dispatchTouchEvent(ev)
     }
     private val pending = ArrayList<Rect>()
     private var rects by mutableStateOf(emptyList<Rect>())
@@ -53,9 +58,9 @@ internal class HomeGlassSurfaces(
     private val position = IntArray(2)
     private val child = IntArray(2)
 
-    fun attach() {
-        val container = plane.parent as FrameLayout
-        root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    fun attach(after: View = plane) {
+        val container = plane.parent as ViewGroup
+        if (controls == null) root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         root.addView(compose, FrameLayout.LayoutParams(-1, -1))
         compose.setViewTreeLifecycleOwner(owner)
         compose.setViewTreeViewModelStoreOwner(owner)
@@ -63,7 +68,14 @@ internal class HomeGlassSurfaces(
         compose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         compose.setParentCompositionContext(compose.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle))
         compose.setContent { Surfaces() }
-        container.addView(root, container.indexOfChild(plane) + 1, FrameLayout.LayoutParams(-1, plane.height))
+        val index = container.indexOfChild(after) + 1
+        if (container is FrameLayout) {
+            container.addView(root, index, FrameLayout.LayoutParams(-1, surfaceHeight))
+        } else {
+            // Let the host supply its own ConstraintLayout.LayoutParams.
+            container.addView(root, index)
+            root.layoutParams = root.layoutParams.apply { width = plane.width; height = surfaceHeight }
+        }
     }
 
     fun hide() {
@@ -71,8 +83,8 @@ internal class HomeGlassSurfaces(
     }
 
     fun begin(sceneOrigin: IntArray?, toolbar: View? = null) {
-        if (root.layoutParams.height != plane.height && plane.height > 0) {
-            root.layoutParams = root.layoutParams.apply { height = plane.height }
+        if (root.layoutParams.height != surfaceHeight && surfaceHeight > 0) {
+            root.layoutParams = root.layoutParams.apply { height = surfaceHeight }
         }
         pending.clear()
         plane.getLocationInWindow(position)
@@ -118,7 +130,10 @@ internal class HomeGlassSurfaces(
                 CompositionLocalProvider(LocalAdvancedMaterialSpec provides resolved) {
                     Box(Modifier.fillMaxSize()) {
                         if (scene != null) {
-                            Box(Modifier.offset { IntOffset(origin.x, origin.y + (scene.height - plane.height) / 2) }.graphicsLayer(alpha = .001f)
+                            // The video scene has symmetric sampling margins. requiredSize
+                            // already centers its crop on the control row.
+                            val yOffset = if (fixedHeight == null) (scene.height - surfaceHeight) / 2 else 0
+                            Box(Modifier.offset { IntOffset(origin.x, origin.y + yOffset) }.graphicsLayer(alpha = .001f)
                                 .requiredSize((scene.width / density).dp, (scene.height / density).dp)
                                 .layerBackdrop(backdrop).drawWithContent {
                                     drawIntoCanvas {
@@ -127,6 +142,7 @@ internal class HomeGlassSurfaces(
                                     }
                                 })
                         }
+                        controls?.invoke(backdrop.takeIf { scene != null })
                         val shape = MiuixFloatingTabBarDefaults.ContainerShape
                         // Native search reveal changes geometry every frame. Only adding or
                         // removing a lens requires recomposition, not moving or resizing it.
@@ -154,7 +170,7 @@ internal class HomeGlassSurfaces(
 
     fun dispose() {
         compose.disposeComposition()
-        (root.parent as? FrameLayout)?.removeView(root)
+        (root.parent as? ViewGroup)?.removeView(root)
         owner.dispose()
     }
 }

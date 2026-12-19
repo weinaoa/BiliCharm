@@ -101,6 +101,13 @@ class SettingsStore {
                 throw IllegalArgumentException("配置不能超过 512 KB")
             }
             var json: JSONObject = JSONObject(text)
+            // Older exports had one explicit choice for all three bottom bars.
+            if (json.has("HOME_GLASS_BOTTOM_BAR") && !json.has("VIDEO_GLASS_BOTTOM_BAR") &&
+                !json.has("DYNAMIC_GLASS_BOTTOM_BAR")) {
+                val shared = json.get("HOME_GLASS_BOTTOM_BAR")
+                json.put("VIDEO_GLASS_BOTTOM_BAR", shared)
+                json.put("DYNAMIC_GLASS_BOTTOM_BAR", shared)
+            }
             var map: MutableMap<String, Any?> = LinkedHashMap(base.values)
             var skipped: MutableList<String> = ArrayList()
             var recognized: Int = 0

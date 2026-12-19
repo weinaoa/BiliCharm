@@ -584,7 +584,7 @@ class InAppSettings {
                         SettingsPages.visible(field, config!!.b("ADVANCED_USER"), searchTarget)
                 }
                 if (visibleFields.isNotEmpty() || spec.links.isNotEmpty()) {
-                    startGroup(spec.title)
+                    if (spec.title == section && section == "悬浮控件") group = card() else startGroup(spec.title)
                     visibleFields.forEach(::field)
                     spec.links.forEach { link -> detailLink(spec.title, link) }
                 }
@@ -656,7 +656,7 @@ class InAppSettings {
         val current = config!!
         return when (f.key) {
             TopBackground.KEY -> Build.VERSION.SDK_INT < 33 && current.s(f.key) == TopBackground.OFF
-            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "HOME_FLOATING_GLASS_EFFECTS" ->
+            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", "HOME_FLOATING_GLASS_EFFECTS" ->
                 Build.VERSION.SDK_INT < 33 && !current.b(f.key)
             "LIVE_MEDAL_COUNT", "LIVE_MEDAL_AUTO_REFRESH" -> !current.b("LIVE_MEDAL")
             "FULLSCREEN_GESTURE_REVERSE" -> !current.b("FULLSCREEN_GESTURE")

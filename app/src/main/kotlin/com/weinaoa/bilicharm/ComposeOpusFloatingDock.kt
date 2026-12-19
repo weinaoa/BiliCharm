@@ -82,7 +82,7 @@ internal class ComposeOpusFloatingDock(
     fun synchronize() {
         val activity = session.activity
         val config = settings()
-        if (!config.b("HOME_GLASS_BOTTOM_BAR") || !session.eligible || !source.isAttachedToWindow) {
+        if (!config.b("DYNAMIC_GLASS_BOTTOM_BAR") || !session.eligible || !source.isAttachedToWindow) {
             release()
             return
         }

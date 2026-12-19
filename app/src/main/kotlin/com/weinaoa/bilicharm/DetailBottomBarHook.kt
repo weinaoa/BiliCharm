@@ -310,7 +310,7 @@ class DetailBottomBarHook {
                 return
             }
             var fraction: Float = scroll.fraction()
-            if (((Build.VERSION.SDK_INT >= 33) && (settings.get())!!.b("HOME_GLASS_BOTTOM_BAR"))) {
+            if (((Build.VERSION.SDK_INT >= 33) && (settings.get())!!.floatingDetail(activity.javaClass.name))) {
                 restoreViewport()
                 restoreNative()
             } else {

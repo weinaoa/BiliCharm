@@ -17,8 +17,11 @@ object SettingsSearchTest {
         check(SettingsSearch.find("沉浸导航栏").first().field.key == "NAVIGATION_EDGE_TO_EDGE")
         check(SettingsSearch.find("小白条").any { it.field.key == "NAVIGATION_EDGE_TO_EDGE" })
         check(SettingsSearch.find("navigation_edge_to_edge").single().field.key == "NAVIGATION_EDGE_TO_EDGE")
+        for (key in listOf(TopBackground.KEY, "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
+            check(SettingsSearch.entries().single { it.field.key == key }.category == "外观 › 悬浮控件 › 背景材质")
+        }
         val floatingColors = SettingsSearch.find(" 悬浮\t颜色 ")
-        check(floatingColors.isNotEmpty() && floatingColors.all { it.page.startsWith("悬浮底栏") })
+        check(floatingColors.isNotEmpty() && floatingColors.all { it.page == "底栏配色" })
         check(floatingColors.any { it.field.key == "HOME_GLASS_COLOR_MODE" })
         check(SettingsSearch.find("直播 勋章").isNotEmpty())
         check(SettingsSearch.find("直播 颜色").isEmpty())
@@ -37,15 +40,15 @@ object SettingsSearchTest {
         check(SettingsSearch.find("日志").all { it.page == "运行诊断" })
         check(SettingsSearch.find("弹幕统计").any { it.page == "弹幕合并设置" })
         check(entries.single { it.field.key == "HOME_HIDE_BOTTOM_BAR" }.page == "底栏")
-        for (key in listOf("HOME_GLASS_BOTTOM_BAR", "HOME_GLASS_TOP_BAR", TopBackground.KEY, "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
-            check(entries.single { it.field.key == key }.category == "外观 › 柔光玻璃")
+        for (key in listOf("HOME_GLASS_BOTTOM_BAR", "HOME_GLASS_TOP_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR")) {
+            check(entries.single { it.field.key == key }.category == "外观 › 悬浮控件")
         }
         check(SettingsSearch.find("弹幕") == SettingsSearch.find("弹幕"))
         val regressions = mapOf(
             "导航栏沉浸" to "NAVIGATION_EDGE_TO_EDGE", "粉丝牌点亮" to "LIVE_MEDAL",
             "粉丝勋章" to "LIVE_MEDAL", "发布" to "HOME_GLASS_ACTION", "深色" to "APP_THEME",
             "夜间模式" to "APP_THEME", "自动隐藏底栏" to "HOME_HIDE_BOTTOM_BAR",
-            "视频评论悬浮底栏" to "HOME_GLASS_BOTTOM_BAR", "毛玻璃" to "HOME_FLOATING_GLASS_EFFECTS",
+            "弹幕输入框" to "VIDEO_GLASS_TOP_BAR", "视频评论悬浮底栏" to "VIDEO_GLASS_BOTTOM_BAR", "毛玻璃" to "HOME_FLOATING_GLASS_EFFECTS",
             "直播全屏" to "FULLSCREEN_GESTURE", "禁用切房" to "LIVE_DISABLE_VERTICAL_SWIPE",
             "更多直播" to "LIVE_DISABLE_MORE_DRAWER", "禁止左滑" to "LIVE_DISABLE_MORE_DRAWER",
             "跟随装扮" to "HOME_GLASS_COLOR_MODE", "自定义长按倍速" to "PLAYER_LONG_PRESS_SPEED_VALUE",

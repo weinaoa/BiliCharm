@@ -10,6 +10,12 @@ import java.util.IdentityHashMap
 import java.util.WeakHashMap
 import java.util.function.Supplier
 
+internal fun Config.floatingDetail(host: String): Boolean = when (host) {
+    UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY, "com.bilibili.video.videodetail.VideoDetailsActivity" ->
+        b("VIDEO_GLASS_BOTTOM_BAR")
+    else -> b("DYNAMIC_GLASS_BOTTOM_BAR")
+}
+
 /** Resolve the controls exposed by each host page and give them the navigation space they own. */
 internal class DetailNavigationInsets(private val activity: Activity, private val settings: Supplier<Config>) {
     private enum class Surface(val fixed: Boolean) {
@@ -33,7 +39,7 @@ internal class DetailNavigationInsets(private val activity: Activity, private va
 
     fun floatingSurface(content: View?): Boolean = content != null && DetailFloatingBarHook.findBar(activity, content) != null
 
-    fun floating(): Boolean = Build.VERSION.SDK_INT >= 33 && settings.get().b("HOME_GLASS_BOTTOM_BAR")
+    fun floating(): Boolean = Build.VERSION.SDK_INT >= 33 && settings.get().floatingDetail(activity.javaClass.name)
 
     fun darkSurface(): Boolean = live
 

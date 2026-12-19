@@ -3,6 +3,8 @@ package com.weinaoa.bilicharm
 
 import android.app.Activity
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -76,7 +78,13 @@ internal class NavigationImeMotion private constructor(
     fun close() {
         reset()
         anchor.setWindowInsetsAnimationCallback(null)
-        (anchor.parent as? ViewGroup)?.removeView(anchor)
+        // A dialog can dismiss from Animation.onAnimationEnd while DecorView is
+        // still traversing its children. Do not change the child array mid-frame.
+        // View.post may never run on a detached dialog, so use the main queue.
+        val parent = anchor.parent as? ViewGroup ?: return
+        Handler(Looper.getMainLooper()).post {
+            if (anchor.parent === parent) parent.removeView(anchor)
+        }
     }
 
     companion object {

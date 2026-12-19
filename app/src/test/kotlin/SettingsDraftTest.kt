@@ -22,7 +22,14 @@ class SettingsDraftTest {
                 """{"ENABLED":true,"IMMERSIVE_STATUS_BAR":true,"HOME_GLASS_BOTTOM_BAR":true,"TRIM_ENDING":false}""",
                 installed,
             ).config()
-            val savedOn = setOf("ENABLED", "IMMERSIVE_STATUS_BAR", "HOME_GLASS_BOTTOM_BAR")
+            val savedOn = setOf("ENABLED", "IMMERSIVE_STATUS_BAR", "HOME_GLASS_BOTTOM_BAR",
+                "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR")
+            val bars = listOf("HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR")
+            for (mask in 0 until (1 shl bars.size)) {
+                val choices = bars.mapIndexed { i, key -> key to (mask and (1 shl i) != 0) }.toMap()
+                val restored = SettingsStore.decode(SettingsStore.encode(Config(choices)), upgraded).config()
+                check(choices.all { (key, value) -> restored.b(key) == value }, "independent bars: $mask")
+            }
             for (field in Config.FIELDS.filter { it.value is Boolean }) {
                 check(!installed.b(field.key), "fresh feature off: ${field.key}")
                 check(upgraded.b(field.key) == (field.key in savedOn), "saved or missing feature: ${field.key}")

@@ -328,7 +328,7 @@ internal class NavigationBarHook(
                 val pagerId = a.resources.externalIdentifier("story_bottom_pager", "id", a.packageName)
                 val pager = if (pagerId > 0) sheet.findViewById<View>(pagerId) else null
                 storySheet = pager != null
-                if (pager != null && Build.VERSION.SDK_INT >= 33 && settings.get()?.b("HOME_GLASS_BOTTOM_BAR") == true) {
+                if (pager != null && Build.VERSION.SDK_INT >= 33 && settings.get()?.b("VIDEO_GLASS_BOTTOM_BAR") == true) {
                     storyDock = detailGlass?.State(a, decor, pager)?.apply { resumed = true }
                 }
             }
@@ -441,8 +441,12 @@ internal class NavigationBarHook(
                         activity.javaClass.name, attributes.height, attributes.softInputMode
                     )) return false
             }
-            val floating = Build.VERSION.SDK_INT >= 33 && config.b("HOME_GLASS_BOTTOM_BAR") &&
-                (storyDock != null || (!dialogWindow && (HostHome.matches(activity) || detailInsets.floatingSurface(decor))))
+            val floating = Build.VERSION.SDK_INT >= 33 && when {
+                storyDock != null -> config.b("VIDEO_GLASS_BOTTOM_BAR")
+                dialogWindow -> false
+                HostHome.matches(activity) -> config.b("HOME_GLASS_BOTTOM_BAR")
+                else -> detailInsets.floating() && detailInsets.floatingSurface(decor)
+            }
             // The resize editor is a separate window. Do not restore and re-extend
             // either of the underlying Story windows during its IME animation.
             val behindStoryEditor = storySheet || (storyInsets != null && !decor.hasWindowFocus())

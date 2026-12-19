@@ -10,7 +10,7 @@ internal object SettingsPages {
         val keys = visibleFields.map { it.key }
     }
     val categories = listOf(
-        Category("柔光玻璃", "柔光玻璃", "材质 • 顶栏 • 悬浮底栏", "appearance", "外观"),
+        Category("悬浮控件", "悬浮控件", "顶栏 • 底栏 • 背景材质", "appearance", "外观"),
         Category("底栏", "底栏", "滑动收起 • 原生底栏", "home", "外观"),
         Category("我的", "我的", "页面样式", "mine", "外观"),
         Category("系统栏", "系统栏", "状态栏沉浸 • 导航栏沉浸", "appearance", "系统"),
@@ -44,23 +44,38 @@ internal object SettingsPages {
                 text("APP_THEME", "界面主题", "system", "仅改变模块界面的外观"),
                 text("APP_LANGUAGE", "界面语言", "zh-CN", "简体中文、繁體中文、English；保存并重启后生效"))
         ),
-        "柔光玻璃" to listOf(
+        "悬浮控件" to listOf(
+            section("悬浮控件",
+                toggle("HOME_GLASS_TOP_BAR", "首页顶栏", "首页悬浮顶栏，需 Android 13+"),
+                toggle("HOME_GLASS_BOTTOM_BAR", "主界面底栏", "主界面悬浮导航栏，需 Android 13+"),
+                toggle("VIDEO_GLASS_TOP_BAR", "视频详情顶栏", "简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+"),
+                toggle("VIDEO_GLASS_BOTTOM_BAR", "视频评论底栏", "视频评论、回复及 Story 评论，需 Android 13+"),
+                toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复，需 Android 13+")),
+            Section("外观设置", emptyList(), listOf(
+                Link("背景材质", "背景材质", "柔光玻璃与顶栏背景"),
+                Link("底栏图标", "底栏图标", "主界面图标样式"),
+                Link("自定义底栏入口", "自定义底栏入口", "主界面入口、顺序与独立按钮"),
+                Link("底栏配色", "底栏配色", "详情选中颜色与独立按钮背景")
+            ))
+        ),
+        "背景材质" to listOf(
             section("柔光玻璃材质",
                 toggle("HOME_FLOATING_GLASS_EFFECTS", "柔光玻璃材质", "总开关，关闭后使用纯色"),
                 text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览")),
             section("顶栏",
-                toggle("HOME_GLASS_TOP_BAR", "柔光玻璃顶栏", "首页悬浮顶栏，需 Android 13+"),
-                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+")),
-            feature("悬浮底栏", "悬浮底栏设置", "图标、入口与配色",
-                toggle("HOME_GLASS_BOTTOM_BAR", "悬浮底栏", "悬浮底栏，需 Android 13+"))
+                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+"))
         ),
-        "悬浮底栏设置" to listOf(
+        "底栏图标" to listOf(
             section("图标",
-                text("HOME_GLASS_ICON_STYLE", "悬浮底栏图标", "hypermodifier", "选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号")),
+                text("HOME_GLASS_ICON_STYLE", "悬浮底栏图标", "hypermodifier", "选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号"))
+        ),
+        "自定义底栏入口" to listOf(
             section("入口与按钮",
                 toggle("HOME_GLASS_CUSTOM_ITEMS", "自定义悬浮底栏入口", "单独配置悬浮入口与顺序"),
                 text("HOME_GLASS_ITEMS", "悬浮入口与顺序", BottomBarPolicy.DEFAULT, "至少保留两个页面，独立按钮不重复显示"),
-                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "将一个已有入口单独放在右侧")),
+                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "将一个已有入口单独放在右侧"))
+        ),
+        "底栏配色" to listOf(
             section("选中颜色",
                 text("HOME_GLASS_COLOR_MODE", "详情选中颜色", "pink", "用于动态详情的选中图文；主界面颜色遵循所选图标方案"),
                 text("HOME_GLASS_COLOR", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色")),

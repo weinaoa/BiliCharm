@@ -172,7 +172,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
                     val active = session.current ?: return@around null
                     val config = settings.get()
                     if (Build.VERSION.SDK_INT < 33 || placement == null || !active.eligible ||
-                        !config.b("HOME_GLASS_BOTTOM_BAR")) return@around null
+                        !config.b("DYNAMIC_GLASS_BOTTOM_BAR")) return@around null
                     val flags = param.args.lastIndex
                     val view = host.view(param.args[flags - 1])?.takeIf { it.rootView === active.window } ?: return@around null
                     active.observeLayout()
@@ -244,7 +244,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
             p.args[7] = (p.args[7] as Int) or 1
             if (!active.eligible || (active.keyboard && floatingHeight(active) == 0)) return@around null
             val config = settings.get()
-            val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && config.b("HOME_GLASS_BOTTOM_BAR")) {
+            val floating = if (Build.VERSION.SDK_INT >= 33 && placement != null && config.b("DYNAMIC_GLASS_BOTTOM_BAR")) {
                 floatingDocks[active]?.takeIf { it.source === view } ?: ComposeOpusFloatingDock(active, view, settings::get) {
                     if (floatingDocks[active]?.source === view) {
                         session.refreshDock(active)

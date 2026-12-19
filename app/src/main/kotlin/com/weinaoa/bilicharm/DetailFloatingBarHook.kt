@@ -58,6 +58,7 @@ class DetailFloatingBarHook {
                 var s: State? = states.remove(a)
                 if ((s != null)) {
                     (s)!!.handler.removeCallbacks((s)!!.tick)
+                    s.header?.clear()
                     (s)!!.restore()
                     if ((s)!!.decor.getViewTreeObserver().isAlive()) {
                         (s)!!.decor.getViewTreeObserver().removeOnPreDrawListener((s)!!.draw)
@@ -120,6 +121,7 @@ class DetailFloatingBarHook {
 
         private val visibility = DetailDockVisibility()
         private val position = IntArray(2)
+        val header: VideoDetailHeader?
         private val videoPager: Boolean
 
         @JvmField var originalClip: Boolean = false
@@ -132,6 +134,7 @@ class DetailFloatingBarHook {
             storyPager = pager
             this.activity = activity
             videoPager = activity.javaClass.name == UNITED_VIDEO || activity.javaClass.name == UNITED_PLAYLIST
+            header = if (videoPager) VideoDetailHeader(activity, root) else null
             decor = root
             commentInputs = if (pager != null || videoPager) CommentInputs(activity, root, pager != null) else null
         }
@@ -139,6 +142,7 @@ class DetailFloatingBarHook {
         fun beforeDraw(): Boolean {
             if (!resumed) return true
             val now = SystemClock.uptimeMillis()
+            header?.update(settings.get())
             val previous = overlay
             if (overlay == null || now - checked >= 100 ||
                 (commentInputs != null && (commentInputs.current() !== bar || commentTransition.waiting))) {
@@ -177,7 +181,7 @@ class DetailFloatingBarHook {
         }
 
         fun allowed(): Boolean {
-            return ((((((settings.get())!!.b("HOME_GLASS_BOTTOM_BAR") && !activity.isFinishing()) && !activity.isDestroyed()) && (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT)) && !activity.isInMultiWindowMode()) && !activity.isInPictureInPictureMode())
+            return ((((((settings.get())!!.floatingDetail(activity.javaClass.name) && !activity.isFinishing()) && !activity.isDestroyed()) && (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT)) && !activity.isInMultiWindowMode()) && !activity.isInPictureInPictureMode())
         }
 
         fun update(drawn: Boolean) {

@@ -247,7 +247,7 @@ internal class SoftDetailDock(private val activity: Activity,private var source:
                                     drawArc(ink, 25f, 130f, false, center * .55f, size * .45f, style = stroke)
                                 }
                             } else {
-                                val painter=items.first().unselectedIcon
+                                val painter = checkNotNull(items.first().unselectedIcon)
                                 Icon(painter,null,Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),
                                     tint=Color(FloatingBarColors.normal(dark)))
                             }

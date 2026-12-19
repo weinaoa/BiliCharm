@@ -114,7 +114,7 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
 
         private fun synchronize() {
             val config = settings.get()
-            if (!config.b("HOME_GLASS_BOTTOM_BAR") || !activity.acceptsPortraitInsets() || activity.hasKeyboardInsets()) {
+            if (!config.b("DYNAMIC_GLASS_BOTTOM_BAR") || !activity.acceptsPortraitInsets() || activity.hasKeyboardInsets()) {
                 bind(null)
                 return
             }

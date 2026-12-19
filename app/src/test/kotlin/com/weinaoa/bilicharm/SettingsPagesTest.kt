@@ -12,15 +12,16 @@ object SettingsPagesTest {
         val pages = SettingsPages.allPages()
         check(pages.distinct() == pages)
         check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))
-        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("柔光玻璃", "底栏", "我的"))
+        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("悬浮控件", "底栏", "我的"))
         val upgraded = Config(mutableMapOf("HOME_GLASS_BOTTOM_BAR" to true))
         check(!Config().b("HOME_GLASS_TOP_BAR") && !upgraded.b("HOME_GLASS_TOP_BAR"))
         check(!Config().with("HOME_GLASS_TOP_BAR", true).b("HOME_GLASS_BOTTOM_BAR"))
-        check(SettingsPages.path("柔光玻璃") == "外观 › 柔光玻璃")
-        check(SettingsPages.requiredMaster("柔光玻璃") == null)
-        check(SettingsPages.groups("柔光玻璃").first().keys == listOf("HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY))
-        check(SettingsPages.groups("柔光玻璃").drop(1).map { it.keys } ==
-            listOf(listOf("HOME_GLASS_TOP_BAR", TopBackground.KEY), listOf("HOME_GLASS_BOTTOM_BAR")))
+        check(SettingsPages.path("悬浮控件") == "外观 › 悬浮控件")
+        check(SettingsPages.requiredMaster("悬浮控件") == null)
+        check(SettingsPages.groups("悬浮控件").first().keys == listOf(
+            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR"))
+        check(SettingsPages.links("悬浮控件").map { it.page } ==
+            listOf("背景材质", "底栏图标", "自定义底栏入口", "底栏配色"))
         for (position in listOf(0f, .5f, 1f)) {
             check(TopBackground.erase(TopBackground.ALL, position) == 255)
             check(TopBackground.erase(TopBackground.OFF, position) == 0)
@@ -34,7 +35,7 @@ object SettingsPagesTest {
             check(selected.s(TopBackground.KEY) == mode && !selected.b("HOME_GLASS_TOP_BAR"))
         }
         check(runCatching { upgraded.with(TopBackground.KEY, "invalid") }.isFailure)
-        check(SettingsPages.groups("悬浮底栏设置").none { SoftGlassParameters.KEY in it.keys })
+        check(SettingsPages.groups("底栏配色").none { SoftGlassParameters.KEY in it.keys })
         check(SettingsPages.categories.filter { it.group == "系统" }.map { it.title } == listOf("系统栏", "媒体通知"))
         check(SettingsPages.categories.filter { it.group == "优化" }.map { it.title } == listOf("视频", "直播", "弹幕", "评论区"))
         check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏")
@@ -60,7 +61,7 @@ object SettingsPagesTest {
             check(SettingsSearch.entries().single { it.field.key == field.key }.page == page)
             check(SettingsPages.groups(page).sumOf { it.keys.count { key -> key == field.key } } == 1)
         }
-        val features = mapOf("HOME_GLASS_BOTTOM_BAR" to "悬浮底栏设置",
+        val features = mapOf(
             "LIVE_MEDAL" to "粉丝勋章设置", "ENABLED" to "弹幕合并设置", CommentFilter.ENABLED to "评论过滤设置")
         for ((master, destination) in features) {
             val parent = SettingsPages.pageFor(Config.FIELDS.single { it.key == master })

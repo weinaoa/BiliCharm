@@ -733,3 +733,22 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 播放器中部位置上滑全屏，下滑退出；直播需禁止上下滑切房	在播放器中間上滑進入全螢幕，下滑退出，直播需停用上下滑切換直播間	Swipe up in the center to enter fullscreen and down to exit. Disable vertical room switching for live streams
 弹幕合并总开关	彈幕合併總開關	Danmaku merging master switch
 合并重复弹幕	合併重複彈幕	Merge duplicate danmaku
+悬浮控件	懸浮控制項	Floating controls
+顶栏 • 底栏 • 背景材质	頂欄 • 底欄 • 背景材質	Top bar • Bottom bars • Material
+首页顶栏	首頁頂欄	Home top bar
+主界面底栏	主介面底欄	Main bottom bar
+视频评论底栏	影片留言底欄	Video comment bar
+动态详情底栏	動態詳情底欄	Post detail bar
+主界面悬浮导航栏，需 Android 13+	主介面懸浮導覽列，需 Android 13+	Floating main navigation. Requires Android 13+
+视频评论、回复及 Story 评论，需 Android 13+	影片留言、回覆及 Story 留言，需 Android 13+	Video comments, replies and Story comments. Requires Android 13+
+动态正文、评论及回复，需 Android 13+	動態內文、留言及回覆，需 Android 13+	Posts, comments and replies. Requires Android 13+
+外观设置	外觀設定	Appearance
+柔光玻璃与顶栏背景	柔光玻璃與頂欄背景	Soft glass and top bar background
+底栏图标	底欄圖示	Bottom bar icons
+主界面图标样式	主介面圖示樣式	Main navigation icons
+自定义底栏入口	自訂底欄入口	Customize tabs
+主界面入口、顺序与独立按钮	主介面入口、順序與獨立按鈕	Main tabs, order and standalone button
+底栏配色	底欄配色	Bottom bar colors
+详情选中颜色与独立按钮背景	詳情選取顏色與獨立按鈕背景	Selection color and standalone button background
+视频详情顶栏	影片詳情頂欄	Video detail top bar
+简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+	簡介與留言、彈幕控制項分為兩個懸浮膠囊，需 Android 13+	Show tabs and danmaku controls in two floating pills. Requires Android 13+
