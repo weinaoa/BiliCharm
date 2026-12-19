@@ -614,7 +614,11 @@ internal class NavigationBarHook(
                     content = next
                 }
                 if (dialogWindow) {
-                    return sheetInsets!!.apply(bottomInset)
+                    // The floating Story input already avoids system gestures and
+                    // DetailScrollViewport reserves the last row. Padding the sheet
+                    // as well would paint a solid footer over both comment lists.
+                    val floatingComment = Build.VERSION.SDK_INT >= 33 && storyDock?.video != null
+                    return sheetInsets!!.apply(if (floatingComment) 0 else bottomInset)
                 }
                 val resized = applyContentInsets(next)
                 return updateStatusPadding() || resized
