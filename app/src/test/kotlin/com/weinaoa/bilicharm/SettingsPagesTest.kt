@@ -20,8 +20,18 @@ object SettingsPagesTest {
         check(SettingsPages.requiredMaster("悬浮控件") == null)
         check(SettingsPages.groups("悬浮控件").first().keys == listOf(
             "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR"))
-        check(SettingsPages.links("悬浮控件").map { it.page } ==
-            listOf("背景材质", "底栏图标", "自定义底栏入口", "底栏配色"))
+        check(SettingsPages.links("悬浮控件").isEmpty())
+        check(upgraded.s("HOME_GLASS_DISPLAY") == "both")
+        check(upgraded.with("HOME_GLASS_DISPLAY", "icons").s("HOME_GLASS_DISPLAY") == "icons")
+        check(runCatching { upgraded.with("HOME_GLASS_DISPLAY", "invalid") }.isFailure)
+        check("search" in BottomBarPolicy.actionKeys() && "search" !in BottomBarPolicy.KEYS)
+        check(!FloatingActionStyle.disabled(upgraded.with("HOME_GLASS_ACTION", "search"), "HOME_GLASS_ACTION_COLOR_MODE"))
+        val floating = SettingsPages.groups("悬浮控件")
+        check(floating.map { it.title } == listOf("悬浮控件", "外观设置", "主界面底栏"))
+        check(floating[1].keys == listOf("HOME_GLASS_COLOR_MODE", "HOME_GLASS_COLOR",
+            "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY, TopBackground.KEY))
+        check(floating[2].keys == listOf("HOME_GLASS_DISPLAY", "HOME_GLASS_ICON_STYLE", "HOME_GLASS_CUSTOM_ITEMS", "HOME_GLASS_ITEMS",
+            "HOME_GLASS_ACTION", "HOME_GLASS_ACTION_COLOR_MODE", "HOME_GLASS_ACTION_COLOR"))
         for (position in listOf(0f, .5f, 1f)) {
             check(TopBackground.erase(TopBackground.ALL, position) == 255)
             check(TopBackground.erase(TopBackground.OFF, position) == 0)
@@ -35,7 +45,9 @@ object SettingsPagesTest {
             check(selected.s(TopBackground.KEY) == mode && !selected.b("HOME_GLASS_TOP_BAR"))
         }
         check(runCatching { upgraded.with(TopBackground.KEY, "invalid") }.isFailure)
-        check(SettingsPages.groups("底栏配色").none { SoftGlassParameters.KEY in it.keys })
+        check(FloatingActionStyle.disabled(upgraded.with("HOME_GLASS_ACTION", "none"), "HOME_GLASS_ACTION_COLOR_MODE"))
+        check(FloatingActionStyle.disabled(upgraded, "HOME_GLASS_ACTION_COLOR"))
+        check(!FloatingActionStyle.disabled(upgraded.with("HOME_GLASS_ACTION_COLOR_MODE", "custom"), "HOME_GLASS_ACTION_COLOR"))
         check(SettingsPages.categories.filter { it.group == "系统" }.map { it.title } == listOf("系统栏", "媒体通知"))
         check(SettingsPages.categories.filter { it.group == "优化" }.map { it.title } == listOf("视频", "直播", "弹幕", "评论区"))
         check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏")

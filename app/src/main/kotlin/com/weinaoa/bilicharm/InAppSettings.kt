@@ -717,7 +717,8 @@ class InAppSettings {
                 "dark" -> "深色"
                 else -> "跟随系统"
             }
-            "HOME_GLASS_ACTION" -> (if ((value.equals("none") || !BottomBarPolicy.editableKeys().contains(value))) "关闭" else BottomBarPolicy.name(value))
+            "HOME_GLASS_ACTION" -> (if ((value.equals("none") || !BottomBarPolicy.actionKeys().contains(value))) "关闭" else BottomBarPolicy.name(value))
+            "HOME_GLASS_DISPLAY" -> if (value == "icons") "仅显示图标" else "同时显示图标和文字"
             "HOME_GLASS_ICON_STYLE" -> when(value) { "bilibili_default" -> "B 站默认图标"; "bilibili" -> "B 站当前图标（含装扮）"; else -> "HyperModifier 图标" }
             "HOME_GLASS_COLOR_MODE" -> when (value) {
                 "pink" -> "Bilibili 粉"
@@ -893,6 +894,10 @@ class InAppSettings {
             var selected: Int = values.asList().indexOf((config)!!.s(f.key))
             showEditor(SettingsDialogBuilder(context, language).setTitle(f.label).setSingleChoiceItems(labels, maxOf(0, selected), lambda@ { d, i -> save(f.key, values[i])
                 d.dismiss() }).setNegativeButton("取消", null).create())
+            return
+        }
+        if (f.key == "HOME_GLASS_DISPLAY") {
+            choices(f, arrayOf("icons", "both"), arrayOf("仅显示图标", "同时显示图标和文字"))
             return
         }
         if (f.key=="HOME_GLASS_ICON_STYLE") {

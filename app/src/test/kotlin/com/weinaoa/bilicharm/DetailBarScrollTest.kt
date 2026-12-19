@@ -72,7 +72,7 @@ class DetailBarScrollTest {
                 check((BottomBarPolicy.actionKeys().get(0))!!.equals("none"), "disable option always comes first")
                 check(!BottomBarPolicy.actionKeys().contains("dynamic"), "8.95 fallback excludes unavailable dynamic")
                 BottomBarPolicy.available = mutableListOf("home", "following", "mine")
-                check(BottomBarPolicy.actionKeys().equals(mutableListOf("none", "home", "following", "mine")), "only actual host entries are offered")
+                check(BottomBarPolicy.actionKeys().equals(mutableListOf("none", "search", "home", "following", "mine")), "search is available alongside actual host entries")
                 check((!BottomBarPolicy.actionKeys().contains("publish") && !BottomBarPolicy.actionKeys().contains("shop")), "other absent entries also disappear")
                 BottomBarPolicy.available = mutableListOf("home", "dynamic", "mine")
                 check(BottomBarPolicy.actionKeys().contains("dynamic"), "host-provided dynamic remains supported")

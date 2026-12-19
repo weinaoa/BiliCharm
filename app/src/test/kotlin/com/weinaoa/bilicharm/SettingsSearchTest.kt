@@ -18,11 +18,13 @@ object SettingsSearchTest {
         check(SettingsSearch.find("小白条").any { it.field.key == "NAVIGATION_EDGE_TO_EDGE" })
         check(SettingsSearch.find("navigation_edge_to_edge").single().field.key == "NAVIGATION_EDGE_TO_EDGE")
         for (key in listOf(TopBackground.KEY, "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
-            check(SettingsSearch.entries().single { it.field.key == key }.category == "外观 › 悬浮控件 › 背景材质")
+            check(SettingsSearch.entries().single { it.field.key == key }.category == "外观 › 悬浮控件")
         }
         val floatingColors = SettingsSearch.find(" 悬浮\t颜色 ")
-        check(floatingColors.isNotEmpty() && floatingColors.all { it.page == "底栏配色" })
-        check(floatingColors.any { it.field.key == "HOME_GLASS_COLOR_MODE" })
+        check(floatingColors.isNotEmpty() && floatingColors.all { it.page == "悬浮控件" })
+        check(floatingColors.any { it.field.key == "HOME_GLASS_COLOR_MODE" && it.page == "悬浮控件" })
+        check(SettingsSearch.find("选中颜色").first().field.key == "HOME_GLASS_COLOR_MODE")
+        check(SettingsSearch.find("详情选中颜色").any { it.page == "悬浮控件" })
         check(SettingsSearch.find("直播 勋章").isNotEmpty())
         check(SettingsSearch.find("直播 颜色").isEmpty())
         check(SettingsSearch.find("弹幕", limit = 2).size == 2)

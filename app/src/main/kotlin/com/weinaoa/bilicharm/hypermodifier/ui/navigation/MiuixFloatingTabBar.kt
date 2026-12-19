@@ -54,6 +54,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -104,6 +106,7 @@ data class MiuixFloatingTabItem(
     /** Override the shared foreground for both the icon and its label. */
     val contentColor: Color = Color.Unspecified,
     val actionButton: Boolean = false,
+    val showLabel: Boolean = true,
 )
 
 enum class MiuixFloatingTabLayout {
@@ -526,12 +529,13 @@ private fun FloatingTabItemContent(
         }
 
         MiuixFloatingTabLayout.Stacked -> Column(
-            modifier = itemModifier.padding(horizontal = 2.dp, vertical = 2.dp),
+            modifier = itemModifier.then(if (item.showLabel) Modifier else Modifier.semantics { contentDescription = item.label })
+                .padding(horizontal = 2.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             icon()
-            label()
+            if (item.showLabel) label()
         }
     }
 }

@@ -128,9 +128,10 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         }
         val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
         val selected=current.items.firstOrNull { it.selected }?.key.orEmpty()
+        val accent = Color(FloatingBarColors.selected(activity, current.config))
+        val style=current.config.s("HOME_GLASS_ICON_STYLE")
         val items=current.items.map { item ->
             val painter=rememberVectorPainter(icon(item.key))
-            val style=current.config.s("HOME_GLASS_ICON_STYLE")
             val pair=when {
                 item.key=="publish" -> null
                 style=="bilibili_default" -> defaultIcons.snapshot(item.key,item.selected,item.defaultIconUrls)
@@ -139,8 +140,11 @@ internal class HyperHomeOverlay(private val activity: Activity) {
             }
             val selected=pair?.selected?.let { remember(it) { BitmapPainter(it) } } ?: painter
             val unselected=pair?.unselected?.let { remember(it) { BitmapPainter(it) } } ?: painter
-            MiuixFloatingTabItem(key=item.key,label=item.label,selectedIcon=selected,unselectedIcon=unselected,
-                preserveOriginalIconColors=pair!=null && style=="bilibili",iconScale=if(pair==null && item.key=="home") .95f else 1f,
+            MiuixFloatingTabItem(key=item.key,label=item.label,showLabel=current.config.s("HOME_GLASS_DISPLAY") != "icons",
+                selectedIcon=selected,unselectedIcon=unselected,
+                contentColor = if (item.selected) accent else Color.Unspecified,
+                preserveOriginalIconColors = pair != null && style == "bilibili",
+                iconScale=if(pair==null && item.key=="home") .95f else 1f,
                 iconContent=if(pair!=null) { isSelected,tint -> BilibiliTabIcon(isSelected,selected,unselected,tint) } else null,
                 badge=if(item.badge?.visibility==View.VISIBLE) "" else null,enabled=item.enabled)
         }
@@ -166,14 +170,15 @@ internal class HyperHomeOverlay(private val activity: Activity) {
                         containerColor=actionColor(current.config),contentColor=MiuixTheme.colorScheme.onPrimary,
                         size=height,backdrop=backdrop) {
                         val pair=when {
-                            action.key=="publish" -> null
-                            current.config.s("HOME_GLASS_ICON_STYLE")=="bilibili_default" -> defaultIcons.snapshot(action.key,action.selected,action.defaultIconUrls)
-                            current.config.s("HOME_GLASS_ICON_STYLE")=="bilibili" -> action.nativeSource?.let { nativeIcons.snapshot(it,action.nativeIcon,action.selected) }
+                            action.key=="publish" || action.key=="search" -> null
+                            style=="bilibili_default" -> defaultIcons.snapshot(action.key,action.selected,action.defaultIconUrls)
+                            style=="bilibili" -> action.nativeSource?.let { nativeIcons.snapshot(it,action.nativeIcon,action.selected) }
                             else -> null
                         }
                         if(pair!=null) BilibiliTabIcon(action.selected,
                             remember(pair.selected) { BitmapPainter(pair.selected) },
-                            remember(pair.unselected) { BitmapPainter(pair.unselected) },LocalContentColor.current,
+                            remember(pair.unselected) { BitmapPainter(pair.unselected) },
+                            if (style == "bilibili") Color.Unspecified else LocalContentColor.current,
                             Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),action.label)
                         else Icon(icon(action.key),action.label,Modifier.size(
                             if(action.key=="publish") MiuixFloatingTabBarDefaults.TabIconSize else MiuixFloatingTabBarDefaults.DetachedIconSize))
@@ -190,6 +195,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         "dynamic","following" -> MiuixIcons.Messages
         "shop" -> MiuixIcons.Carrier
         "mine" -> MiuixIcons.ContactsCircle
+        "search" -> MiuixIcons.Search
         "publish" -> FloatingPublishIcon
         else -> MiuixIcons.Home
     }

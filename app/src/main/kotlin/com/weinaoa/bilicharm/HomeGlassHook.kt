@@ -11,6 +11,7 @@ import android.widget.*
 import java.lang.reflect.Field
 import java.util.*
 import java.util.function.Supplier
+import androidx.core.net.toUri
 import androidx.core.view.isVisible
 
 /** Host adapter only. Presentation, optics, gestures and the panel are independent new components. */
@@ -181,7 +182,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 if (!ready() || insets == null) { overlay?.visible(false); return }
                 val entries = read(native, controls, config)
                 val actionKey = config.s("HOME_GLASS_ACTION")
-                val detached = entries.firstOrNull { it.key == actionKey }
+                val detached = if (actionKey == "search") searchAction else entries.firstOrNull { it.key == actionKey }
                 val tabs = entries.filter { it !== detached }
                 if (entries.count { it.key != "publish" } < 2 || tabs.none { it.key != "publish" }) { restore(); return }
                 if (overlay == null) {
@@ -205,6 +206,15 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         }
         // The periodic refresh must not enumerate the full View hierarchy's methods.
         // Cache accessors only. Selection, models and layout managers remain live.
+        private val searchAction = SoftDockItem("search", BottomBarPolicy.name("search"), null) {
+            if (!eligible() || !decor.hasWindowFocus()) return@SoftDockItem
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
+                "bilibili://search".toUri()).setPackage(activity.packageName)
+            runCatching { activity.startActivity(intent) }.onFailure {
+                HookRuntime.log("HOME_SEARCH_UNAVAILABLE: $it")
+            }
+        }
+
         private val getters = Reflector.GetterCache()
 
         private fun read(native: ViewGroup, controls: ViewGroup, config: Config): List<SoftDockItem> {

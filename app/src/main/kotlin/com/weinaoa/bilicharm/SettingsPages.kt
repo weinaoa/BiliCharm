@@ -51,35 +51,18 @@ internal object SettingsPages {
                 toggle("VIDEO_GLASS_TOP_BAR", "视频详情顶栏", "简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+"),
                 toggle("VIDEO_GLASS_BOTTOM_BAR", "视频评论底栏", "视频评论、回复及 Story 评论，需 Android 13+"),
                 toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复，需 Android 13+")),
-            Section("外观设置", emptyList(), listOf(
-                Link("背景材质", "背景材质", "柔光玻璃与顶栏背景"),
-                Link("底栏图标", "底栏图标", "主界面图标样式"),
-                Link("自定义底栏入口", "自定义底栏入口", "主界面入口、顺序与独立按钮"),
-                Link("底栏配色", "底栏配色", "详情选中颜色与独立按钮背景")
-            ))
-        ),
-        "背景材质" to listOf(
-            section("柔光玻璃材质",
+            section("外观设置",
+                text("HOME_GLASS_COLOR_MODE", "选中颜色", "pink", "用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色"),
+                text("HOME_GLASS_COLOR", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色"),
                 toggle("HOME_FLOATING_GLASS_EFFECTS", "柔光玻璃材质", "总开关，关闭后使用纯色"),
-                text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览")),
-            section("顶栏",
-                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+"))
-        ),
-        "底栏图标" to listOf(
-            section("图标",
-                text("HOME_GLASS_ICON_STYLE", "悬浮底栏图标", "hypermodifier", "选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号"))
-        ),
-        "自定义底栏入口" to listOf(
-            section("入口与按钮",
+                text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览"),
+                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+")),
+            section("主界面底栏",
+                text("HOME_GLASS_DISPLAY", "显示模式", "both", "选择主界面底栏是否显示图标下方的文字"),
+                text("HOME_GLASS_ICON_STYLE", "悬浮底栏图标", "hypermodifier", "选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号"),
                 toggle("HOME_GLASS_CUSTOM_ITEMS", "自定义悬浮底栏入口", "单独配置悬浮入口与顺序"),
                 text("HOME_GLASS_ITEMS", "悬浮入口与顺序", BottomBarPolicy.DEFAULT, "至少保留两个页面，独立按钮不重复显示"),
-                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "将一个已有入口单独放在右侧"))
-        ),
-        "底栏配色" to listOf(
-            section("选中颜色",
-                text("HOME_GLASS_COLOR_MODE", "详情选中颜色", "pink", "用于动态详情的选中图文；主界面颜色遵循所选图标方案"),
-                text("HOME_GLASS_COLOR", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色")),
-            section("独立按钮颜色",
+                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "在右侧单独显示搜索或已有入口"),
                 text("HOME_GLASS_ACTION_COLOR_MODE", "独立按钮背景颜色", "default", "默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮"),
                 text("HOME_GLASS_ACTION_COLOR", "自定义独立按钮背景颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮"))
         ),

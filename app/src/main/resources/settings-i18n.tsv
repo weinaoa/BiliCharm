@@ -33,7 +33,11 @@
 悬浮入口与顺序	懸浮入口與順序	Floating tabs and order
 至少保留两个页面，独立按钮不重复显示	至少保留兩個頁面，獨立按鈕不重複顯示	Keep at least two pages; the separate button is not duplicated
 右侧独立按钮	右側獨立按鈕	Separate right button
-将一个已有入口单独放在右侧	將一個已有入口單獨放在右側	Place an existing action separately on the right
+在右侧单独显示搜索或已有入口	在右側單獨顯示搜尋或已有入口	Show search or an existing shortcut on the right
+显示模式	顯示模式	Display mode
+选择主界面底栏是否显示图标下方的文字	選擇主介面底欄是否顯示圖示下方的文字	Show or hide text below the main navigation icons
+仅显示图标	僅顯示圖示	Icons only
+同时显示图标和文字	同時顯示圖示和文字	Icons and text
 独立按钮背景颜色	獨立按鈕背景顏色	Separate button background
 默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮	預設使用 HyperModifier 的粉色背景，也可跟隨裝扮或自定義；需啟用右側獨立按鈕	Use HyperModifier pink, the Bilibili skin, or a custom color; requires the separate button
 自定义独立按钮背景颜色	自定義獨立按鈕背景顏色	Custom separate button background
@@ -752,3 +756,4 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 详情选中颜色与独立按钮背景	詳情選取顏色與獨立按鈕背景	Selection color and standalone button background
 视频详情顶栏	影片詳情頂欄	Video detail top bar
 简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+	簡介與留言、彈幕控制項分為兩個懸浮膠囊，需 Android 13+	Show tabs and danmaku controls in two floating pills. Requires Android 13+
+用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色	用於首頁頻道膠囊、影片詳情頂欄和主介面、動態詳情底欄。使用 B 站當前圖示時，主介面底欄僅文字跟隨選取顏色	Applies to the home channel pill, video header, and main and post detail bottom bars. With current Bilibili icons, only the main bar labels use this color.

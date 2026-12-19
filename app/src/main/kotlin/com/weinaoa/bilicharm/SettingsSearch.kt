@@ -23,6 +23,7 @@ internal object SettingsSearch {
         CommentFilterOptions.ONLY_AT to "@ 提及 艾特 只有召唤 纯at",
         CommentFilterOptions.ANY_AT to "@ 提及 艾特 包含召唤",
         CommentFilterOptions.LIKES to "高赞 点赞数 赞数阈值 免过滤 白名单",
+        "HOME_GLASS_COLOR_MODE" to "悬浮底栏配色 详情选中颜色 频道 视频简介 评论标签 图标颜色",
         "HOME_GLASS_ICON_STYLE" to "图标 样式 B站 原图标 HyperModifier Miuix 发布 加号",
         "PLAYER_TRIPLE_SPEED_MENU" to "播放器三倍速 3.0 3倍 视频倍速菜单",
         "PLAYER_LONG_PRESS_SPEED_LOCK" to "长按锁定倍速 上滑锁定 下滑取消 松手恢复1.0 解锁 加速",
@@ -36,9 +37,10 @@ internal object SettingsSearch {
         "VIDEO_GLASS_TOP_BAR" to "视频悬浮顶栏 简介 评论标签 弹幕输入框 弹幕开关 胶囊",
         "VIDEO_GLASS_BOTTOM_BAR" to "视频评论悬浮底栏 楼中楼",
         "DYNAMIC_GLASS_BOTTOM_BAR" to "动态详情悬浮底栏 动态评论",
-        "HOME_FLOATING_GLASS_EFFECTS" to "毛玻璃 磨砂 透明 模糊背景 高斯模糊",
+        "HOME_FLOATING_GLASS_EFFECTS" to "背景材质 毛玻璃 磨砂 透明 模糊背景 高斯模糊",
+        "HOME_GLASS_CUSTOM_ITEMS" to "自定义底栏入口",
         "HOME_GLASS_ACTION" to "发布加号 右侧按钮 独立按钮",
-        "HOME_GLASS_ACTION_COLOR_MODE" to "右侧 独立按钮 发布加号 背景颜色 白色图标",
+        "HOME_GLASS_ACTION_COLOR_MODE" to "右侧 独立按钮 独立按钮颜色 发布加号 背景颜色 白色图标",
         "HOME_GLASS_ACTION_COLOR" to "右侧 独立按钮 背景颜色 调色盘 色号",
         "NAVIGATION_EDGE_TO_EDGE" to "小白条 手势条 底部黑边 全面屏 沉浸式导航栏",
         "IMMERSIVE_STATUS_BAR" to "顶部黑边 顶栏 刘海 时间 电量 沉浸式状态栏",
@@ -71,7 +73,8 @@ internal object SettingsSearch {
     fun choices(key: String): List<String> = when (key) {
         TopBackground.KEY -> TopBackground.labels
         MinePageStyle.KEY -> MinePageStyle.labels
-        "HOME_GLASS_ICON_STYLE" -> listOf("B 站原图标","HyperModifier 图标")
+        "HOME_GLASS_DISPLAY" -> listOf("仅显示图标", "同时显示图标和文字")
+        "HOME_GLASS_ICON_STYLE" -> listOf("B 站默认图标", "B 站当前图标（含装扮）", "HyperModifier 图标")
         "APP_THEME" -> listOf("跟随系统", "浅色", "深色")
         "APP_LANGUAGE" -> listOf("简体中文", "繁體中文", "English")
         "PLAYER_LONG_PRESS_SPEED_VALUE" -> PlayerSpeedPolicy.longPressChoices(null).map(PlayerSpeedPolicy::longPressLabel)
