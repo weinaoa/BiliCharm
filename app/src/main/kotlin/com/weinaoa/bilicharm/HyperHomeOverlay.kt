@@ -64,7 +64,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     // The decor owns the overlay as a sibling of the activity content. The content root
     // survives feed and startup-container replacement during a cold-start fling.
     private val source = activity.findViewById<View>(android.R.id.content)
-    private val scene = source?.let { NativeGpuBackdrop.create(it, compose) }
+    private val scene = source?.let { NativeGpuBackdrop.create(it, compose, isolateCrop = true) }
     private fun dp(v: Float) = (v * activity.resources.displayMetrics.density).roundToInt()
     init {
         root.addView(compose, FrameLayout.LayoutParams(-1,-1))

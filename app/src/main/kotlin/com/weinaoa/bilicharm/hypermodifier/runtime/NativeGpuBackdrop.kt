@@ -29,13 +29,17 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 
 /** Retains app-produced display lists. No View.draw, Bitmap, GPU readback or forced source draw. */
 @androidx.annotation.RequiresApi(33)
-internal class NativeGpuBackdrop private constructor(sourceView: View, consumerView: View, retainedNode: RenderNode) : NavigationGlassObserver {
+internal class NativeGpuBackdrop private constructor(
+    sourceView: View, consumerView: View, retainedNode: RenderNode, private val isolateCrop: Boolean
+) : NavigationGlassObserver {
     private val source = WeakReference(sourceView)
     private val consumer = WeakReference(consumerView)
     var frameVersion by mutableIntStateOf(0)
         private set
     private var sourceNode: RenderNode? = retainedNode
-    val node = RenderNode("MyHyperModifier retained backdrop")
+    val node = RenderNode("MyHyperModifier retained backdrop").apply {
+        if (isolateCrop) setUseCompositingLayer(true, null)
+    }
     var geometry by mutableStateOf<ViewBackdropBounds?>(null)
         private set
     private var samplingBleedPx = NavigationGlassRuntime.paddingPx(sourceView.resources.displayMetrics.density)
@@ -120,14 +124,20 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
             view.postOnAnimation(redraw)
         }
     }
-    /** Called on native state/layout changes; records only when crop/geometry changes. */
+    /** Keep partial feed damage from clipping the input to the glass blur. */
     fun setBounds(value: ViewBackdropBounds) {
         if (disposed) return
         val view = source.get() ?: return
         view.getLocationInWindow(location)
         if (bounds == value && sourceLeft == location[0] && sourceTop == location[1] &&
             sourceWidth == view.width && sourceHeight == view.height &&
-            sourceViewLeft == view.left && sourceViewTop == view.top && node.hasDisplayList()) return
+            sourceViewLeft == view.left && sourceViewTop == view.top && node.hasDisplayList()) {
+            // A tiny animated badge can dirty just the top edge of the dock. Replay
+            // the retained content into the full crop on that frame, without
+            // invalidating the source or scheduling another traversal.
+            if (isolateCrop && active && view.isDirty) geometry?.let(::record)
+            return
+        }
         bounds = value
         sourceLeft = location[0]; sourceTop = location[1]
         sourceWidth = view.width; sourceHeight = view.height
@@ -141,14 +151,17 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
         val width = right - left
         val height = bottom - top
         node.setPosition(0, 0, width, height)
-        val canvas = node.beginRecording(width, height)
+        geometry = ViewBackdropBounds(left, top, width, height).also(::record)
+    }
+
+    private fun record(crop: ViewBackdropBounds) {
+        val canvas = node.beginRecording(crop.width, crop.height)
         try {
             canvas.drawColor(Color.BLACK)
-            canvas.translate((sourceLeft - left - view.left).toFloat(),
-                (sourceTop - top - view.top).toFloat())
+            canvas.translate((sourceLeft - crop.left - sourceViewLeft).toFloat(),
+                (sourceTop - crop.top - sourceViewTop).toFloat())
             sourceNode?.let(canvas::drawRenderNode)
         } finally { node.endRecording() }
-        geometry = ViewBackdropBounds(left, top, width, height)
     }
 
     override fun onNavigationGlassChanged() {
@@ -199,7 +212,8 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
         internal fun retainedNode(source: View): RenderNode? =
             runCatching { field?.get(source) as? RenderNode }.getOrNull()
 
-        fun create(source: View, consumer: View, nativeTextureFrames: Boolean = false): NativeGpuBackdrop? {
+        fun create(source: View, consumer: View, nativeTextureFrames: Boolean = false,
+                   isolateCrop: Boolean = false): NativeGpuBackdrop? {
             if (source.isAttachedToWindow && !source.isHardwareAccelerated) return null
             var ancestor: View? = consumer
             while (ancestor != null) {
@@ -208,7 +222,7 @@ internal class NativeGpuBackdrop private constructor(sourceView: View, consumerV
             }
             val node = retainedNode(source) ?: return null
             android.util.Log.i("MyHyperModifier", "Retained GPU backdrop: ${source.javaClass.name}")
-            return NativeGpuBackdrop(source, consumer, node).also { if (nativeTextureFrames) frameConsumers.add(WeakReference(it)) }
+            return NativeGpuBackdrop(source, consumer, node, isolateCrop).also { if (nativeTextureFrames) frameConsumers.add(WeakReference(it)) }
         }
     }
 }
