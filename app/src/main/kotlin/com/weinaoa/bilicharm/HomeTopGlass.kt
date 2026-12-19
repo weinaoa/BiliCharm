@@ -513,13 +513,12 @@ internal class HomeTopGlass(private val activity: Activity) {
             colorFilter = PorterDuffColorFilter(if (dark) Color.WHITE else Color.rgb(47, 49, 54), PorterDuff.Mode.SRC_IN)
         }
         for (action in actions.filterIsInstance<ViewGroup>()) {
-            for (i in 0 until action.childCount) {
-                val icon = action.getChildAt(i)
-                if (icon is ImageView && icon.id != id("bili_badge_view") && icon.layerType == View.LAYER_TYPE_NONE) {
-                    icon.setLayerType(View.LAYER_TYPE_HARDWARE, ink)
-                    actionIcons.add(icon)
-                }
-            }
+            // Only the base glyph follows the toolbar foreground. The host swaps
+            // in full-color campaign artwork and animations on separate layers.
+            val icon = action.uniqueChild("icon") as? ImageView ?: continue
+            if (icon.layerType != View.LAYER_TYPE_NONE) continue
+            icon.setLayerType(View.LAYER_TYPE_HARDWARE, ink)
+            actionIcons.add(icon)
         }
     }
 
