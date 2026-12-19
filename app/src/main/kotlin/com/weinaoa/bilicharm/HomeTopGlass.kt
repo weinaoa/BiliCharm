@@ -180,20 +180,64 @@ internal class HomeTopGlass(private val activity: Activity) {
     /** A bold selection changes the widths of the native wrap-content tabs. Keep labels
      * anchored in row coordinates so the strip can still scroll and animate its indicator.
      * Writing cell widths triggers the host's equal-width layout on the next measure. */
-    private class TabSlots(private val first: TextView) {
+    private class TabSlots(private val first: TextView, private val surfaces: HomeGlassSurfaces) {
         private class Slot(val cell: ViewGroup, val title: TextView) {
             val text = title.text.toString()
             val originalX = title.translationX
             val anchor = center()
             var appliedX = originalX
+            private var tint: Int? = null
+            private val background = Binding(cell, false, null)
+            private val foreground = cell.foreground?.takeIf { it.isStateful }
+
+            fun prepare() {
+                // Keep native hit testing but suppress its rectangular press drawable.
+                background.ensureGlass()
+                if (foreground != null) cell.foreground = null
+            }
+
+            fun restore() {
+                color(null)
+                if (title.translationX == appliedX) title.translationX = originalX
+                background.restore()
+                if (foreground != null && cell.foreground == null) cell.foreground = foreground
+            }
+
+            // Preserve the native ColorStateList and its animation. Only filter the
+            // label, so the channel badges retain their original colors.
+            fun color(value: Int?) {
+                if (value == tint) return
+                if (tint == null && title.layerType != View.LAYER_TYPE_NONE) return
+                if (value == null) {
+                    if (title.layerType == View.LAYER_TYPE_HARDWARE) title.setLayerType(View.LAYER_TYPE_NONE, null)
+                } else {
+                    val paint = Paint().apply { colorFilter = PorterDuffColorFilter(value, PorterDuff.Mode.SRC_IN) }
+                    title.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+                }
+                tint = value
+            }
 
             fun center() = cell.left + (title.left + title.right) * .5f
         }
 
         private val slots = mutableListOf<Slot>()
+        private var cells = emptyList<IntRange>()
         private var warned = false
 
-        fun align() {
+        private var normalInk: Int? = null
+        private var selectedInk = Color.WHITE
+        private var progress = -1f
+        private var pageOrigin: Int? = null
+        private val tint: (Float) -> Unit = { position ->
+            progress = position
+            slots.forEachIndexed { index, slot ->
+                val coverage = ((.65f - kotlin.math.abs(position - index)) / .3f).coerceIn(0f, 1f)
+                val base = normalInk ?: slot.title.textColors.defaultColor
+                slot.color(androidx.core.graphics.ColorUtils.blendARGB(base, selectedInk, coverage))
+            }
+        }
+
+        fun align(accent: Int, normal: Int?, end: Int, pager: ViewGroup?) {
             val row = first.parent?.parent as? LinearLayout ?: return
             if (row.isLayoutRequested) return
             if (slots.size != row.childCount || slots.indices.any { i ->
@@ -216,7 +260,35 @@ internal class HomeTopGlass(private val activity: Activity) {
                     warned = true
                     return
                 }
+                slots.forEach { it.prepare() }
+                // Match the first label's leading inset on both sides. The glass
+                // layer subtracts the same 3dp gap horizontally and vertically.
+                val inset = minOf(slots.first().title.left,
+                    slots.last().cell.width - slots.last().title.right).coerceAtLeast(0)
+                cells = slots.map { slot ->
+                    val x = slot.cell.left
+                    (x + slot.title.left - inset)..(x + slot.title.right + inset)
+                }
             }
+            val active = slots.indexOfFirst { it.cell.isSelected || it.title.isSelected }
+            val pressed = slots.indexOfFirst { it.cell.isPressed }
+            val target = if (pressed >= 0) pressed else active
+            // Follow fractional native page offsets during drags. At rest the host
+            // selection remains authoritative, including pagers with a different origin.
+            val scroll = pager?.takeIf { it.width > 0 && pressed < 0 && active >= 0 }?.let {
+                if (it.scrollX % it.width == 0) {
+                    // A tap can change active before the first scroll frame.
+                    // Keep the origin stable for the lifetime of these tab cells.
+                    if (pageOrigin == null) pageOrigin = active - it.scrollX / it.width
+                    null
+                } else {
+                    pageOrigin?.plus(it.scrollX.toFloat() / it.width)
+                }
+            }?.takeIf { it >= 0f && it <= slots.lastIndex && kotlin.math.abs(it - active) <= 1f }
+            selectedInk = if (Color.luminance(accent) > .5f) Color.BLACK else Color.WHITE
+            normalInk = normal
+            surfaces.selectChannel(cells, target, accent, row, end, scroll, tint)
+            tint(if (progress < 0f) active.toFloat() else progress)
             for (slot in slots) {
                 val title = slot.title
                 val shift = slot.anchor - slot.center()
@@ -230,17 +302,37 @@ internal class HomeTopGlass(private val activity: Activity) {
         }
 
         fun clear() {
-            for (slot in slots) {
-                if (slot.title.translationX == slot.appliedX) slot.title.translationX = slot.originalX
-            }
+            slots.forEach { it.restore() }
             slots.clear()
+            progress = -1f
+            pageOrigin = null
+            cells = emptyList()
         }
     }
 
     /** Preserve the host's own reveal animation and the native hit targets. */
     private class Channels(var views: Header, val surfaces: HomeGlassSurfaces) {
         private val row = views.tabs
-        private val slots = TabSlots(views.title)
+        private val slots = TabSlots(views.title, surfaces)
+        private val container = row.parent as ViewGroup
+        private val originalHeight = container.layoutParams.height
+        private val originalRowHeight = row.layoutParams.height
+        private val stripY = views.strip.translationY
+        private val toolsY = views.tools.translationY
+        private var appliedStripY = stripY
+        private var appliedToolsY = toolsY
+        private val targetHeight = (HomeGlassSurfaces.CHANNEL_ROW_DP * row.resources.displayMetrics.density).roundToInt()
+        val capsuleHeight = (HomeGlassSurfaces.CAPSULE_HEIGHT_DP * row.resources.displayMetrics.density).roundToInt()
+
+        init {
+            if (container.height in 1 until targetHeight) {
+                container.layoutParams = container.layoutParams.apply { height = targetHeight }
+            }
+            // Some versions give the backdrop a fixed height independent of tabs_layout.
+            if (row.height in 1 until targetHeight) {
+                row.layoutParams = row.layoutParams.apply { height = targetHeight }
+            }
+        }
         private val toolbar = views.toolbar
         private val originalLeft = toolbar.paddingLeft
         private val originalRight = toolbar.paddingRight
@@ -266,7 +358,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             avatarShift = required.coerceIn(-views.avatar.left, 0).toFloat()
             views.avatar.translationX = avatarOffset + avatarShift
             last.getLocationInWindow(at)
-            val edge = at[0] - x + last.width / 2f + minOf(last.width, last.height) * .42f
+            val edge = at[0] - x + last.width / 2f + capsuleHeight / 2f
             val right = (toolbar.paddingRight + edge.roundToInt() - (row.width - inset)).coerceIn(0, limit)
             if (left != toolbar.paddingLeft || right != toolbar.paddingRight) {
                 lastLeft = left
@@ -306,12 +398,12 @@ internal class HomeTopGlass(private val activity: Activity) {
             if (lens.scaleY != appliedScaleY) lens.scaleY = appliedScaleY
         }
 
-        fun align() {
+        fun align(accent: Int, normal: Int?) {
             val search = views.compactSearch
             val tools = views.tools
             if (search.width <= 0 || tools.width <= 0 || row.height <= 0) return
-            val gap = (row.height * .055f).toInt()
-            val diameter = row.height - 2 * gap
+            val diameter = minOf(row.height, capsuleHeight)
+            val gap = (row.height - diameter) / 2
             // Host interpolation can settle one pixel beyond the hidden endpoint.
             val reveal = (tools.width - search.left).coerceIn(0, search.width)
             val progress = when {
@@ -319,21 +411,28 @@ internal class HomeTopGlass(private val activity: Activity) {
                 reveal >= search.width - 1 -> 1f
                 else -> reveal.toFloat() / search.width
             }
+            // Balance the gap between the toolbar and the first feed card. Return
+            // to the native centre as the compact search button is revealed.
+            val offsetY = (gap * (1f - progress)).roundToInt()
+            val top = gap + offsetY
+            appliedStripY = stripY + (row.height - views.strip.height) * .5f - views.strip.top + offsetY
+            appliedToolsY = toolsY + (row.height - tools.height) * .5f - tools.top + offsetY
+            views.strip.translationY = appliedStripY
+            tools.translationY = appliedToolsY
             val right = row.width - inset
             val spacing = (row.height * .18f).toInt()
             val size = (diameter * progress).roundToInt()
             val end = right - size - (spacing * progress).roundToInt()
-            surfaces.add(inset, gap, end, row.height - gap)
+            surfaces.add(inset, top, end, top + diameter)
             // The search hit box is wider than the lens. Centre them together at full reveal.
             shift = -inset + (reveal - size) * .5f
             alignLens(progress, reveal)
             tools.translationX = toolsOffset + shift
             views.strip.translationX = stripOffset + indent
-            // Let the native end fade extend into the empty leading space of the menu
-            // hit box. The host already subtracts the revealed search width from the strip.
-            // As search separates, stop the fade before the menu glyph's leading edge.
-            val fadeAllowance = views.category.width * (.61f - .19f * progress)
-            val width = (tools.left + shift - indent + reveal + fadeAllowance).roundToInt()
+            // End the scroll range before the menu so the last selected capsule has
+            // room for its rounded edge. The host subtracts the revealed search width.
+            val textEnd = (tools.left + shift - indent + views.category.width * .42f).roundToInt()
+            val width = textEnd + reveal
             val params = views.strip.layoutParams
             if (width > diameter && params.width != width) {
                 params.width = width
@@ -342,23 +441,30 @@ internal class HomeTopGlass(private val activity: Activity) {
             }
             // The first pre-draw still has the wider native strip. Wait for our inset
             // before taking anchors, otherwise labels sit off-centre over the indicator.
-            if (views.strip.width == width) slots.align()
-            // During a pager fling the host scrolls text right to the rectangular strip
-            // edge. Keep glyphs inside the round cap and out from beneath the menu.
-            val textEnd = (tools.left + shift - indent + views.category.width * .42f).roundToInt()
-            stripClip.set(diameter / 4, gap, minOf(width, textEnd), row.height - gap)
+            if (views.strip.width == width) slots.align(accent, normal, textEnd + indent.toInt(), views.pager)
+            // The host paints its underline in the last few dp of the strip.
+            val textBottom = (views.strip.height + views.title.height) / 2 + 1
+            stripClip.set(diameter / 4, gap, minOf(width, textEnd), minOf(row.height - gap, textBottom))
             if (originalClip != null && !stripClip.intersect(originalClip)) stripClip.setEmpty()
             if (!views.strip.getClipBounds(currentClip) || currentClip != stripClip) {
                 views.strip.clipBounds = stripClip
             }
             if (size > 1) {
-                val top = (row.height - size) / 2
-                surfaces.add(right - size, top, right, top + size)
+                val searchTop = (row.height - size) / 2 + offsetY
+                surfaces.add(right - size, searchTop, right, searchTop + size)
             }
         }
 
         fun clear() {
             slots.clear()
+            if (container.layoutParams.height == targetHeight && originalHeight != targetHeight) {
+                container.layoutParams = container.layoutParams.apply { height = originalHeight }
+            }
+            if (row.layoutParams.height == targetHeight && originalRowHeight != targetHeight) {
+                row.layoutParams = row.layoutParams.apply { height = originalRowHeight }
+            }
+            if (views.strip.translationY == appliedStripY) views.strip.translationY = stripY
+            if (views.tools.translationY == appliedToolsY) views.tools.translationY = toolsY
             if (lens.translationX == appliedLensX) lens.translationX = originalLensX
             if (lens.scaleX == appliedScaleX) lens.scaleX = originalScaleX
             if (lens.scaleY == appliedScaleY) lens.scaleY = originalScaleY
@@ -503,6 +609,7 @@ internal class HomeTopGlass(private val activity: Activity) {
         foreground.add(view)
     }
 
+    private var channelAccent = Color.TRANSPARENT
     private var skinLight = false
     private var away = false
     private val actionButtons = mutableListOf<Binding>()
@@ -613,7 +720,7 @@ internal class HomeTopGlass(private val activity: Activity) {
                     val ink = Paint().apply {
                         colorFilter = PorterDuffColorFilter(if (dark) Color.WHITE else Color.rgb(47, 49, 54), PorterDuff.Mode.SRC_IN)
                     }
-                    tint(views.strip, ink)
+                    if (!glass) tint(views.strip, ink)
                     tint(views.tools, ink)
                 }
                 if (!glass && dark != lightText && mode != TopBackground.PARTIAL) tintActions(views.actions)
@@ -627,7 +734,7 @@ internal class HomeTopGlass(private val activity: Activity) {
                 upper.attach()
                 val lower = HomeGlassSurfaces(activity, views.tabs, backdrop?.node, dark)
                 channelSurfaces = lower
-                lower.attach()
+                lower.attach(pager = views.pager)
                 fun bind(view: View, circle: Boolean, photo: View? = null) {
                     val binding = Binding(view, circle, photo)
                     buttons.add(binding)
@@ -646,6 +753,7 @@ internal class HomeTopGlass(private val activity: Activity) {
                 }
                 channels = Channels(views, lower)
             }
+            if (glass) channelAccent = FloatingBarColors.selected(activity, config)
             channels?.alignToolbar()
         } catch (e: Exception) {
             clear()
@@ -667,18 +775,20 @@ internal class HomeTopGlass(private val activity: Activity) {
             backdrop?.refresh()
             val upper = toolbarSurfaces ?: return
             val lower = channelSurfaces ?: return
-            upper.begin(backdrop?.origin, header?.toolbar)
+            val channels = channels ?: return
+            upper.begin(backdrop?.origin, views.toolbar)
             lower.begin(backdrop?.origin)
             for (button in buttons) {
                 button.ensureGlass()
-                upper.control(button.photo ?: button.view, button.circle && button.photo == null)
+                upper.control(button.photo ?: button.view, button.circle, channels.capsuleHeight)
             }
             for (button in actionButtons) {
                 button.ensureGlass()
-                upper.control(button.view, true)
+                upper.control(button.view, true, channels.capsuleHeight)
             }
             upper.commit()
-            channels?.align()
+            val normal = if (dark == skinLight) null else if (dark) Color.WHITE else Color.rgb(47, 49, 54)
+            channels.align(channelAccent, normal)
             lower.commit()
         } catch (failure: RuntimeException) {
             clear()
