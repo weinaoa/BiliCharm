@@ -7,6 +7,7 @@ import android.widget.FrameLayout
 class VideoCommentDock(activity: Activity, source: ViewGroup, destination: FrameLayout,
     targetKey: String=com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets.VIDEO) {
     private val dock=SoftDetailDock(activity,source,destination,false,targetKey)
+    internal fun bindCommentInput(next: ViewGroup) = dock.bindCommentInput(next)
     fun surface()=dock.surface
     internal fun layout(left: Int,right: Int,bottom: Int,parameters: SoftGlassParameters)=dock.layout(left,right,bottom,parameters)
     fun sampling(active: Boolean)=dock.sampling(active)

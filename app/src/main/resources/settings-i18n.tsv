@@ -722,3 +722,14 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 滑动收起 • 原生底栏	滑動收起 • 原生底欄	Scroll to hide • Native bar
 图标、入口与配色	圖示、入口與配色	Icons, tabs and colors
 玻璃底色不透明度	玻璃底色不透明度	Glass tint opacity
+材质 • 顶栏 • 悬浮底栏	材質 • 頂欄 • 懸浮底欄	Material • Top bar • Floating bottom bar
+总开关，关闭后使用纯色	總開關，關閉後使用純色	Master switch. Use solid colors when off
+首页悬浮顶栏，需 Android 13+	首頁懸浮頂欄，需 Android 13+	Floating home top bar. Requires Android 13+
+悬浮底栏，需 Android 13+	懸浮底欄，需 Android 13+	Floating bottom bar. Requires Android 13+
+直播后台播放使用系统媒体卡片	直播背景播放使用系統媒體卡片	Use the system media card for background live playback
+从媒体岛拖出视频或直播间链接；直播需开启系统媒体通知；需HyperOS 4	從媒體島拖出影片或直播間連結，直播需開啟系統媒體通知，需 HyperOS 4	Drag video or live links from the media island. Live links require system media notifications. Requires HyperOS 4
+长按上滑锁定倍速，再长按下滑恢复原始倍速	長按上滑鎖定倍速，再長按下滑恢復原始倍速	Hold and swipe up to lock speed. Hold and swipe down to restore the original speed
+在长按提示中显示当前倍数	在長按提示中顯示目前倍速	Show current speed in the long-press hint
+播放器中部位置上滑全屏，下滑退出；直播需禁止上下滑切房	在播放器中間上滑進入全螢幕，下滑退出，直播需停用上下滑切換直播間	Swipe up in the center to enter fullscreen and down to exit. Disable vertical room switching for live streams
+弹幕合并总开关	彈幕合併總開關	Danmaku merging master switch
+合并重复弹幕	合併重複彈幕	Merge duplicate danmaku

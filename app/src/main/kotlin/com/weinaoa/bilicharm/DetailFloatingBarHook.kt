@@ -10,7 +10,6 @@ import android.view.accessibility.*
 import java.util.*
 import java.util.function.Supplier
 import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets
-import androidx.core.view.isEmpty
 import androidx.core.view.size
 
 /**
@@ -77,7 +76,8 @@ class DetailFloatingBarHook {
     }
 
     @androidx.annotation.RequiresApi(33)
-    private inner class State {
+    // The Story sheet has its own DecorView and stays attached below the editor.
+    internal inner class State {
         lateinit var activity: Activity
 
         lateinit var decor: View
@@ -124,22 +124,41 @@ class DetailFloatingBarHook {
 
         @JvmField var originalClip: Boolean = false
 
-        constructor(activity: Activity) {
+        private val storyPager: View?
+        private val commentInputs: CommentInputs?
+        private val commentTransition = CommentDockTransition()
+
+        constructor(activity: Activity, root: View = activity.window.decorView, pager: View? = null) {
+            storyPager = pager
             this.activity = activity
             videoPager = activity.javaClass.name == UNITED_VIDEO || activity.javaClass.name == UNITED_PLAYLIST
-            decor = activity.getWindow().getDecorView()
+            decor = root
+            commentInputs = if (pager != null || videoPager) CommentInputs(activity, root, pager != null) else null
         }
 
         fun beforeDraw(): Boolean {
             if (!resumed) return true
-            var now: Long = SystemClock.uptimeMillis()
-            if (((overlay == null) || ((now - checked) >= 100))) {
+            val now = SystemClock.uptimeMillis()
+            val previous = overlay
+            if (overlay == null || now - checked >= 100 ||
+                (commentInputs != null && (commentInputs.current() !== bar || commentTransition.waiting))) {
                 update(true)
             }
             if (((overlay != null) && (bar != null))) {
                 // The overlay belongs to DecorView, outside the horizontally scrolling pager.
                 // Track its source on every draw, including cancelled and reverse drags.
-                if (videoPager) {
+                if (storyPager != null) {
+                    // The sheet can extend below the window. The pager starts
+                    // below its header, independent of list scroll and clipping.
+                    storyPager.getLocationInWindow(position)
+                    val top = position[1]
+                    decor.getLocationInWindow(position)
+                    val surface = overlay!!.surface()
+                    surface.translationY = storyDockOffset(top - position[1], decor.height, surface.height)
+                }
+                // Measure a new overlay once. Page changes reuse the existing surface.
+                if (video != null && overlay !== previous && !overlay!!.surface().isLaidOut) return false
+                if (videoPager && !commentTransition.waiting) {
                     bar!!.getLocationInWindow(position)
                     val left = position[0]
                     decor.getLocationInWindow(position)
@@ -183,8 +202,23 @@ class DetailFloatingBarHook {
                     overlay?.interactive(false)
                     return
                 }
-                val next = if (videoPager) findVideoDock(activity, decor) else findBar(activity, decor)
-                if ((next !== bar)) {
+                val next = when {
+                    commentInputs != null -> commentInputs.current()
+                    activity.javaClass.name == "com.bilibili.lib.ui.GeneralActivity" ->
+                        standaloneReplyInput(activity, decor) ?: findBar(activity, decor)
+                    else -> findBar(activity, decor)
+                }
+                if (commentInputs != null && video != null) {
+                    // The title and the input are mounted in separate traversals.
+                    // Keep the last frame, but never send a tap to the outgoing page.
+                    if (commentTransition.hold(checked, next != null, commentInputs.hasPage)) {
+                        overlay?.interactive(false)
+                        decor.postInvalidateOnAnimation()
+                        return
+                    }
+                    if (next != null && next !== bar) switchCommentPage(next)
+                }
+                if (next !== bar) {
                     restore()
                     bar = next
                 }
@@ -204,15 +238,11 @@ class DetailFloatingBarHook {
                         // Keep native controls intact until Compose publishes the actions.
                         return
                     }
-                    originalClip = source.clipToOutline
-                    originalElevation = source.elevation
                     originalSourceAlpha = source.alpha
-                    val layer = FloatingDockOverlay(activity)
+                    val layer = FloatingDockOverlay(activity, decor as ViewGroup)
                     overlay = layer
                     composeSource = !comment
-                    source.elevation = 0f
-                    source.clipToOutline = false
-                    presented.add(source)
+                    present(source)
                     val surface = if (comment) {
                         VideoCommentDock(activity, source, layer.content(), targetKey())
                             .also { video = it }.surface()
@@ -266,10 +296,37 @@ class DetailFloatingBarHook {
                 NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO
         }
 
+        private fun switchCommentPage(next: ViewGroup) {
+            val dock = checkNotNull(video)
+            val layer = checkNotNull(overlay)
+            contentExtension?.restore()
+            releasePresentation()
+            bar = next
+            present(next)
+            dock.bindCommentInput(next)
+            contentExtension = DetailContentExtension(activity, next, decor, dock.surface(), layer)
+        }
+
+        private fun present(source: ViewGroup) {
+            originalClip = source.clipToOutline
+            originalElevation = source.elevation
+            source.elevation = 0f
+            source.clipToOutline = false
+            presented.add(source)
+        }
+
+        private fun releasePresentation() {
+            val source = bar ?: return
+            presented.remove(source)
+            source.clipToOutline = originalClip
+            source.elevation = originalElevation
+        }
+
         fun stopCapture() { compact?.sampling(false); video?.sampling(false) }
 
         fun restore() {
             visibility.reset()
+            commentTransition.reset()
             stopCapture()
             if ((overlay == null)) {
                 bar = null
@@ -291,47 +348,105 @@ class DetailFloatingBarHook {
                 (video)!!.release()
                 video = null
             }
-            presented.remove(bar!!)
+            releasePresentation()
             composeSource = false
-            (bar)!!.setClipToOutline(originalClip)
-            (bar)!!.setElevation(originalElevation)
             (overlay)!!.release()
             overlay = null
             bar = null
         }
     }
 
+    /** The two comment pages can coexist. Resolve the foreground input before
+     * drawing, even while it is still sliding into the window. */
+    private class CommentInputs(private val activity: Activity, private val root: View, private val story: Boolean) {
+        private fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
+        private val primaryId = id(if (story) "story_comment_container" else "pager")
+        private val secondaryId = id(if (story) "story_secondary_comment_container" else "fl_tab_pager_container")
+        private val commentsId = id("comment_container")
+        private val titleId = id("cmt3_page_title_container")
+        private val listId = id("cmt3_recycler")
+        private val barId = id("cmt3_fake_input_bar_container")
+        private val inputId = id("input")
+        private val emotionId = id("emotion")
+        private val bounds = Rect()
+        private var primary: View? = null
+        private var secondary: View? = null
+        var hasPage = false
+            private set
+
+        private fun container(view: View?, id: Int): View? =
+            view?.takeIf { it.isAttachedToWindow && it.rootView === root } ?: root.findViewById<View>(id)
+
+        fun current(): ViewGroup? {
+            primary = container(primary, primaryId)
+            secondary = container(secondary, secondaryId)
+            val reply = if (story) secondary?.takeIf { it.findViewById<View>(titleId)?.isShown == true }
+                else replyContainer(secondary, titleId)
+            val inReply = reply != null
+            val page = reply ?: if (story) primary else primary?.findViewById<View>(commentsId)
+            // Follow horizontal swipes only while the main comments page intersects
+            // the window. Do not hold the dock over the introduction tab.
+            hasPage = page?.isShown == true && (story || inReply || page.getGlobalVisibleRect(bounds))
+            if (!story && !inReply && page == null) return findBar(activity, root)
+            if (!hasPage || page == null || page.findViewById<View>(listId) == null) return null
+            return verifiedInput(page, barId, inputId, emotionId)
+        }
+    }
+
     companion object {
         private val presented: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
 
-        // The reply sheet is a sibling of the pager. Both inputs remain attached and
-        // share IDs, so resolve the visible sheet before consulting the selected tab.
+        // A standalone dynamic reply slides in as another window. Its native
+        // input can already draw before the final visible bounds are available.
+        private fun standaloneReplyInput(activity: Activity, root: View): ViewGroup? {
+            fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
+            val title = root.findViewById<View>(id("cmt3_page_title_container")) ?: return null
+            val page = title.parent as? ViewGroup ?: return null
+            if (!title.isShown || page.findViewById<View>(id("cmt3_recycler")) == null) return null
+            return verifiedInput(page, id("cmt3_fake_input_bar_container"), id("input"), id("emotion"))
+        }
+
+        private fun verifiedInput(page: View, barId: Int, inputId: Int, emotionId: Int): ViewGroup? {
+            if (barId <= 0 || inputId <= 0 || emotionId <= 0) return null
+            val source = page.findViewById<View>(barId) as? ViewGroup ?: return null
+            return source.takeIf { it.isShown && it.isAttachedToWindow &&
+                it.findViewById<View>(inputId) != null && it.findViewById<View>(emotionId) != null }
+        }
+
+        // The player may put the reply inside the panel or add it next to
+        // the panel. Never search through the background pager for a title.
+        private fun replyContainer(panel: View?, titleId: Int): ViewGroup? {
+            if (panel !is ViewGroup || titleId <= 0) return null
+            val nested = panel.findViewById<View>(titleId)
+            if (nested?.isShown == true) return nested.parent as? ViewGroup
+            val parent = panel.parent as? ViewGroup ?: return null
+            var match: ViewGroup? = null
+            for (i in parent.indexOfChild(panel) + 1 until parent.childCount) {
+                val sibling = parent.getChildAt(i) as? ViewGroup ?: continue
+                if (!sibling.isShown) continue
+                for (j in 0 until sibling.childCount) {
+                    val child = sibling.getChildAt(j)
+                    if (child.id != titleId || !child.isShown) continue
+                    if (match != null) return null
+                    match = sibling
+                }
+            }
+            return match
+        }
+
         private fun replyPage(activity: Activity, root: View): ViewGroup? {
             fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
-            val panel = root.findViewById<View>(id("fl_tab_pager_container")) as? ViewGroup ?: return null
-            if (!panel.isShown || panel.isEmpty()) return null
-            val title = panel.findViewById<View>(id("cmt3_page_title_container")) ?: return null
-            val page = title.parent as? ViewGroup ?: return null
-            return page.takeIf { it.isShown && it.getGlobalVisibleRect(Rect()) &&
+            val panel = root.findViewById<View>(id("fl_tab_pager_container"))
+            val page = replyContainer(panel, id("cmt3_page_title_container")) ?: return null
+            return page.takeIf { it.getGlobalVisibleRect(Rect()) &&
                 it.findViewById<View>(id("cmt3_recycler")) != null }
         }
 
         private fun videoInput(activity: Activity, root: View, page: ViewGroup): ViewGroup? {
             fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
             val inputId = id("cmt3_fake_input_bar_container")
-            val source = page.findViewById<View>(inputId) as? ViewGroup ?: return null
-            if (source.findViewById<View>(id("input")) == null || source.findViewById<View>(id("emotion")) == null) return null
+            val source = verifiedInput(page, inputId, id("input"), id("emotion")) ?: return null
             return visibleBar(source, root, mutableSetOf(inputId), activity.resources.displayMetrics.density)
-        }
-
-        // currentItem still points to the introduction throughout a drag.
-        private fun findVideoDock(activity: Activity, root: View): ViewGroup? {
-            replyPage(activity, root)?.let { return videoInput(activity, root, it) }
-            fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
-            val pager = root.findViewById<View>(id("pager")) as? ViewGroup ?: return findBar(activity, root)
-            val page = pager.findViewById<View>(id("comment_container")) as? ViewGroup ?: return findBar(activity, root)
-            if (!page.isShown || !page.getGlobalVisibleRect(Rect())) return null
-            return videoInput(activity, root, page)
         }
 
         @JvmStatic fun findBar(activity: Activity, root: View): ViewGroup? {
@@ -339,6 +454,11 @@ class DetailFloatingBarHook {
                 return null
             }
             val activityName = activity.javaClass.name
+            if (activityName == STORY_ACTIVITY) {
+                val panel = activity.resources.externalIdentifier("story_comment", "id", activity.packageName)
+                if (root.findViewById<View>(panel)?.isShown != true) return null
+                return CommentInputs(activity, root, story = true).current()?.takeIf { it.getGlobalVisibleRect(Rect()) }
+            }
             if (activityName == UNITED_VIDEO || activityName == UNITED_PLAYLIST) {
                 replyPage(activity, root)?.let { return videoInput(activity, root, it) }
                 var pagerId: Int = activity.getResources().externalIdentifier("pager", "id", "tv.danmaku.bili")

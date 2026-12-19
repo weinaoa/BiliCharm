@@ -41,9 +41,18 @@ object SettingsPagesTest {
         fun depth(page: String): Int = if (page == "home") 1 else SettingsPages.parent(page)?.let { depth(it) + 1 } ?: 2
         check(pages.all { depth(it) <= 3 }) { "Feature parameters must not create fourth-level pages" }
         val controls = pages.flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }
+        val allFields = pages.flatMap { SettingsPages.groups(it) }.flatMap { it.fields }
+        check(allFields.size == allFields.distinctBy { it.key }.size)
+        check(allFields.toSet() == Config.FIELDS.toSet())
+        val speed = allFields.single { it.visibility == Config.Visibility.INTERNAL }
+        check(speed.key == "PLAYER_LONG_PRESS_SPEED" && SettingsPages.pageFor(speed) == "视频播放")
+        check(!SettingsPages.visible(speed, true, speed.key))
+        check(SettingsSearch.entries().none { it.field.key == speed.key })
+        check(Config(Config().values).values == Config().values)
         val fields = Config.FIELDS.filterNot { it.key == "PLAYER_LONG_PRESS_SPEED" }
         val schema = fields.map { it.key }
         check(controls.distinct() == controls && controls.toSet() == schema.toSet())
+        check(!SettingsPages.visible(speed, true, speed.key))
         check(SettingsSearch.entries().none { it.field.key == "PLAYER_LONG_PRESS_SPEED" })
         fields.forEach { field ->
             val page = SettingsPages.pageFor(field)

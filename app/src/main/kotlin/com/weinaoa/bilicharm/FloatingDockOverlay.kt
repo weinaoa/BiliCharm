@@ -7,8 +7,10 @@ import android.widget.FrameLayout
 
 /** HyperModifier's in-tree overlay: native content and retained glass share one frame. */
 @androidx.annotation.RequiresApi(33)
-class FloatingDockOverlay(private val activity: Activity) {
-    private val decor = activity.window.decorView as ViewGroup
+class FloatingDockOverlay(
+    private val activity: Activity,
+    private val decor: ViewGroup = activity.window.decorView as ViewGroup
+) {
     private var fraction = 0f
     private var requestedVisible = true
     private var requestedInteractive = true

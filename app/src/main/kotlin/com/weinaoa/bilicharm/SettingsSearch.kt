@@ -82,7 +82,7 @@ internal object SettingsSearch {
     }
 
     // The stored switch is edited through the speed picker and has no separate UI row.
-    fun entries(): List<Entry> = Config.FIELDS.filterNot { it.key == "PLAYER_LONG_PRESS_SPEED" }.map { field ->
+    fun entries(): List<Entry> = SettingsPages.visibleFields.map { field ->
         val page = SettingsPages.pageFor(field)
         Entry(field, page, SettingsPages.path(page), choices(field.key), keywords[field.key].orEmpty().split(' ').filter(String::isNotEmpty))
     } + listOf(
@@ -95,7 +95,7 @@ internal object SettingsSearch {
     )
 
     private fun page(title: String, help: String, extra: String, destination: String = title) = Entry(
-        Config.Field("PAGE_$title", "管理", title, false, 0, 0, help), destination, SettingsPages.path(destination),
+        Config.Field("PAGE_$title", title, false, 0, 0, help), destination, SettingsPages.path(destination),
         extra = extra.split(' '), navigation = true)
 
     private fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC)

@@ -7,7 +7,7 @@ object NavigationTransitionTest {
     @JvmStatic fun main(args: Array<String>) {
         val full = LayoutParams.MATCH_PARENT
         val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST)) {
+        for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY)) {
             check(videoDialogResizesForIme(owner, full, resize))
             check(videoDialogResizesForIme(owner, full, resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
             check(!videoDialogResizesForIme(owner, LayoutParams.WRAP_CONTENT, resize))

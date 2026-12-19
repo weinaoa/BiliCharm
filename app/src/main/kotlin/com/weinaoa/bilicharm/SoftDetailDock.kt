@@ -46,7 +46,7 @@ import com.kyant.shapes.Capsule
 import kotlin.math.roundToInt
 
 @androidx.annotation.RequiresApi(33)
-internal class SoftDetailDock(private val activity: Activity,private val source: View,
+internal class SoftDetailDock(private val activity: Activity,private var source: View,
     private val destination: FrameLayout,private val dynamic: Boolean,
     private val targetKey: String=if(dynamic) NavigationBarGeometryTargets.DYNAMIC else NavigationBarGeometryTargets.VIDEO,
     private val composeActions: (() -> List<SoftDetailAction>)? = null,
@@ -56,8 +56,16 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     val surface=View(activity).apply { alpha=0f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val compose=ComposeView(injectedComposeContext(activity))
     private val owner=InjectedViewTreeOwner()
-    private val originalAlpha=source.alpha
-    private val originalAccessibility=source.importantForAccessibility
+    private val decor = source.rootView
+    private class NativeState(view: View) {
+        val alpha = view.alpha
+        val accessibility = view.importantForAccessibility
+        fun restore(view: View) {
+            if (view.alpha == 0f) view.alpha = alpha
+            view.importantForAccessibility = accessibility
+        }
+    }
+    private val hidden = java.util.IdentityHashMap<View, NativeState>()
     private var scene by mutableStateOf<NativeGpuBackdrop?>(null)
     private var insets by mutableStateOf(NavigationHostInsets())
     private var backdropSource: View?=null
@@ -75,7 +83,7 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     private var released=false
     init {
         updateBackdrop()
-        activity.window.decorView.viewTreeObserver.addOnGlobalLayoutListener(backdropLayout)
+        decor.viewTreeObserver.addOnGlobalLayoutListener(backdropLayout)
         panel.addView(surface,FrameLayout.LayoutParams(-1,0,Gravity.BOTTOM))
         panel.addView(compose,FrameLayout.LayoutParams(-1,-1))
         destination.addView(panel,FrameLayout.LayoutParams(-1,-1))
@@ -84,10 +92,29 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
         compose.setParentCompositionContext(compose.createLifecycleAwareWindowRecomposer(lifecycle=owner.lifecycle))
         compose.setContent { Content() }
         refresh(true)
-        if (composeActions == null) {
-            source.alpha=0f;source.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
+        if (composeActions == null) hideSource()
         scene?.setActive(true)
+    }
+
+    private fun hideSource() {
+        hidden.getOrPut(source) { NativeState(source) }
+        source.alpha = 0f
+        source.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    // Video pages keep both inputs attached during the page animation. Keep the outgoing
+    // one hidden too, without replacing the ComposeView or the retained backdrop.
+    fun bindCommentInput(next: ViewGroup) {
+        check(!released && !dynamic && composeActions == null && next.rootView === decor)
+        hidden.entries.removeIf { (view, state) ->
+            val detached = !view.isAttachedToWindow || view.rootView !== decor
+            if (detached) state.restore(view)
+            detached
+        }
+        source = next
+        hideSource()
+        updateBackdrop()
+        refresh(true)
     }
     fun layout(left: Int,right: Int,bottom: Int,parameters: SoftGlassParameters) {
         insets=NavigationHostInsets(left,right,bottom)
@@ -105,7 +132,7 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     fun sampling(active: Boolean) { sampling=active;scene?.setActive(active && effects && !released) }
     private fun updateBackdrop() {
         if(released) return
-        val next=DetailBackdropSource.find(source,activity.window.decorView)
+        val next=DetailBackdropSource.find(source,decor)
         if(next===backdropSource) return
         scene?.dispose();backdropSource=next;scene=next?.let { NativeGpuBackdrop.create(it,compose) }
         scene?.setActive(sampling && effects)
@@ -243,12 +270,10 @@ internal class SoftDetailDock(private val activity: Activity,private val source:
     fun release() {
         if(released) return
         released=true
-        activity.window.decorView.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(backdropLayout)
+        decor.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(backdropLayout)
         scene?.dispose();scene=null;backdropSource=null;GlassTouchRegions.clear(compose)
         compose.disposeComposition();owner.dispose();destination.removeView(panel)
-        if (composeActions == null) {
-            if(source.alpha==0f) source.alpha=originalAlpha
-            source.importantForAccessibility=originalAccessibility
-        }
+        hidden.forEach { (view, state) -> state.restore(view) }
+        hidden.clear()
     }
 }

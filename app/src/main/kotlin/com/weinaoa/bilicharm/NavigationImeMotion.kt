@@ -11,7 +11,7 @@ import android.view.WindowManager.LayoutParams
 import android.widget.EditText
 
 internal fun videoDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
-    (owner == UNITED_VIDEO || owner == UNITED_PLAYLIST) && height == LayoutParams.MATCH_PARENT &&
+    (owner == UNITED_VIDEO || owner == UNITED_PLAYLIST || owner == STORY_ACTIVITY) && height == LayoutParams.MATCH_PARENT &&
         softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
 internal fun replyDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =

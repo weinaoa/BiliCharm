@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.*
 import android.util.TypedValue
 import android.view.*
+import androidx.core.graphics.drawable.toDrawable
 import java.lang.reflect.Field
 import java.util.*
 import java.util.function.Supplier
@@ -20,6 +21,7 @@ import java.util.function.Supplier
 internal class NavigationBarHook(
     private val settings: Supplier<Config>,
     private val composeDockOwnsInsets: (Activity) -> Boolean,
+    private val detailGlass: DetailFloatingBarHook?,
 ) {
 
     private val activities: MutableMap<Activity, State> = WeakHashMap()
@@ -245,7 +247,10 @@ internal class NavigationBarHook(
         private var observer: ViewTreeObserver? = null
 
         private val preDraw = ViewTreeObserver.OnPreDrawListener {
-            if (!update()) true
+            val changed = update()
+            val ready = Build.VERSION.SDK_INT < 33 || !visibility.started || storyDock?.beforeDraw() != false
+            if (!ready) false
+            else if (!changed) true
             else !dialogWindow && PlaybackDiagnostics.allowFrame(activity, changed = true)
         }
 
@@ -280,6 +285,11 @@ internal class NavigationBarHook(
         val messageInsets: MessageNavigationInsets?
         private val messageTouch = NavigationTouchSafety.Reservation()
         private var sheetInsets: BottomSheetNavigationInsets? = null
+        private var editorStrip: ColorDrawable? = null
+        private val editorLocation by lazy { IntArray(2) }
+        private var storyEditorSheet: State? = null
+        private var storySheet = false
+        private var storyDock: DetailFloatingBarHook.State? = null
         private var dialogWindow = false
         private var requireBottomWindow = false
         private val messageDialog: Boolean
@@ -314,6 +324,19 @@ internal class NavigationBarHook(
             window = target
             decor = window.getDecorView()
             dialogWindow = sheet != null
+            if (sheet != null && !requireBottom && a.javaClass.name == STORY_ACTIVITY) {
+                val pagerId = a.resources.externalIdentifier("story_bottom_pager", "id", a.packageName)
+                val pager = if (pagerId > 0) sheet.findViewById<View>(pagerId) else null
+                storySheet = pager != null
+                if (pager != null && Build.VERSION.SDK_INT >= 33 && settings.get()?.b("HOME_GLASS_BOTTOM_BAR") == true) {
+                    storyDock = detailGlass?.State(a, decor, pager)?.apply { resumed = true }
+                }
+            }
+            if (requireBottom && a.javaClass.name == STORY_ACTIVITY) {
+                storyEditorSheet = dialogs.values.singleOrNull {
+                    it.activity === a && it.storySheet && it.decor.isShown && it.applied
+                }
+            }
             requireBottomWindow = requireBottom
             this.messageDialog = messageDialog
             messageInsets = if (dialogWindow) null else MessageNavigationInsets.forActivity(a)
@@ -357,6 +380,7 @@ internal class NavigationBarHook(
         fun hide() {
             setPolling(false)
             visibility.started = false
+            if (Build.VERSION.SDK_INT >= 33) storyDock?.restore()
             if (!keepExitAppearance) restore()
         }
 
@@ -411,14 +435,17 @@ internal class NavigationBarHook(
                     replyDialogResizesForIme(activity.javaClass.name, attributes.height, attributes.softInputMode)) return false
                 // The video comment dialog relies on adjustResize. Extending it behind the
                 // navigation bar leaves its editor at the screen bottom under the IME.
-                if (imeVisible && atBottom && videoDialogResizesForIme(
+                if ((imeVisible || activity.javaClass.name == STORY_ACTIVITY) && atBottom && videoDialogResizesForIme(
                         activity.javaClass.name, attributes.height, attributes.softInputMode
                     )) return false
             }
-            val floating = !dialogWindow && Build.VERSION.SDK_INT >= 33 && config.b("HOME_GLASS_BOTTOM_BAR") &&
-                (HostHome.matches(activity) || detailInsets.floatingSurface(decor))
+            val floating = Build.VERSION.SDK_INT >= 33 && config.b("HOME_GLASS_BOTTOM_BAR") &&
+                (storyDock != null || (!dialogWindow && (HostHome.matches(activity) || detailInsets.floatingSurface(decor))))
+            // The resize editor is a separate window. Do not restore and re-extend
+            // either of the underlying Story windows during its IME animation.
+            val behindStoryEditor = storySheet || (storyInsets != null && !decor.hasWindowFocus())
             return visibility.needsNavigationInsets(config.b("NAVIGATION_EDGE_TO_EDGE"), floating) &&
-                !activity.isDestroyed && (!imeVisible || keyboard != null || hostOwnsMessageInsets) &&
+                !activity.isDestroyed && (!imeVisible || behindStoryEditor || keyboard != null || hostOwnsMessageInsets) &&
                 activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
                 !activity.isInPictureInPictureMode && !activity.isInMultiWindowMode &&
                 decor.systemUiVisibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION == 0
@@ -504,12 +531,70 @@ internal class NavigationBarHook(
             }
         }
 
+        // The Story editor outlives the IME. Paint its navigation strip to match
+        // the sheet. Resize the content, not the window: the latter would expose
+        // the dim layer under the gesture handle while the keyboard slides away.
+        private fun styleStoryEditor(): Boolean {
+            val sheet = storyEditorSheet ?: return false
+            val attrs = window.attributes
+            if (!sheet.applied || !sheet.decor.isShown || !visibility.started ||
+                attrs.width != WindowManager.LayoutParams.MATCH_PARENT ||
+                attrs.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM ||
+                !videoDialogResizesForIme(activity.javaClass.name, attrs.height, attrs.softInputMode)) return false
+            if (!applied) captureWindow()
+            if (Build.VERSION.SDK_INT >= 30) {
+                val nav = WindowInsets.Type.navigationBars()
+                val ime = WindowInsets.Type.ime()
+                // Setting fit types disables the implicit adjustResize projection.
+                val fit = attrs.fitInsetsTypes and (nav or ime).inv()
+                if (attrs.fitInsetsTypes != fit) {
+                    attrs.fitInsetsTypes = fit
+                    window.attributes = attrs
+                }
+            }
+            val draw = WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+            if (attrs.flags and FLAGS_MASK != draw) window.setFlags(draw, FLAGS_MASK)
+            val color = sheet.sheetInsets?.surfaceColor() ?: if (sheet.lightBackground()) Color.WHITE else Color.BLACK
+            // Android fades its navigation color view independently of the IME.
+            // Keep an opaque strip in the same frame as the editor instead.
+            val nativeColor = if (Build.VERSION.SDK_INT >= 30) Color.TRANSPARENT else color
+            if (window.navigationBarColor != nativeColor) window.navigationBarColor = nativeColor
+            if (Build.VERSION.SDK_INT >= 29 && window.isNavigationBarContrastEnforced)
+                window.isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT >= 30 && decor.isLaidOut) {
+                val strip = editorStrip ?: color.toDrawable().also {
+                    editorStrip = it
+                    decor.overlay.add(it)
+                }
+                if (strip.color != color) strip.color = color
+                strip.setBounds(0, decor.height - bottomInset, decor.width, decor.height)
+                val bounds = activity.windowManager.currentWindowMetrics.bounds
+                val root = decor.findViewById<View>(android.R.id.content)
+                if (root != null && root.isLaidOut) {
+                    root.getLocationOnScreen(editorLocation)
+                    val keyboard = decor.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+                    val safe = maxOf(keyboard, bottomInset)
+                    val overlap = editorLocation[1] + root.height - (bounds.bottom - safe)
+                    sheetInsets?.apply(overlap.coerceIn(0, safe))
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 28 && window.navigationBarDividerColor != Color.TRANSPARENT)
+                window.navigationBarDividerColor = Color.TRANSPARENT
+            val light = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            val ui = decor.systemUiVisibility
+            val layout = if (Build.VERSION.SDK_INT >= 30) ui or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION else ui
+            val target = if (Color.luminance(color) > .5) layout or light else layout and light.inv()
+            if (ui != target) decor.systemUiVisibility = target
+            return true
+        }
+
         fun update(): Boolean {
             if (changing || failed) return false
             changing = true
             try {
                 val insets = decor.rootWindowInsets
                 insets?.let(::captureInsets)
+                if (styleStoryEditor()) return false
                 if (!eligible()) {
                     restore()
                     return false
@@ -626,6 +711,8 @@ internal class NavigationBarHook(
             changing = true
             applied = false
             try {
+                editorStrip?.let { decor.overlay.remove(it) }
+                editorStrip = null
                 releasePageInsets()
                 sheetInsets?.restore()
                 window.navigationBarColor = originalColor
@@ -635,7 +722,8 @@ internal class NavigationBarHook(
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = contrast
                 if (Build.VERSION.SDK_INT >= 30) {
                     val attrs = window.attributes
-                    val bars = WindowInsets.Type.navigationBars()
+                    val bars = if (storyEditorSheet != null) WindowInsets.Type.navigationBars() or WindowInsets.Type.ime()
+                        else WindowInsets.Type.navigationBars()
                     attrs.fitInsetsTypes = (attrs.fitInsetsTypes and bars.inv()) or (originalFitTypes and bars)
                     window.attributes = attrs
                     window.insetsController?.setSystemBarsAppearance(originalAppearance,

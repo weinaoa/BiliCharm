@@ -170,8 +170,10 @@ class BiliCharmModule : XposedModule() {
         } catch (e: Throwable) {
             log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
+        val detailGlass = if (android.os.Build.VERSION.SDK_INT >= 33)
+            DetailFloatingBarHook { options.config } else null
         try {
-            NavigationBarHook(compatibility, opusBottomDock::handlesNavigation).install(application, dex)
+            NavigationBarHook(compatibility, opusBottomDock::handlesNavigation, detailGlass).install(application, dex)
         } catch (e: Throwable) {
             log(("NAVIGATION_EDGE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
@@ -184,7 +186,7 @@ class BiliCharmModule : XposedModule() {
         }
         try {
             if ((android.os.Build.VERSION.SDK_INT >= 33)) {
-                DetailFloatingBarHook(lambda@ { options.config }).install(application, dex)
+                detailGlass?.install(application, dex)
             }
         } catch (e: Throwable) {
             log(("DETAIL_FLOATING_UNSUPPORTED: " + e.javaClass.getSimpleName()))

@@ -557,8 +557,8 @@ class InAppSettings {
         if (section.equals("home")) {
             for ((title, entries) in SettingsPages.categories.groupBy { it.group }) {
                 startGroup(title)
-                SettingsPages.groups("home").filter { it.title == title }.flatMap { it.keys }.forEach { key ->
-                    val field = Config.FIELDS.single { it.key == key }
+                SettingsPages.groups("home").filter { it.title == title }.flatMap { it.visibleFields }.forEach { field ->
+                    val key = field.key
                     val entry = SettingsPages.Category(key, field.label, value(field), if (key == "APP_LANGUAGE") "language" else "appearance", title)
                     val row = SettingsNavigationRow(widgets, entry) { edit(field) }
                     addRow(row.view)
@@ -579,13 +579,13 @@ class InAppSettings {
                 note("请先返回开启“$name”，再调整具体设置。")
             }
             pageGroups.forEach { spec ->
-                val visibleKeys = spec.keys.filter { key ->
-                    EmbeddedModule.supports(key) &&
-                        SettingsPages.visible(Config.FIELDS.single { it.key == key }, config!!.b("ADVANCED_USER"), searchTarget)
+                val visibleFields = spec.visibleFields.filter { field ->
+                    EmbeddedModule.supports(field.key) &&
+                        SettingsPages.visible(field, config!!.b("ADVANCED_USER"), searchTarget)
                 }
-                if (visibleKeys.isNotEmpty() || spec.links.isNotEmpty()) {
+                if (visibleFields.isNotEmpty() || spec.links.isNotEmpty()) {
                     startGroup(spec.title)
-                    fields(*visibleKeys.toTypedArray())
+                    visibleFields.forEach(::field)
                     spec.links.forEach { link -> detailLink(spec.title, link) }
                 }
             }
@@ -619,13 +619,6 @@ class InAppSettings {
             guideRow("加载状态", BiliCharmModule.statusSummary)
             row("运行日志", "标记问题、复制或导出最近的运行日志", lambda@ { DiagnosticLogs.show(HostActions.activity(host), language) })
             return
-        }
-    }
-
-    private fun fields(vararg keys: String) {
-        for (key in keys) {
-
-            field(Config.FIELDS.stream().filter(lambda@ { f -> f.key().equals(key) }).findFirst().orElseThrow())
         }
     }
 
@@ -675,39 +668,39 @@ class InAppSettings {
     private fun disabled(f: Config.Field): Boolean {
         if (savingConfig != null) return true
         if (SettingsPages.requiredMaster(SettingsPages.pageFor(f))?.let { !config!!.b(it) } == true) return true
-        if (f.key() in CommentFilter.keys) return CommentFilter.disabled(config!!, f.key())
-        if (f.key() == SoftGlassParameters.KEY) return android.os.Build.VERSION.SDK_INT < 33 ||
+        if (f.key in CommentFilter.keys) return CommentFilter.disabled(config!!, f.key)
+        if (f.key == SoftGlassParameters.KEY) return android.os.Build.VERSION.SDK_INT < 33 ||
             !config!!.b("HOME_FLOATING_GLASS_EFFECTS")
-        if (f.key() == "STATUS_BAR_PROTECTION") return !config!!.b("IMMERSIVE_STATUS_BAR")
-        if (f.key() == "HOME_GLASS_ACTION_COLOR_MODE" || f.key() == "HOME_GLASS_ACTION_COLOR") {
-            return FloatingActionStyle.disabled(config!!, f.key())
+        if (f.key == "STATUS_BAR_PROTECTION") return !config!!.b("IMMERSIVE_STATUS_BAR")
+        if (f.key == "HOME_GLASS_ACTION_COLOR_MODE" || f.key == "HOME_GLASS_ACTION_COLOR") {
+            return FloatingActionStyle.disabled(config!!, f.key)
         }
-        return (((dependent(f) || (f.key().equals("HOME_BOTTOM_ITEMS") && !(config)!!.b("HOME_CUSTOM_BOTTOM_BAR"))) || (f.key().equals("HOME_GLASS_ITEMS") && !(config)!!.b("HOME_GLASS_CUSTOM_ITEMS"))) || (f.key().equals("HOME_GLASS_COLOR") && !(config)!!.s("HOME_GLASS_COLOR_MODE").equals("custom")))
+        return (((dependent(f) || (f.key.equals("HOME_BOTTOM_ITEMS") && !(config)!!.b("HOME_CUSTOM_BOTTOM_BAR"))) || (f.key.equals("HOME_GLASS_ITEMS") && !(config)!!.b("HOME_GLASS_CUSTOM_ITEMS"))) || (f.key.equals("HOME_GLASS_COLOR") && !(config)!!.s("HOME_GLASS_COLOR_MODE").equals("custom")))
     }
 
     private fun help(f: Config.Field): String {
-        if (f.key() == SoftGlassParameters.KEY) return when {
+        if (f.key == SoftGlassParameters.KEY) return when {
             android.os.Build.VERSION.SDK_INT < 33 -> "需要 Android 13 或更高版本"
             !config!!.b("HOME_FLOATING_GLASS_EFFECTS") -> "开启背景模糊与玻璃特效后可调节"
             else -> "固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿"
         }
-        if (f.key().equals("FULLSCREEN_GESTURE")) {
+        if (f.key.equals("FULLSCREEN_GESTURE")) {
             return ("视频与横屏直播：中部" + (if (config!!.b("FULLSCREEN_GESTURE_REVERSE")) "下滑全屏，上滑退出" else "上滑全屏，下滑退出") + "；直播需禁止上下滑切房")
         }
-        if ((f.key().equals("DANMU_MARK") || f.key().equals("MARK_STYLE"))) {
+        if ((f.key.equals("DANMU_MARK") || f.key.equals("MARK_STYLE"))) {
             return ("示例：" + Display.markExample(config!!))
         }
-        return f.help()
+        return f.help
     }
 
     private fun value(f: Config.Field): String {
-        if (f.key() in CommentFilterOptions.textKeys) return "${CommentFilterOptions.canonical(config!!.s(f.key())).lineSequence().count { it.isNotEmpty() }} 条"
-        if (f.key() in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES) && config!!.n(f.key()) < 0) return "关闭"
-        if (f.key() in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) return "超过 ${config!!.n(f.key())}"
-        if (f.key() == CommentFilterOptions.LEVEL) return if (config!!.n(f.key()) == 0) "不限" else "Lv${config!!.n(f.key())} 及以上"
-        if (f.key() == "PLAYER_LONG_PRESS_SPEED_VALUE") return PlayerSpeedPolicy.longPressLabel(PlayerSpeedPolicy.longPressSpeed(config!!))
-        var value: String = ((config)!!.values.get(f.key()))!!.toString()
-        return when (f.key()) {
+        if (f.key in CommentFilterOptions.textKeys) return "${CommentFilterOptions.canonical(config!!.s(f.key)).lineSequence().count { it.isNotEmpty() }} 条"
+        if (f.key in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES) && config!!.n(f.key) < 0) return "关闭"
+        if (f.key in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) return "超过 ${config!!.n(f.key)}"
+        if (f.key == CommentFilterOptions.LEVEL) return if (config!!.n(f.key) == 0) "不限" else "Lv${config!!.n(f.key)} 及以上"
+        if (f.key == "PLAYER_LONG_PRESS_SPEED_VALUE") return PlayerSpeedPolicy.longPressLabel(PlayerSpeedPolicy.longPressSpeed(config!!))
+        var value: String = ((config)!!.values.get(f.key))!!.toString()
+        return when (f.key) {
             TopBackground.KEY -> TopBackground.labels[TopBackground.modes.indexOf(value)]
             MinePageStyle.KEY -> MinePageStyle.label(value)
             SoftGlassParameters.KEY -> "调节与预览"
@@ -734,36 +727,36 @@ class InAppSettings {
             "HOME_GLASS_COLOR" -> value
             "HOME_GLASS_ACTION_COLOR_MODE" -> FloatingActionStyle.labels[FloatingActionStyle.modes.indexOf(value)]
             "HOME_GLASS_ACTION_COLOR" -> value
-            else -> (if (f.key().endsWith("_ITEMS")) "${BottomBarPolicy.displayedCount(value)} 项" else (if (f.value() is String) ((if (value.isEmpty()) "未设置" else "已设置")) else value))
+            else -> (if (f.key.endsWith("_ITEMS")) "${BottomBarPolicy.displayedCount(value)} 项" else (if (f.value is String) ((if (value.isEmpty()) "未设置" else "已设置")) else value))
         }
     }
 
     private fun fieldSummary(f: Config.Field): String =
-        if (f.value() is Boolean) help(f)
+        if (f.value is Boolean) help(f)
         else SettingsText.option(value(f), language)
 
     private fun field(f: Config.Field) {
         var box: LinearLayout = rowLayout()
-        rowLabels(box, f.label(), fieldSummary(f))
+        rowLabels(box, f.label, fieldSummary(f))
         var description: TextView = (((box.getChildAt(0) as LinearLayout)).getChildAt(1) as TextView)
-        if (f.value() is Boolean) {
-            var toggle: Switch = SettingsWidgets(context, dark, language).switch(f.label(), (config)!!.b(f.key()))
-            toggle.setContentDescription(tr(f.label()))
-            toggle.setChecked((config)!!.b(f.key()))
+        if (f.value is Boolean) {
+            var toggle: Switch = SettingsWidgets(context, dark, language).switch(f.label, (config)!!.b(f.key))
+            toggle.setContentDescription(tr(f.label))
+            toggle.setChecked((config)!!.b(f.key))
             var p: LinearLayout.LayoutParams = LinearLayout.LayoutParams(-2, -2)
             p.leftMargin = dp(16)
             box.addView(toggle, p)
             toggle.setOnCheckedChangeListener(lambda@ { v, on -> if (!bindingUpdates) {
-                    save(f.key(), on)
+                    save(f.key, on)
                 } })
             box.setOnClickListener(lambda@ { v -> if (!disabled(f)) {
                     toggle.setChecked(!toggle.isChecked())
                 } })
-            bindings.put(f.key(), lambda@ { var off: Boolean = disabled(f)
+            bindings.put(f.key, lambda@ { var off: Boolean = disabled(f)
                 box.setAlpha((if (off) .4F else 1F))
                 box.setEnabled(!off)
                 toggle.setEnabled(!off)
-                toggle.setChecked((config)!!.b(f.key()))
+                toggle.setChecked((config)!!.b(f.key))
                 description.setText(tr(help(f))) })
         } else {
             var arrow: TextView = label("›", 22, muted)
@@ -772,16 +765,16 @@ class InAppSettings {
             box.setOnClickListener(lambda@ { v -> if (!disabled(f)) {
                     edit(f)
                 } })
-            bindings.put(f.key(), lambda@ { var off: Boolean = disabled(f)
+            bindings.put(f.key, lambda@ { var off: Boolean = disabled(f)
                 box.setAlpha((if (off) .4F else 1F))
                 box.setEnabled(!off)
                 description.setText(fieldSummary(f)) })
         }
         addRow(box)
-        fieldRows[f.key()] = box
+        fieldRows[f.key] = box
         bindingUpdates = true
         try {
-            (bindings.get(f.key()))!!.run()
+            (bindings.get(f.key))!!.run()
         } finally {
             bindingUpdates = false
         }
@@ -821,7 +814,7 @@ class InAppSettings {
 
     private fun save(key: String, value: Any?) {
         try {
-            val definition: Config.Field? = Config.FIELDS.stream().filter(lambda@ { f -> f.key().equals(key) }).findFirst().orElse(null)
+            val definition: Config.Field? = Config.FIELDS.find { it.key == key }
             if (((definition != null) && disabled(definition))) {
                 return
             }
@@ -845,7 +838,7 @@ class InAppSettings {
     }
 
     private fun choices(f: Config.Field, values: Array<String>, labels: Array<String>) {
-        showEditor(SettingsDialogBuilder(context, language).setTitle(f.label()).setSingleChoiceItems(labels, values.asList().indexOf((config)!!.s(f.key())), lambda@ { d, i -> save(f.key(), values[i])
+        showEditor(SettingsDialogBuilder(context, language).setTitle(f.label).setSingleChoiceItems(labels, values.asList().indexOf((config)!!.s(f.key)), lambda@ { d, i -> save(f.key, values[i])
             d.dismiss() }).setNegativeButton("取消", null).create())
     }
 
@@ -855,91 +848,91 @@ class InAppSettings {
         }
         if (f.key == "IGNORED_UPDATE") { editIgnoredUpdate(); return }
         if (disabled(f)) return
-        if (f.key() == CommentFilterOptions.LEVEL) {
+        if (f.key == CommentFilterOptions.LEVEL) {
             showEditor(SettingsDialogBuilder(context, language).setTitle("最低保留等级")
-                .setSingleChoiceItems((0..6).map { if (it == 0) "不限等级" else "Lv$it 及以上" }.toTypedArray(), config!!.n(f.key())) { d, i -> save(f.key(), i); d.dismiss() }
+                .setSingleChoiceItems((0..6).map { if (it == 0) "不限等级" else "Lv$it 及以上" }.toTypedArray(), config!!.n(f.key)) { d, i -> save(f.key, i); d.dismiss() }
                 .setNegativeButton("取消", null).create())
             return
         }
-        if (f.key() in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) {
+        if (f.key in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) {
             editExemptionThreshold(f)
             return
         }
-        if (f.key() == TopBackground.KEY) {
+        if (f.key == TopBackground.KEY) {
             choices(f, TopBackground.modes.toTypedArray(), TopBackground.labels.toTypedArray())
             return
         }
-        if (f.key() == MinePageStyle.KEY) {
+        if (f.key == MinePageStyle.KEY) {
             choices(f, MinePageStyle.modes.toTypedArray(), MinePageStyle.labels.toTypedArray())
             return
         }
-        if (f.key() == "PLAYER_LONG_PRESS_SPEED_VALUE") {
+        if (f.key == "PLAYER_LONG_PRESS_SPEED_VALUE") {
             val current = PlayerSpeedPolicy.longPressSpeed(config!!)
             val values = PlayerSpeedPolicy.longPressChoices(current)
-            showEditor(SettingsDialogBuilder(context, language).setTitle(f.label()).setSingleChoiceItems(
+            showEditor(SettingsDialogBuilder(context, language).setTitle(f.label).setSingleChoiceItems(
                 values.map(PlayerSpeedPolicy::longPressLabel).toTypedArray(),
                 values.indexOf(current)
-            ) { dialog, index -> save(f.key(), values[index]); dialog.dismiss() }
+            ) { dialog, index -> save(f.key, values[index]); dialog.dismiss() }
                 .setNegativeButton("取消", null).create())
             return
         }
-        if (f.key() == SoftGlassParameters.KEY && Build.VERSION.SDK_INT >= 33) {
+        if (f.key == SoftGlassParameters.KEY && Build.VERSION.SDK_INT >= 33) {
             open(SOFT_GLASS_SETTINGS_PAGE)
             return
         }
         if (dependent(f)) {
             return
         }
-        if ((f.key().equals("HOME_BOTTOM_ITEMS") || f.key().equals("HOME_GLASS_ITEMS"))) {
+        if ((f.key.equals("HOME_BOTTOM_ITEMS") || f.key.equals("HOME_GLASS_ITEMS"))) {
             bottomItems(f)
             return
         }
-        if (f.key().equals("HOME_GLASS_ACTION")) {
+        if (f.key.equals("HOME_GLASS_ACTION")) {
             var values: Array<String> = BottomBarPolicy.actionKeys().toTypedArray()
             var labels: Array<String> = values.map { k -> if (k == "none") "关闭独立按钮" else BottomBarPolicy.name(k) }.toTypedArray()
-            var selected: Int = values.asList().indexOf((config)!!.s(f.key()))
-            showEditor(SettingsDialogBuilder(context, language).setTitle(f.label()).setSingleChoiceItems(labels, maxOf(0, selected), lambda@ { d, i -> save(f.key(), values[i])
+            var selected: Int = values.asList().indexOf((config)!!.s(f.key))
+            showEditor(SettingsDialogBuilder(context, language).setTitle(f.label).setSingleChoiceItems(labels, maxOf(0, selected), lambda@ { d, i -> save(f.key, values[i])
                 d.dismiss() }).setNegativeButton("取消", null).create())
             return
         }
-        if (f.key()=="HOME_GLASS_ICON_STYLE") {
+        if (f.key=="HOME_GLASS_ICON_STYLE") {
             choices(f,arrayOf("bilibili_default","bilibili","hypermodifier"),arrayOf("B 站默认图标","B 站当前图标（含装扮）","HyperModifier 图标"))
             return
         }
-        if (f.key().equals("HOME_GLASS_COLOR_MODE")) {
+        if (f.key.equals("HOME_GLASS_COLOR_MODE")) {
             choices(f, arrayOf("theme", "pink", "custom"), arrayOf("跟随装扮", "Bilibili 粉 · #FB7299", "自定义颜色"))
             return
         }
-        if (f.key() == "HOME_GLASS_ACTION_COLOR_MODE") {
+        if (f.key == "HOME_GLASS_ACTION_COLOR_MODE") {
             choices(f, FloatingActionStyle.modes.toTypedArray(), FloatingActionStyle.labels.toTypedArray())
             return
         }
-        if (f.key().equals("HOME_GLASS_COLOR") || f.key() == "HOME_GLASS_ACTION_COLOR") {
+        if (f.key.equals("HOME_GLASS_COLOR") || f.key == "HOME_GLASS_ACTION_COLOR") {
             colorPicker(f)
             return
         }
-        if (f.key().equals("APP_THEME")) {
+        if (f.key.equals("APP_THEME")) {
             choices(f, arrayOf("system", "light", "dark"), arrayOf("跟随系统", "浅色", "深色"))
             return
         }
-        if (f.key().equals("DANMU_MARK")) {
+        if (f.key.equals("DANMU_MARK")) {
             var marker: String = Display.mark(3, config!!)
             choices(f, arrayOf("prefix", "suffix", "off"), arrayOf((("前缀 — " + marker) + "这段好看"), ("后缀 — 这段好看" + marker), "关闭"))
             return
         }
-        if (f.key().equals("MARK_STYLE")) {
+        if (f.key.equals("MARK_STYLE")) {
             choices(f, arrayOf("x", "multiply", "square", "round", "subscript"), arrayOf("[x3]", "[×3]", "[3]", "(3)", "₍₃₎"))
             return
         }
         var input: EditText = EditText(context)
-        input.contentDescription = tr(f.label() + "输入")
-        input.setText(((config)!!.values.get(f.key()))!!.toString())
-        var number: Boolean = f.value() is Int
+        input.contentDescription = tr(f.label + "输入")
+        input.setText(((config)!!.values.get(f.key))!!.toString())
+        var number: Boolean = f.value is Int
         input.setInputType((if (number) (InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED) else (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)))
         if (!number) {
             input.setMinLines(3)
         }
-        if (f.key() in CommentFilterOptions.textKeys) {
+        if (f.key in CommentFilterOptions.textKeys) {
             input.maxLines = 8
             input.gravity = Gravity.TOP or Gravity.START
             input.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION
@@ -955,13 +948,13 @@ class InAppSettings {
             setPadding(dp(24), dp(4), dp(24), dp(8))
             addView(input, LinearLayout.LayoutParams(-1, -2))
         }
-        var editor: AlertDialog = SettingsDialogBuilder(context, language).setTitle(f.label()).setMessage(f.help()).setView(inputBox).setNegativeButton("取消", null).setPositiveButton("应用", null).create()
+        var editor: AlertDialog = SettingsDialogBuilder(context, language).setTitle(f.label).setMessage(f.help).setView(inputBox).setNegativeButton("取消", null).setPositiveButton("应用", null).create()
         editor.setOnShowListener(lambda@ { v -> editor.getButton(-1).setOnClickListener(lambda@ { w -> try {
                 var value: Any? = if (number) Integer.parseInt(input.text.toString())
-                    else if (f.key() in CommentFilterOptions.textKeys) CommentFilterOptions.canonical(input.text.toString())
+                    else if (f.key in CommentFilterOptions.textKeys) CommentFilterOptions.canonical(input.text.toString())
                     else input.text.toString()
-                (config)!!.with(f.key(), value)
-                save(f.key(), value)
+                (config)!!.with(f.key, value)
+                save(f.key, value)
                 editor.dismiss()
             } catch (e: Exception) {
                 input.setError(e.message?.let(::tr))
@@ -1078,10 +1071,10 @@ class InAppSettings {
         code.setSingleLine(true)
         code.setTextColor(ink)
         code.setHint("#RRGGBB")
-        code.setContentDescription(f.label() + "代码")
+        code.setContentDescription(f.label + "代码")
         content.addView(code)
         var hsv: FloatArray = FloatArray(3)
-        Color.colorToHSV(config!!.s(f.key()).toColorInt(), hsv)
+        Color.colorToHSV(config!!.s(f.key).toColorInt(), hsv)
         var writing: BooleanArray = booleanArrayOf(false)
         var sliders: Array<SeekBar?> = arrayOfNulls<SeekBar>(3)
         var paletteRef: Array<View?> = arrayOfNulls<View>(1)
@@ -1211,14 +1204,14 @@ class InAppSettings {
             }
         })
         update.run()
-        var editor: AlertDialog = SettingsDialogBuilder(context, language).setTitle(f.label()).setView(content).setNegativeButton("取消", null).setPositiveButton("确定", null).create()
+        var editor: AlertDialog = SettingsDialogBuilder(context, language).setTitle(f.label).setView(content).setNegativeButton("取消", null).setPositiveButton("确定", null).create()
         editor.setOnShowListener(lambda@ { v -> editor.getButton(-1).setOnClickListener(lambda@ { w -> var value: String = code.getText().toString().trim()
             if (!(value)!!.startsWith("#")) {
                 value = ("#" + value)
             }
             try {
-                (config)!!.with(f.key(), value)
-                save(f.key(), (value)!!.uppercase(java.util.Locale.ROOT))
+                (config)!!.with(f.key, value)
+                save(f.key, (value)!!.uppercase(java.util.Locale.ROOT))
                 editor.dismiss()
             } catch (e: Exception) {
                 code.setError(e.message?.let(::tr))
