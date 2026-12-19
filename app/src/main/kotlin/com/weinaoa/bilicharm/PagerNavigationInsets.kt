@@ -7,7 +7,7 @@ import java.util.IdentityHashMap
 
 /** Let each pager list scroll behind navigation; keep its final item safe. */
 internal class PagerNavigationInsets {
-    private class ListInset(val view: ViewGroup) {
+    internal class ListInset(val view: ViewGroup) {
         val state = DetailInsetState()
         val clip = view.clipToPadding
 

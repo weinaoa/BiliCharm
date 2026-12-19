@@ -343,7 +343,9 @@ internal class NavigationBarHook(
             if (!dialogWindow && a.javaClass.name == "com.bilibili.lib.ui.GeneralActivity") {
                 replyEditorId = a.resources.externalIdentifier("fake_input_layout", "id", a.packageName)
             }
-            sheetInsets = sheet?.let(::BottomSheetNavigationInsets)
+            sheetInsets = sheet?.let {
+                BottomSheetNavigationInsets(it, !requireBottom && !storySheet && a.javaClass.name == STORY_ACTIVITY)
+            }
             mainInsets = MainNavigationInsets(a)
             composeHomeInsets = ComposeHomeNavigation(a)
             settingsInsets = SettingsNavigationInsets(a)
