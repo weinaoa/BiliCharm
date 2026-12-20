@@ -26,19 +26,26 @@ internal class BilibiliDefaultIcons(private val host: Activity) {
     private val snapshots=NativeTabIconSnapshotter(host.resources,includeMonochrome=false)
     private val handler=Handler(Looper.getMainLooper())
     private var released=false
-    fun snapshot(key: String,selected: Boolean,urls: BilibiliDefaultIconUrls?): NativeTabIconPair? {
-        if(released)return null
-        var entry=entries[key]
-        if(entry==null || entry.urls!=urls) {
-            entry?.requests?.toList()?.forEach(::close)
-            val view=create(key) ?: return null
-            entry=Entry(urls,view);entries[key]=entry
-            if(urls!=null) {
-                load(key,entry,urls.unselected,false)
-                load(key,entry,urls.selected,true)
-            }
+    // Start decoding when binding the host models, before Compose takes its first snapshot.
+    fun prepare(item: SoftDockItem) {
+        val key = item.key
+        if (released || key == "publish" || key == "search") return
+        val urls = item.defaultIconUrls
+        val previous = entries[key]
+        if (previous != null && previous.urls == urls) return
+        val view = create(key) ?: return
+        previous?.requests?.toList()?.forEach(::close)
+        val entry = Entry(urls, view)
+        entries[key] = entry
+        if (urls != null) {
+            load(key, entry, urls.unselected, false)
+            load(key, entry, urls.selected, true)
         }
-        return snapshots.snapshot(entry.view,entry.view,selected)
+    }
+
+    fun snapshot(key: String, selected: Boolean): NativeTabIconPair? {
+        val view = entries[key]?.view ?: return null
+        return snapshots.snapshot(view, view, selected)
     }
     fun release() {
         released=true

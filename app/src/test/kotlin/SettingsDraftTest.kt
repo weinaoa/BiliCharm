@@ -79,6 +79,20 @@ class SettingsDraftTest {
             check(!immediate.update(0, true, false), "startup cover still hides immediate dock")
             check(immediate.update(1, false, false), "first clear frame has no half second delay")
             check((!immediate.update(2, false, true) && immediate.update(3, false, false)), "return from another page restores immediately")
+            check(immediate.selectionReady(1, true), "known initial tab paints immediately")
+            check(immediate.allowFirstDraw(true) && immediate.allowFirstDraw(false), "ready dock never delays later draws")
+            val measure = HomeStartupGate(0)
+            check(!measure.allowFirstDraw(false) && measure.allowFirstDraw(true), "show as soon as the dock is drawable")
+            val stalled = HomeStartupGate(0)
+            check(!stalled.allowFirstDraw(false) && !stalled.allowFirstDraw(false) &&
+                stalled.allowFirstDraw(false) && stalled.allowFirstDraw(false), "unavailable material cannot block startup")
+            val pending = HomeStartupGate(0)
+            check(!pending.selectionReady(10, false), "unresolved native tab is not an unselected first frame")
+            check(pending.selectionReady(26, true), "first resolved tab can be any native page")
+            check(pending.selectionReady(27, false), "do not gate later navigation or hidden tabs")
+            val unsupported = HomeStartupGate(0)
+            check(!unsupported.selectionReady(10, false) && !unsupported.selectionReady(109, false) &&
+                unsupported.selectionReady(110, false), "unknown selection must not permanently hide the bar")
             System.out.println((("Draft, defaults and startup: " + checks) + " checks passed"))
         }
 

@@ -53,6 +53,8 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     private var navigationHeight = 54f
     private var fraction = 0f
     private var shown = false
+    private var materialReady = false
+    val waitingForFirstFrame get() = shown && (!root.isLaidOut || !materialReady)
     private var interactive = true
     private val root = object : FrameLayout(activity) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -87,6 +89,10 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     }
     fun bind(items: List<SoftDockItem>, action: SoftDockItem?, dark: Boolean, config: Config) {
         SoftGlassRuntime.update(config)
+        if (config.s("HOME_GLASS_ICON_STYLE") == "bilibili_default") {
+            items.forEach(defaultIcons::prepare)
+            action?.let(defaultIcons::prepare)
+        }
         state=RenderState(items,action,dark,config)
     }
     fun collapse(value: Float) { fraction=value.coerceIn(0f,1f); sync() }
@@ -118,6 +124,12 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         GlassTouchRegions.publishLocal(compose,key,Rect(at.x.roundToInt()+left,at.y.roundToInt(),
             at.x.roundToInt()+right,(at.y+c.size.height).roundToInt()))
     }
+    // The bundled and downloaded drawings can have different optical bounds.
+    // Adopt late artwork at the next real tab change, never mid-selection.
+    @Composable private fun defaultPair(item: SoftDockItem) = remember(item.key, item.selected) {
+        defaultIcons.snapshot(item.key, item.selected)
+    }
+
     @Composable private fun Content() {
         val current=state
         if(current.items.isEmpty()) return
@@ -134,7 +146,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
             val painter=rememberVectorPainter(icon(item.key))
             val pair=when {
                 item.key=="publish" -> null
-                style=="bilibili_default" -> defaultIcons.snapshot(item.key,item.selected,item.defaultIconUrls)
+                style=="bilibili_default" -> defaultPair(item)
                 style=="bilibili" -> item.nativeSource?.let { nativeIcons.snapshot(it,item.nativeIcon,item.selected) }
                 else -> null
             }
@@ -149,7 +161,8 @@ internal class HyperHomeOverlay(private val activity: Activity) {
                 badge=if(item.badge?.visibility==View.VISIBLE) "" else null,enabled=item.enabled)
         }
         HyperModifierNavigationHost(current.dark,current.config.b("HOME_FLOATING_GLASS_EFFECTS"),
-            NavigationBarGeometryTargets.HOME,NavigationHostInsets(bottom=safe),scene) { backdrop,bounds,height ->
+            NavigationBarGeometryTargets.HOME,NavigationHostInsets(bottom=safe),scene,
+            onDrawable = { materialReady = true }) { backdrop,bounds,height ->
             val action=current.action
             val choose:(MiuixFloatingTabItem)->Unit={ tab -> state.items.firstOrNull { it.key==tab.key }?.click?.invoke() }
             if(action==null) {
@@ -171,7 +184,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
                         size=height,backdrop=backdrop) {
                         val pair=when {
                             action.key=="publish" || action.key=="search" -> null
-                            style=="bilibili_default" -> defaultIcons.snapshot(action.key,action.selected,action.defaultIconUrls)
+                            style=="bilibili_default" -> defaultPair(action)
                             style=="bilibili" -> action.nativeSource?.let { nativeIcons.snapshot(it,action.nativeIcon,action.selected) }
                             else -> null
                         }

@@ -32,6 +32,7 @@ internal data class NavigationHostInsets(val left: Int=0,val right: Int=0,val bo
 @Composable
 internal fun HyperModifierNavigationHost(
     dark: Boolean,effects: Boolean,targetKey: String,insets: NavigationHostInsets,scene: NativeGpuBackdrop?,
+    onDrawable: (() -> Unit)? = null,
     content: @Composable BoxScope.(LayerBackdrop?,Modifier,Dp)->Unit,
 ) {
     val materialColors=remember(dark) { MhmPresetColors.material(dark) }
@@ -79,6 +80,7 @@ internal fun HyperModifierNavigationHost(
                 // Capture the same snapshot as the material, not a newer draw-time value.
                 val target = nativeBounds
                 val measuringGlass = resolved.textureBlurEnabled && scene != null && target == null
+                if (!measuringGlass && onDrawable != null) SideEffect(onDrawable)
                 val host = if (measuringGlass) Modifier.drawWithContent { } else Modifier
                 Box(host.fillMaxWidth()
                     .padding(start=maxOf(16.dp,with(density) { insets.left.toDp() }),

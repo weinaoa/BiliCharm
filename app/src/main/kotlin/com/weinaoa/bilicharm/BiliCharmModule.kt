@@ -109,10 +109,19 @@ class BiliCharmModule : XposedModule() {
         val dex = runCatching { HostDex(context, moduleApplicationInfo.sourceDir) }
             .onFailure { log("DEX_INIT_UNAVAILABLE: $it") }.getOrNull() ?: return
         val cached = dex.ready(options.config.b("PLAYER_LONG_PRESS_SPEED_LOCK"))
+        // Start observing the launcher before an index rebuild can miss its first frame.
+        val earlyHome = if (!cached && android.os.Build.VERSION.SDK_INT >= 33 &&
+            HostSettings.isMainProcess() && options.config.b("HOME_GLASS_BOTTOM_BAR")) {
+            runCatching {
+                val intent = application.packageManager.getLaunchIntentForPackage(application.packageName)
+                val info = intent?.resolveActivityInfo(application.packageManager, 0) ?: return@runCatching null
+                HomeGlassHook { options.config }.also { it.install(application, info.targetActivity ?: info.name) }
+            }.onFailure { log("HOME_GLASS_EARLY_UNAVAILABLE: $it") }.getOrNull()
+        } else null
         fun attach() {
             val begin = android.os.SystemClock.elapsedRealtime()
             try {
-                dex.use { installApplication(application, context, it) }
+                dex.use { installApplication(application, context, it, earlyHome) }
             } catch (error: Throwable) {
                 log("HOOK_INSTALL_FAILED: $error")
             } finally {
@@ -130,7 +139,7 @@ class BiliCharmModule : XposedModule() {
         DiagnosticLogs.record("HOOK_STARTUP", "cached=$cached elapsed=${android.os.SystemClock.elapsedRealtime() - started}ms")
     }
 
-    private fun installApplication(application: Application, context: Context, dex: HostDex) {
+    private fun installApplication(application: Application, context: Context, dex: HostDex, earlyHome: HomeGlassHook?) {
         HostHome.resolve(dex)
         try {
             BiliSettingsHook.install(dex)
@@ -178,7 +187,9 @@ class BiliCharmModule : XposedModule() {
         }
         try {
             if ((android.os.Build.VERSION.SDK_INT >= 33)) {
-                HomeGlassHook { options.config }.install(application, dex)
+                val home = earlyHome ?: HomeGlassHook { options.config }
+                home.resolve(dex)
+                if (earlyHome == null) home.install(application)
             }
         } catch (e: Throwable) {
             log(("HOME_GLASS_UNSUPPORTED: " + e.javaClass.getSimpleName()))

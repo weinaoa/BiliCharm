@@ -19,18 +19,24 @@ import androidx.core.view.isVisible
 internal class HomeGlassHook(private val settings: Supplier<Config>) {
     private val states = WeakHashMap<Activity, State>()
     private var forwarding = false
-    private var iconFields: IconFields? = null
+    @Volatile private var iconFields: IconFields? = null
+    private var launcher: String? = null
     private fun prepare(activity: Activity) {
-        if (!HostHome.matches(activity) || states.containsKey(activity)) return
+        if (states.containsKey(activity)) return
+        if (!HostHome.matches(activity) && (HostHome.activity != null || activity.javaClass.name != launcher)) return
         val state = State(activity); states[activity] = state
         state.decor.viewTreeObserver.addOnPreDrawListener(state.draw)
         state.decor.viewTreeObserver.addOnScrollChangedListener(state.scroll)
     }
-    fun install(application: Application, dex: HostDex) {
+    fun resolve(dex: HostDex) {
         runCatching { HomeComposeFeed.install(dex) }
             .onFailure { HookRuntime.log("HOME_COMPOSE_UNAVAILABLE: $it") }
         iconFields = runCatching { findIconFields(dex) }
             .onFailure { HookRuntime.log("HOME_TAB_ICONS_UNSUPPORTED: $it") }.getOrNull()
+    }
+
+    fun install(application: Application, launcher: String? = null) {
+        this.launcher = launcher
         Reflector.findAndHookMethod(ViewGroup::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
                 if (!forwarding && hidden.contains(p.thisObject)) p.setResult(false)
@@ -111,6 +117,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         private var updating = false
         private var checked = 0L
         private val startup = HomeStartupGate(0)
+        private var behindSplash = false
         private val padding = IdentityHashMap<ViewGroup, Safety>()
         private val margins = IdentityHashMap<View, Int>()
         val tick = object : Runnable {
@@ -121,10 +128,16 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             // Ownership and suppression must not wait for the 100ms tab/material refresh.
             // A bar may be inflated or have its alpha reset by the host between two ticks.
             val native = find(decor, "bottom_navigation") as? ViewGroup
-            if (resumed && (native !== bar || overlay == null || !eligible() || SystemClock.uptimeMillis() - checked > 100)) update()
+            if (resumed && (native !== bar || overlay == null || !eligible() ||
+                    (behindSplash && ready()) || SystemClock.uptimeMillis() - checked > 100)) update()
             if (resumed) header.align(settings.get())
             if (enabled()) bar?.takeIf { it in hidden }?.let { suppress(it) }
             if (resumed) bar?.let { overlay?.collapse(HomeBottomBarHook.collapseFraction(it)) }
+            val dock = overlay
+            if (resumed && !behindSplash && dock != null && !startup.allowFirstDraw(!dock.waitingForFirstFrame)) {
+                decor.postInvalidateOnAnimation()
+                return@OnPreDrawListener false
+            }
             true
         }
         private fun dp(v: Int) = (v * activity.resources.displayMetrics.density).toInt()
@@ -161,16 +174,25 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 }
                 view.getGlobalVisibleRect(Rect())
             }
-            return startup.update(SystemClock.uptimeMillis(), covered, !resumed) && decor.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true
+            return startup.update(SystemClock.uptimeMillis(), covered, !resumed)
         }
         fun update() {
             if (updating || !resumed) return
             updating = true; checked = SystemClock.uptimeMillis()
             try {
                 val config = settings.get(); SoftGlassRuntime.update(config)
+                val native = find(decor, "bottom_navigation") as? ViewGroup
+                if (!HostHome.matches(activity)) {
+                    // Before DexKit finishes, require both the launcher and the known native tab hierarchy.
+                    if (HostHome.activity != null || activity.javaClass.name != launcher ||
+                        native?.javaClass?.name != "com.bilibili.lib.homepage.widget.TabHost" ||
+                        find(native, "container") !is ViewGroup) {
+                        restore()
+                        return
+                    }
+                }
                 header.update(config)
                 if (!eligible()) { restore(); return }
-                val native = find(decor, "bottom_navigation") as? ViewGroup
                 if (native == null || !native.isShown) { restore(); return }
                 if (bar !== native) { restore(); bar = native }
                 // Retain the genuine properties while waiting for layout or the launch cover.
@@ -179,12 +201,20 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 val controls = find(native, "container") as? ViewGroup
                 if (controls == null || native.width == 0) { overlay?.visible(false); return }
                 val insets = decor.rootWindowInsets
-                if (!ready() || insets == null) { overlay?.visible(false); return }
-                val entries = read(native, controls, config)
+                if (insets == null || insets.isVisible(WindowInsets.Type.ime())) { overlay?.visible(false); return }
+                // Measure the same overlay under the launch cover. Only its visibility changes on exit.
+                behindSplash = !ready()
+                val entries = read(native, controls, config) ?: run {
+                    decor.postInvalidateOnAnimation()
+                    return
+                }
                 val actionKey = config.s("HOME_GLASS_ACTION")
                 val detached = if (actionKey == "search") searchAction else entries.firstOrNull { it.key == actionKey }
                 val tabs = entries.filter { it !== detached }
-                if (entries.count { it.key != "publish" } < 2 || tabs.none { it.key != "publish" }) { restore(); return }
+                if (entries.count { it.key != "publish" } < 2 || tabs.none { it.key != "publish" }) {
+                    if (behindSplash) overlay?.visible(false) else restore()
+                    return
+                }
                 if (overlay == null) {
                     overlay = HyperHomeOverlay(activity)
                 }
@@ -197,7 +227,9 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 overlay!!.bind(tabs, detached, dark, config)
                 overlay!!.layout(safe, recipe.lift, height)
                 overlay!!.collapse(HomeBottomBarHook.collapseFraction(native))
-                overlay!!.interactive(decor.hasWindowFocus()); overlay!!.visible(true)
+                overlay!!.interactive(!behindSplash && decor.hasWindowFocus())
+                overlay!!.visible(!behindSplash)
+                if (behindSplash) return
                 suppress(native)
                 extend(native, safe + ((height+4f+12f+recipe.lift)*activity.resources.displayMetrics.density).toInt())
             } catch (failure: Throwable) {
@@ -217,9 +249,10 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
 
         private val getters = Reflector.GetterCache()
 
-        private fun read(native: ViewGroup, controls: ViewGroup, config: Config): List<SoftDockItem> {
+        private fun read(native: ViewGroup, controls: ViewGroup, config: Config): List<SoftDockItem>? {
             val models = try { getters.read(native,"getTabs") as? List<*> } catch (_: Exception) { null }
             val selected = try { (getters.read(native,"getCurrentItem") as Number).toInt() } catch (_: Exception) { -1 }
+            val current = selected.takeIf { it in 0 until controls.childCount }
             val out = ArrayList<SoftDockItem>()
             for (i in 0 until minOf(controls.childCount, 8)) {
                 val source=controls.getChildAt(i)
@@ -235,7 +268,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 val icon = nativeIcon?.drawable ?: glyph
                 val defaultIcons = runCatching { model?.let { iconFields?.urls(it) } }.getOrNull()
                 out.add(SoftDockItem(key,name,icon,find(source,"bili_badge_view"),source.isEnabled,
-                    publish == null && (if (selected >= 0) selected == i else source.isSelected || label?.isSelected == true),
+                    publish == null && (if (current != null) current == i else source.isSelected || label?.isSelected == true),
                     source, nativeIcon,defaultIcons) {
                     if (!eligible() || !decor.hasWindowFocus()) return@SoftDockItem
                     forwarding=true
@@ -250,6 +283,9 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                     } finally { forwarding=false }
                 })
             }
+            // Resolve before customization: the active page may deliberately be hidden or detached.
+            if (config.s("HOME_GLASS_ICON_STYLE") == "bilibili_default" &&
+                !startup.selectionReady(SystemClock.uptimeMillis(), out.any { it.selected })) return null
             if (out.size >= 2) BottomBarPolicy.available=out.map { it.key }.toMutableList()
             if (!config.b("HOME_GLASS_CUSTOM_ITEMS")) return out
             val order=BottomBarPolicy.visible(config,true)
@@ -300,6 +336,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             while (iterator.hasNext()) { val entry=iterator.next(); if (entry.key !in seen) { entry.value.restore(); iterator.remove() } }
         }
         fun restore() {
+            behindSplash = false
             overlay?.release(); overlay=null
             bar?.let { if (hidden.remove(it)) { if (it.alpha == 0f) it.alpha=originalAlpha; it.importantForAccessibility=originalAccessibility } }
             bar=null
