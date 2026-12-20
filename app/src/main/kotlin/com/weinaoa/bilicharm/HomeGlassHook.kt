@@ -118,6 +118,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         private var checked = 0L
         private val startup = HomeStartupGate(0)
         private var behindSplash = false
+        private var deferredLabels = false
         private val padding = IdentityHashMap<ViewGroup, Safety>()
         private val margins = IdentityHashMap<View, Int>()
         val tick = object : Runnable {
@@ -125,6 +126,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         }
         val scroll = ViewTreeObserver.OnScrollChangedListener { burst() }
         val draw = ViewTreeObserver.OnPreDrawListener {
+            if (!decor.isShown) return@OnPreDrawListener true
             // Ownership and suppression must not wait for the 100ms tab/material refresh.
             // A bar may be inflated or have its alpha reset by the host between two ticks.
             val native = find(decor, "bottom_navigation") as? ViewGroup
@@ -133,6 +135,14 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             if (resumed) header.align(settings.get())
             if (enabled()) bar?.takeIf { it in hidden }?.let { suppress(it) }
             if (resumed) bar?.let { overlay?.collapse(HomeBottomBarHook.collapseFraction(it)) }
+            // The host can replace the labels during layout. Allow one pass for
+            // their measured anchors and text layers, never two consecutive holds.
+            val replaced = header.consumeLabelChange()
+            deferredLabels = resumed && replaced && !deferredLabels
+            if (deferredLabels) {
+                decor.postInvalidateOnAnimation()
+                return@OnPreDrawListener false
+            }
             val dock = overlay
             if (resumed && !behindSplash && dock != null && !startup.allowFirstDraw(!dock.waitingForFirstFrame)) {
                 decor.postInvalidateOnAnimation()
@@ -168,7 +178,8 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             return startup.update(SystemClock.uptimeMillis(), covered, !resumed)
         }
         fun update() {
-            if (updating || !resumed) return
+            // During unlock onResume may precede visibility of the retained window.
+            if (updating || !resumed || (decor.isAttachedToWindow && !decor.isShown)) return
             updating = true; checked = SystemClock.uptimeMillis()
             try {
                 val config = settings.get(); SoftGlassRuntime.update(config)

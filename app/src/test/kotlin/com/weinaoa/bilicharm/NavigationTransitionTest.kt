@@ -5,6 +5,17 @@ import android.view.WindowManager.LayoutParams
 
 object NavigationTransitionTest {
     @JvmStatic fun main(args: Array<String>) {
+        with(MessageNavigationInsets) {
+            for (prefix in listOf("", "/compose")) {
+                check(isMessageRoute("bilibili", "link", "$prefix/im_home"))
+                check(isMessageRoute("bilibili", "link", "$prefix/im_sessions/1"))
+                check(!isMessageRoute("bilibili", "link", "$prefix/im_home_extra"))
+            }
+            check(isMessageRoute("bilibili", "im", "/chat/personal/1"))
+            check(!isMessageRoute("bilibili", "link", "/compose/opus"))
+            check(!isMessageRoute("https", "im", "/chat/personal/1"))
+            check(!isMessageRoute(null, null, null))
+        }
         val full = LayoutParams.MATCH_PARENT
         val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY)) {

@@ -180,7 +180,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     /** A bold selection changes the widths of the native wrap-content tabs. Keep labels
      * anchored in row coordinates so the strip can still scroll and animate its indicator.
      * Writing cell widths triggers the host's equal-width layout on the next measure. */
-    private class TabSlots(private val first: TextView, private val surfaces: HomeGlassSurfaces) {
+    private class TabSlots(private val surfaces: HomeGlassSurfaces) {
         private class Slot(val cell: ViewGroup, val title: TextView) {
             val text = title.text.toString()
             val originalX = title.translationX
@@ -237,7 +237,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             }
         }
 
-        fun align(accent: Int, normal: Int?, end: Int, pager: ViewGroup?) {
+        fun align(first: TextView, accent: Int, normal: Int?, end: Int, pager: ViewGroup?) {
             val row = first.parent?.parent as? LinearLayout ?: return
             if (row.isLayoutRequested) return
             if (slots.size != row.childCount || slots.indices.any { i ->
@@ -313,7 +313,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     /** Preserve the host's own reveal animation and the native hit targets. */
     private class Channels(var views: Header, val surfaces: HomeGlassSurfaces) {
         private val row = views.tabs
-        private val slots = TabSlots(views.title, surfaces)
+        private val slots = TabSlots(surfaces)
         private val container = row.parent as ViewGroup
         private val originalHeight = container.layoutParams.height
         private val originalRowHeight = row.layoutParams.height
@@ -441,7 +441,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             }
             // The first pre-draw still has the wider native strip. Wait for our inset
             // before taking anchors, otherwise labels sit off-centre over the indicator.
-            if (views.strip.width == width) slots.align(accent, normal, textEnd + indent.toInt(), views.pager)
+            if (views.strip.width == width) slots.align(views.title, accent, normal, textEnd + indent.toInt(), views.pager)
             // The host paints its underline in the last few dp of the strip.
             val textBottom = (views.strip.height + views.title.height) / 2 + 1
             stripClip.set(diameter / 4, gap, minOf(width, textEnd), minOf(row.height - gap, textBottom))
@@ -615,6 +615,24 @@ internal class HomeTopGlass(private val activity: Activity) {
     private val actionButtons = mutableListOf<Binding>()
     private val actionIcons = mutableListOf<View>()
 
+    private val resizedArtwork = mutableListOf<Triple<View, Int, Int>>()
+
+    private fun fitActionArtwork(action: ViewGroup, avatar: View) {
+        // The centered campaign photo is independent of the glyph, animation and badge.
+        val image = action.uniqueChild("animator_icon") as? ImageView ?: return
+        if (action.uniqueChild("lottie_icon") !is ImageView || action.uniqueChild("svga_iv") !is ImageView) return
+        val params = image.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+        if (params.gravity != android.view.Gravity.CENTER || params.width != params.height || params.width <= 0) return
+        val density = image.resources.displayMetrics.density
+        val diameter = minOf(avatar.width, avatar.height, (HomeGlassSurfaces.CAPSULE_HEIGHT_DP * density).roundToInt())
+        val size = diameter - (2 * density).roundToInt()
+        if (size <= params.width) return
+        resizedArtwork.add(Triple(image, params.width, size))
+        params.width = size
+        params.height = size
+        image.layoutParams = params
+    }
+
     private fun tintActions(actions: List<View>) {
         val ink = Paint().apply {
             colorFilter = PorterDuffColorFilter(if (dark) Color.WHITE else Color.rgb(47, 49, 54), PorterDuff.Mode.SRC_IN)
@@ -632,16 +650,29 @@ internal class HomeTopGlass(private val activity: Activity) {
     private fun clearActions() {
         actionButtons.forEach { it.restore() }
         actionButtons.clear()
+        for ((image, original, applied) in resizedArtwork) {
+            val params = image.layoutParams ?: continue
+            if (params.width != applied || params.height != applied) continue
+            params.width = original
+            params.height = original
+            image.layoutParams = params
+        }
+        resizedArtwork.clear()
         for (icon in actionIcons) {
             if (icon.layerType == View.LAYER_TYPE_HARDWARE) icon.setLayerType(View.LAYER_TYPE_NONE, null)
         }
         actionIcons.clear()
     }
 
+    private var labelsReplaced = false
+
+    fun consumeLabelChange(): Boolean = labelsReplaced.also { labelsReplaced = false }
+
     private fun bindActions(views: Header) {
         clearActions()
         if (dark != skinLight) tintActions(views.actions)
         for (action in views.actions) {
+            if (action is ViewGroup) fitActionArtwork(action, views.photo)
             val binding = Binding(action, true, null)
             actionButtons.add(binding)
             binding.ensureGlass()
@@ -700,11 +731,12 @@ internal class HomeTopGlass(private val activity: Activity) {
             val theme = homeSurface()
             val night = Color.luminance(theme) < .45f
             val surface = theme
-            // The host replaces only the menu items when returning from another bottom tab.
-            // Rebind those controls without disposing either measured Compose surface.
-            if (glass && current != null && current.actions != views.actions &&
-                current.copy(actions = views.actions) == views && channels != null) {
-                bindActions(views)
+            // Unlock can rebuild the channel labels without replacing their strip.
+            // TabSlots checks each cell, so retain the feed insets and both glass layers.
+            if (glass && current != null && current != views && channels != null &&
+                current.copy(title = views.title, actions = views.actions) == views) {
+                if (current.title !== views.title) labelsReplaced = true
+                if (current.actions != views.actions) bindActions(views)
                 channels?.views = views
                 header = views
             }
@@ -763,12 +795,15 @@ internal class HomeTopGlass(private val activity: Activity) {
     }
 
     fun align(config: Config) {
-        val views = header ?: return
+        var views = header ?: return
         try {
             if (channels != null && hideWhileAway(views)) return
-            if (away) {
+            if (away || !views.title.isAttachedToWindow) {
                 update(config)
-                if (header == null || away) return
+                // Align the replacement labels in this pre-draw, before the host
+                // can paint them with its unadjusted skin and spacing.
+                views = header ?: return
+                if (away) return
             }
             cover?.setVisible(true)
             cover?.resize()
@@ -801,6 +836,7 @@ internal class HomeTopGlass(private val activity: Activity) {
         missingSince = 0L
         if (header == null) return
         away = false
+        labelsReplaced = false
         clearActions()
         for (binding in buttons) binding.restore()
         buttons.clear()

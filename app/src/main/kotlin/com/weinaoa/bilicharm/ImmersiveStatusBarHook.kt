@@ -40,6 +40,26 @@ class ImmersiveStatusBarHook {
     internal fun install(application: Application, dex: HostDex) {
         PlayerSpeedTipLayout.install(dex, Supplier { true })
         storyInsets.install(dex)
+        runCatching {
+            val trigger = dex.method("video collapsing toolbar scrim trigger") {
+                matcher {
+                    declaredClass("com.google.android.material.appbar.CollapsingToolbarLayout")
+                    name("getScrimVisibleHeightTrigger")
+                    paramCount(0)
+                    returnType("int")
+                }
+            }.getMethodInstance(dex.loader)
+            HookRuntime.hookMethod(trigger, object : MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    val layout = p.thisObject as? ViewGroup ?: return
+                    val state = decors[layout.rootView] ?: return
+                    if (state.scrimLayout !== layout || p.hasThrowable()) return
+                    val native = p.result as? Int ?: return
+                    val adjusted = videoScrimTrigger(native, state.scrimInset, layout.height)
+                    if (adjusted != native) p.setResult(adjusted)
+                }
+            })
+        }.onFailure { HookRuntime.log("VIDEO_SCRIM_TRIGGER_UNAVAILABLE: $it") }
         val livePage = runCatching { LiveRoomStatusLayout.resolve(dex) }
             .onFailure { HookRuntime.log("LIVE_STATUS_LAYOUT_UNAVAILABLE: $it") }.getOrNull()
         val chronos = livePage?.let {
@@ -146,6 +166,11 @@ class ImmersiveStatusBarHook {
         private val protection by lazy { StatusBarProtection(window) }
 
         private val topMenuId = id("nav_top_bar")
+        private val collapsingId = id("collapsing_toolbar")
+        var scrimLayout: ViewGroup? = null
+            private set
+        var scrimInset = 0
+            private set
         private val liveHeaderId = id("native_top_container")
 
 
@@ -377,6 +402,10 @@ class ImmersiveStatusBarHook {
             val saved = menus.getOrPut(menu) { MenuInset(params.topMargin) }
             if (params.topMargin != saved.applied) saved.original = params.topMargin
             saved.applied = saved.original + remainingTop(parent, parent.paddingTop)
+            if (videoDetails && collapsingId > 0 && parent.id == collapsingId) {
+                scrimLayout = parent
+                scrimInset = saved.applied - saved.original
+            }
             if (params.topMargin == saved.applied) return false
             params.topMargin = saved.applied
             menu.layoutParams = params
@@ -384,6 +413,8 @@ class ImmersiveStatusBarHook {
         }
 
         fun restoreMenus() {
+            scrimLayout = null
+            scrimInset = 0
             liveRoomPadding.release()
             liveLayout?.restore()
             restoreRoomGradient()
