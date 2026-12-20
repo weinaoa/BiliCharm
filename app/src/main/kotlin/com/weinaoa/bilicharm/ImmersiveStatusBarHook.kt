@@ -121,7 +121,7 @@ class ImmersiveStatusBarHook {
             }
 
             override fun onActivityStarted(a: Activity) { activities[a]?.takeIf { it.followsVisibility }?.activate() }
-            override fun onActivityStopped(a: Activity) { activities[a]?.takeIf { it.followsVisibility }?.deactivate() }
+            override fun onActivityStopped(a: Activity) { activities[a]?.takeIf { it.followsVisibility }?.stop() }
             override fun onActivityResumed(a: Activity) { activities[a]?.activate() }
             override fun onActivityPaused(a: Activity) { activities[a]?.takeUnless { it.followsVisibility }?.deactivate() }
 
@@ -199,6 +199,14 @@ class ImmersiveStatusBarHook {
             update()
             handler.removeCallbacks(tick)
             handler.postDelayed(tick, 1000L)
+        }
+
+        fun stop() {
+            if (active && live && activity.retainLiveLayoutOnStop()) {
+                handler.removeCallbacks(tick)
+                return
+            }
+            deactivate()
         }
 
         fun deactivate() {

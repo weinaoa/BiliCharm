@@ -152,7 +152,10 @@ internal class NavigationBarHook(
                 for (state in dialogs.values.toList()) {
                     if (state.activity === a) state.hide()
                 }
-                activities[a]?.hide()
+                activities[a]?.let { state ->
+                    if (state.applied && a.retainLiveLayoutOnStop()) state.setPolling(false)
+                    else state.hide()
+                }
             }
         })
         HookRuntime.log("[BiliCharm] NAVIGATION_EDGE_READY bottom insets preserved")

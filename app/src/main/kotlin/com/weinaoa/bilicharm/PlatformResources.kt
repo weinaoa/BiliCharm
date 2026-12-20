@@ -10,6 +10,14 @@ import android.view.Window
 import android.view.WindowManager
 import android.view.WindowInsets
 
+// A screen-off stop can keep the same live player surface. Releasing its insets
+// would enqueue a second, unshifted Chronos geometry while the host is asleep.
+internal fun Activity.retainLiveLayoutOnStop(): Boolean =
+    javaClass.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" &&
+        acceptsPortraitInsets() && !isChangingConfigurations &&
+        (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false ||
+            getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true)
+
 /** Resource IDs in the injected host and platform are resolved against the installed APKs. */
 @SuppressLint("DiscouragedApi")
 internal fun Resources.externalIdentifier(name: String, type: String, packageName: String): Int =
