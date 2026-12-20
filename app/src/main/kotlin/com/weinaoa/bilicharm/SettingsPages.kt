@@ -105,7 +105,8 @@ internal object SettingsPages {
         "直播" to listOf(
             section("直播交互",
                 toggle("LIVE_DISABLE_VERTICAL_SWIPE", "禁止上下滑切换直播间", "关闭滑动切房，保留弹幕列表滚动"),
-                toggle("LIVE_DISABLE_MORE_DRAWER", "禁止左滑打开更多直播", "禁止左滑入口，仍可点击打开更多直播")),
+                toggle("LIVE_DISABLE_MORE_DRAWER", "禁止左滑打开更多直播", "禁止左滑入口，仍可点击打开更多直播"),
+                toggle("LIVE_HIDE_CHAT_TOGGLE", "隐藏平板弹幕区开关", "全屏直播时隐藏右侧箭头，仍可点击原位置展开或收起弹幕区")),
             feature("粉丝勋章", "粉丝勋章设置", "点赞数量与点赞后刷新",
                 toggle("LIVE_MEDAL", "显示点亮勋章入口", "直播间顶部显示点赞入口"))
         ),

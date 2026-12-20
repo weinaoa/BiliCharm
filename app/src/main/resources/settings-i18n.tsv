@@ -97,6 +97,8 @@
 超级岛拖拽分享	超級島拖曳分享	Drag to share from HyperIsland
 在支持的小米系统上，从媒体岛拖出视频或直播间链接；直播需开启系统媒体通知	在支援的小米系統上，從媒體島拖出影片或直播間連結；直播需開啟系統媒體通知	On supported Xiaomi devices, drag a video or live room link from the media island. Live streams require system media notifications.
 直播后台播放使用系统媒体卡片，支持暂停和恢复	直播後臺播放使用系統媒體卡片，支援暫停和恢復	Use a system media card for background live playback, with pause and resume
+隐藏平板弹幕区开关	隱藏平板彈幕區開關	Hide the tablet live chat toggle
+全屏直播时隐藏右侧箭头，仍可点击原位置展开或收起弹幕区	全螢幕直播時隱藏右側箭頭，仍可點按原位置展開或收合彈幕區	Hide the arrow on the right in fullscreen live rooms. Tap the same spot to expand or collapse chat.
 禁止左滑打开更多直播	禁止左滑開啟更多直播	Disable the left-swipe live drawer
 只禁止左滑进入，仍可点击更多直播打开；保留列表滚动与关闭操作	只禁止左滑進入，仍可點選更多直播開啟；保留列表滾動與關閉操作	Disable swiping into More Live; its button, scrolling and close action remain available
 显示点亮勋章入口	顯示點亮勳章入口	Show the medal activation action

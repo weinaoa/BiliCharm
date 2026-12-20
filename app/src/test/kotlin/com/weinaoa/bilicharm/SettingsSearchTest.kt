@@ -6,6 +6,10 @@ object SettingsSearchTest {
         check(!Config().b("STATUS_BAR_PROTECTION"))
         check(Config().with("STATUS_BAR_PROTECTION", true).b("STATUS_BAR_PROTECTION"))
         check(SettingsSearch.find("渐变保护").any { it.field.key == "STATUS_BAR_PROTECTION" })
+        val chatToggle = "LIVE_HIDE_CHAT_TOGGLE"
+        check(!Config().b(chatToggle))
+        check(Config().with(chatToggle, true).b(chatToggle))
+        check(SettingsSearch.find("右侧箭头").any { it.field.key == chatToggle && it.page == "直播" })
         val entries = SettingsSearch.entries()
         val controls = SettingsPages.allPages().flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }
         check(entries.filterNot { it.navigation }.map { it.field.key }.toSet() == controls.toSet())

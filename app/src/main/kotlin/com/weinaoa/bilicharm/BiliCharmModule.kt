@@ -103,6 +103,9 @@ class BiliCharmModule : XposedModule() {
             log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
 
+        // The tablet handle uses host resources only. Observe direct room launches before indexing.
+        application.registerActivityLifecycleCallbacks(LiveChatToggleHook { options.config })
+
         // The very first launch can itself be a settings intent.
         runCatching { BiliSettingsHook.installRoute(application) }
             .onFailure { log("SETTINGS_ROUTE_UNSUPPORTED: $it") }
