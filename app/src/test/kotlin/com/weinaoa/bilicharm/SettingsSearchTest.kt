@@ -6,6 +6,7 @@ object SettingsSearchTest {
         check(!Config().b("STATUS_BAR_PROTECTION"))
         check(Config().with("STATUS_BAR_PROTECTION", true).b("STATUS_BAR_PROTECTION"))
         check(SettingsSearch.find("渐变保护").any { it.field.key == "STATUS_BAR_PROTECTION" })
+        check(SettingsSearch.find("跳过窗口全屏").any { it.field.key == "LIVE_TABLET_DIRECT_FULLSCREEN" && it.page == "直播" })
         check(!Config().b("LIVE_TABLET_LEVELS"))
         check(SettingsSearch.find("右侧音量").any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
         val chatToggle = "LIVE_HIDE_CHAT_TOGGLE"

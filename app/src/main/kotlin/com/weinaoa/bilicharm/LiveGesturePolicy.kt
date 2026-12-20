@@ -2,6 +2,9 @@
 package com.weinaoa.bilicharm
 
 internal object LiveGesturePolicy {
+    fun directFullscreen(config: Config, requested: String?, entering: Boolean) =
+        entering && requested == "HD_HALF_LAND" && config.b("LIVE_TABLET_DIRECT_FULLSCREEN")
+
     // Native live scroll codes: 5 = brightness, 6 = media volume.
     fun restoreTabletLevel(kind: Int, smallestWidthDp: Int, landscape: Boolean, mode: String?,
                            width: Int = 0, height: Int = 0) =

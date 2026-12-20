@@ -101,6 +101,34 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
         val living = vm.getMethod("isLiving")
         val touch = player.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java)
 
+        // Returning to the right pane changes local X while the finger is still down.
+        // The room's horizontal clear-screen handler must not reuse that same swipe.
+        val fullscreenTouches = WeakHashMap<Activity, Long>()
+        runCatching {
+            val clearTouch = dex.method("live room clear screen touch") {
+                searchPackages("com.bilibili.bililive.room")
+                matcher {
+                    name("onTouchEvent")
+                    paramTypes("android.view.MotionEvent")
+                    returnType("boolean")
+                    usingStrings("LiveRoomTouchEventDelegate", "checkShowTopicList event=")
+                }
+            }.getMethodInstance(loader)
+            check(android.view.ViewGroup::class.java.isAssignableFrom(clearTouch.declaringClass))
+            HookRuntime.hookMethod(clearTouch, object : MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) {
+                    if (fullscreenTouches.isEmpty()) return
+                    val event = p.args[0] as MotionEvent
+                    val host = (p.thisObject as View).context.activityOwner() ?: return
+                    if (event.actionMasked != MotionEvent.ACTION_DOWN && fullscreenTouches[host] == event.downTime) {
+                        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
+                            fullscreenTouches.remove(host)
+                        p.setResult(true)
+                    }
+                }
+            })
+        }.onFailure { HookRuntime.log("[BiliCharm] LIVE_CLEAR_TOUCH_UNSUPPORTED: $it") }
+
         // The zoom widget's native click requests landscape AND updates room state/analytics.
         // Merely changing the enum leaves the activity orientation unchanged.
         HookRuntime.hookMethod(zoomFactory, object : MethodHook() {
@@ -181,6 +209,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     val allowed = LiveGesturePolicy.allowed(config, width, height, mode, living.invoke(state) as Boolean, active, bounds.width(), bounds.height())
                     val full = mode == "LANDSCAPE"
                     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        fullscreenTouches.remove(activity)
                         val swipe = FullscreenSwipe()
                         gestures[view] = Gesture(swipe, room)
                         swipe.down(event.rawX - bounds.left, event.rawY - bounds.top, bounds.width().toFloat(), bounds.height().toFloat(), view.resources.displayMetrics.density,
@@ -201,6 +230,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     if (decision.target >= 0) {
                         trace(pending.swipe.diagnostic())
                         if (transitions.containsKey(activity)) return
+                        val downTime = event.downTime
                         val token = Any()
                         transitions[activity] = token
                         main.post {
@@ -213,6 +243,8 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                                     getHeight.invoke(native) as Int, currentMode, living.invoke(state) as Boolean,
                                     !locked(activity) && view.isAttachedToWindow && view.hasWindowFocus() && !activity.isFinishing && !activity.isDestroyed, currentBounds.width(), currentBounds.height())
                                 if (valid && (getRoom.invoke(state) as Number).toLong() == pending.room && (currentMode == "LANDSCAPE") == full) {
+                                    if (view.resources.configuration.smallestScreenWidthDp >= 600)
+                                        fullscreenTouches[activity] = downTime
                                     if (decision.target == 1) {
                                         val button = nativeFullscreenButtons[activity]?.get()
                                         if (button?.isAttachedToWindow == true && button.isEnabled) requested = button.performClick()
@@ -227,7 +259,12 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                                     }
                                 }
                             } catch (e: Throwable) { requested = false; failure(e) }
-                            finally { if (!requested) transitions.remove(activity) }
+                            finally {
+                                if (!requested) {
+                                    transitions.remove(activity)
+                                    fullscreenTouches.remove(activity)
+                                }
+                            }
                         }
                     }
                 } catch (e: Throwable) { gestures.remove(view); failure(e) }

@@ -265,6 +265,8 @@ class BiliCharmModule : XposedModule() {
             log(("GESTURE_UNSUPPORTED: " + e))
         }
         background.execute { reportRuntime(context) }
+        runCatching { LiveDirectFullscreenHook.install(dex) { options.config } }
+            .onFailure { log("LIVE_DIRECT_FULLSCREEN_UNSUPPORTED: $it") }
         runCatching { LiveTabletLevelHook.install(dex) { options.config } }
             .onFailure { log("LIVE_TABLET_LEVEL_UNSUPPORTED: $it") }
         try {
