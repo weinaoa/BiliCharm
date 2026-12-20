@@ -2,6 +2,24 @@
 package com.weinaoa.bilicharm
 
 internal object LiveGesturePolicy {
+    // Native live scroll codes: 5 = brightness, 6 = media volume.
+    fun restoreTabletLevel(kind: Int, smallestWidthDp: Int, landscape: Boolean, mode: String?,
+                           width: Int = 0, height: Int = 0) =
+        kind in 5..6 && smallestWidthDp >= 600 && when (mode) {
+            "HD_HALF_LAND", "LANDSCAPE" -> landscape
+            "VERTICAL_FULLSCREEN" -> width > height && height > 0
+            else -> false
+        }
+
+    fun levelSide(x: Float, y: Float, width: Int, height: Int): Int {
+        if (width <= height || height <= 0 || y !in height * .1f..height * .95f) return 0
+        return when {
+            x >= width * .01f && x < width / 3f -> 5
+            x > width * 2f / 3f && x <= width * .95f -> 6
+            else -> 0
+        }
+    }
+
     fun blockRoomSwipe(config: Config) = config.b("LIVE_DISABLE_VERTICAL_SWIPE")
 
     // 8.95 uses an instance method. 9.10 passes the receiver explicitly.

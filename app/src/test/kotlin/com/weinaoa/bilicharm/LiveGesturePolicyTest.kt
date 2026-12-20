@@ -8,6 +8,23 @@ object LiveGesturePolicyTest {
             checks++
             kotlin.check(value)
         }
+        for (kind in 5..6) {
+            check(LiveGesturePolicy.restoreTabletLevel(kind, 854, true, "HD_HALF_LAND"))
+            check(LiveGesturePolicy.restoreTabletLevel(kind, 854, true, "LANDSCAPE"))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 599, true, "LANDSCAPE"))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 854, false, "HD_HALF_LAND"))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 854, true, "VERTICAL_FULLSCREEN"))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 854, true, null))
+            check(LiveGesturePolicy.restoreTabletLevel(kind, 766, false, "VERTICAL_FULLSCREEN", 1915, 1077))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 766, false, "VERTICAL_FULLSCREEN", 1077, 1915))
+            check(!LiveGesturePolicy.restoreTabletLevel(kind, 411, false, "VERTICAL_FULLSCREEN", 1080, 608))
+        }
+        check(!LiveGesturePolicy.restoreTabletLevel(4, 854, true, "HD_HALF_LAND"))
+        check(!LiveGesturePolicy.restoreTabletLevel(7, 854, true, "LANDSCAPE"))
+        check(LiveGesturePolicy.levelSide(300f, 550f, 1915, 1077) == 5)
+        check(LiveGesturePolicy.levelSide(1575f, 550f, 1915, 1077) == 6)
+        check(LiveGesturePolicy.levelSide(950f, 550f, 1915, 1077) == 0)
+        check(LiveGesturePolicy.levelSide(300f, 1220f, 1915, 1077) == 0)
         val off = Config()
         val drawer = off.with("LIVE_DISABLE_MORE_DRAWER", true)
         check(!LiveGesturePolicy.blockMoreDrawer(off, true))

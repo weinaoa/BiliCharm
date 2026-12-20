@@ -60,7 +60,7 @@ class ParityTest {
 
         @JvmStatic fun main(args: Array<String>) {
             var c: Config = exact()
-            check((Config.FIELDS.size == 105), "schema option count")
+            check((Config.FIELDS.size == 106), "schema option count")
             check(!Config().b("LIVE_DISABLE_MORE_DRAWER"), "live recommendation drawer opt-in")
             check(Config().s("APP_THEME").equals("system"), "default system theme")
             check(Config(mutableMapOf("DANMU_SUBSCRIPT" to false)).s("MARK_STYLE").equals("x"), "old config marker migration")

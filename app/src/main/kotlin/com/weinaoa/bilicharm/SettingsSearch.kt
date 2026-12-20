@@ -52,6 +52,7 @@ internal object SettingsSearch {
         "FULLSCREEN_GESTURE" to "视频全屏 直播全屏 直播间全屏 上下滑 横屏 竖屏 横屏直播 播放器",
         "LIVE_DISABLE_VERTICAL_SWIPE" to "禁止上下滑切换直播间 禁止切房 关闭切房 禁用切房 滑动切房",
         "LIVE_MEDIA_NOTIFICATION" to "直播媒体通知 媒体卡片 HyperOS 小米 澎湃 通知栏 后台播放 暂停 恢复",
+        "LIVE_TABLET_LEVELS" to "平板直播 分屏 窗口全屏 左侧亮度 右侧音量 音量调节 滑动调节",
         "LIVE_HIDE_CHAT_TOGGLE" to "平板直播 右侧箭头 弹幕区按钮 展开 收起 聊天区 侧栏",
         "LIVE_DISABLE_MORE_DRAWER" to "禁止左滑 关闭左滑 更多直播 更多界面 直播推荐 侧栏 抽屉",
         "FULLSCREEN_GESTURE_REVERSE" to "反向手势 全屏方向 上下滑",

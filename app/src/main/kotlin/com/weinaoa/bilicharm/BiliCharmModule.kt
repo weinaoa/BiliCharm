@@ -265,6 +265,8 @@ class BiliCharmModule : XposedModule() {
             log(("GESTURE_UNSUPPORTED: " + e))
         }
         background.execute { reportRuntime(context) }
+        runCatching { LiveTabletLevelHook.install(dex) { options.config } }
+            .onFailure { log("LIVE_TABLET_LEVEL_UNSUPPORTED: $it") }
         try {
             LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex)
         } catch (e: Throwable) {
