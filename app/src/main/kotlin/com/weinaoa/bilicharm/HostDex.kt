@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.weinaoa.bilicharm
 
+import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Process
@@ -8,45 +9,53 @@ import java.io.File
 import java.util.zip.ZipFile
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.FindMethod
-import org.luckypray.dexkit.result.MethodData
 
 /** One lazy set of APK readers for this process's hook installation. */
 internal class HostDex(private val context: Context, private val moduleApk: String) : AutoCloseable {
     val loader: ClassLoader get() = context.classLoader
     @Suppress("DEPRECATION")
-    val known895 = context.packageManager.getPackageInfo(context.packageName, 0).versionCode == 8950600
-    private val readers = mutableListOf<DexKitBridge>()
-
-    fun each(action: (DexKitBridge) -> Unit) {
-        if (readers.isEmpty()) {
-            loadDexKit(moduleApk)
-            val app = context.applicationInfo
-            try {
-                for (apk in (listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()).distinct()) {
-                    val source = HostApk.dexSource(File(apk), context.cacheDir) ?: continue
-                    if (source.path != apk) HookRuntime.log("NPATCH_ORIGINAL_DEX")
-                    readers += DexKitBridge.create(source.path)
-                }
-            } catch (failure: Throwable) {
-                close()
-                throw failure
+    private val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    @Suppress("DEPRECATION")
+    val known895 = info.versionCode == 8950600
+    private val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName() else
+        runCatching { File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrDefault(context.packageName)
+    private val apks = context.applicationInfo.run { (listOf(sourceDir) + splitSourceDirs.orEmpty()).distinct().map(::File) }
+    @Suppress("DEPRECATION")
+    private val identity = DexIndex.identity(
+        "$process:${info.versionCode}:${info.lastUpdateTime}:${BuildConfig.VERSION_CODE}:${Build.VERSION.SDK_INT}:${BuildConfig.HOOK_REVISION}",
+        apks + File(moduleApk)
+    )
+    private val index = DexIndex(File(context.cacheDir, "bilicharm-dex-${process.hashCode()}"), identity)
+    // Story is the optional scan branch that may not have run when the snapshot was built.
+    fun ready(story: Boolean) = index.restored &&
+        (!story || process != context.packageName || index.contains("0:method:story long-press player"))
+    private val native by lazy { loadDexKit(moduleApk) }
+    private val readers = apks.mapIndexed { slot, apk ->
+        DexReader(slot, index) {
+            check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                "Incomplete dex index; rebuilding on next launch"
+            }
+            HostApk.dexSource(apk, context.cacheDir)?.let { source ->
+                native
+                DexKitBridge.create(source.path)
             }
         }
-        readers.forEach(action)
     }
 
-    fun method(label: String, query: FindMethod.() -> Unit): MethodData =
+    fun each(action: (DexReader) -> Unit) = readers.forEach(action)
+
+    fun method(label: String, query: FindMethod.() -> Unit): MethodRef =
         optionalMethod(label, query) ?: throw NoSuchMethodException("$label: no candidates")
 
-    fun optionalMethod(label: String, query: FindMethod.() -> Unit): MethodData? {
-        val hits = mutableListOf<MethodData>()
-        each { hits += it.findMethod(query) }
+    fun optionalMethod(label: String, query: FindMethod.() -> Unit): MethodRef? {
+        val hits = mutableListOf<MethodRef>()
+        each { hits += it.findMethod(label, query) }
         if (hits.size > 1) throw NoSuchMethodException("$label: ${hits.size} candidates")
         return hits.singleOrNull()
     }
 
     fun rpc(request: String, response: String? = null, owner: Class<*>? = null): java.lang.reflect.Method {
-        val match = method("RPC $request -> ${response ?: "handler"}") {
+        val match = method("RPC ${owner?.name} $request -> ${response ?: "handler"}") {
             searchPackages(request.substringBeforeLast('.'))
             matcher {
                 owner?.let { declaredClass(it) }
@@ -63,7 +72,14 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
 
     override fun close() {
         readers.forEach { it.close() }
-        readers.clear()
+        try {
+            index.save()
+        } catch (error: Exception) {
+            HookRuntime.log("DEX_CACHE_WRITE_FAILED: $error")
+        } finally {
+            index.clear()
+        }
+        DiagnosticLogs.record("DEX_INDEX", "restored=${index.restored} failed=${index.failed} hits=${index.hits} misses=${index.misses} slowest=${index.slowest}")
     }
 
     private fun loadDexKit(moduleApk: String) {

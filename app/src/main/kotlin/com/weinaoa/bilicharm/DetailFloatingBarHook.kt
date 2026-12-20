@@ -32,7 +32,7 @@ class DetailFloatingBarHook {
     internal fun install(application: Application, dex: HostDex) {
         runCatching { NativeDetailSelectionHook.install(dex) }
             .onFailure { HookRuntime.log("DYNAMIC_SELECTION_UNSUPPORTED: $it") }
-        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        StartupActivities.attach(application, object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
                 var s: State = State(a)
                 states.put(a, s)

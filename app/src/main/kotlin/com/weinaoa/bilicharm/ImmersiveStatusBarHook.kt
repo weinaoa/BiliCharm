@@ -90,7 +90,7 @@ class ImmersiveStatusBarHook {
                 }
             })
         }
-        application.registerActivityLifecycleCallbacks(object : HookActivityLifecycle() {
+        StartupActivities.attach(application, object : HookActivityLifecycle() {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
                 if (a.javaClass.name !in supportedActivities) return
                 val status = State(a, livePage, chronos, wallpaper)

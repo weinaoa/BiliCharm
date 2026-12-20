@@ -17,7 +17,7 @@ internal object MediaNotificationLocator {
         val loader = dex.loader
         val candidates = mutableSetOf<Target>()
         dex.each { bridge ->
-            val matches = bridge.findMethod {
+            val matches = bridge.findMethod("media controls") {
                 searchPackages(PACKAGE)
                 matcher {
                     paramTypes(Bitmap::class.java)

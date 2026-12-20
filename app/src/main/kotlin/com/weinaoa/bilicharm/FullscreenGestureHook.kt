@@ -95,7 +95,7 @@ class FullscreenGestureHook {
                 fun getter(field: String): Method {
                     val hits = mutableListOf<Method>()
                     dex.each { bridge ->
-                        for (candidate in bridge.findMethod {
+                        for (candidate in bridge.findMethod("gesture dimensions") {
                             matcher { declaredClass(detector); paramCount(0); returnType("int") }
                         }) {
                             val read = candidate.usingFields.singleOrNull() ?: continue

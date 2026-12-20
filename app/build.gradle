@@ -48,6 +48,15 @@ if ((releaseStorePath || releaseStorePassword) && (!releaseKeystore?.isFile() ||
     throw new GradleException('Release signing requires an existing keystore and its password.')
 }
 
+// Local builds can share a versionCode even when a matcher changes. Hash sources
+// at build time so startup never needs to read the module APK to identify rules.
+def hookSources = java.security.MessageDigest.getInstance('SHA-256')
+fileTree('src/main/kotlin').matching { include '**/*.kt' }.files.sort().each { source ->
+    hookSources.update(source.bytes)
+    hookSources.update((byte) 0)
+}
+def hookRevision = hookSources.digest().encodeHex().toString()
+
 android {
     namespace 'com.weinaoa.bilicharm'
     buildFeatures { buildConfig true; compose true }
@@ -58,6 +67,7 @@ android {
         // Raise the target after verifying Android 16/17 window and settings behavior on-device.
         //noinspection OldTargetApi
         targetSdk 35
+        buildConfigField 'String', 'HOOK_REVISION', '"' + hookRevision + '"'
         versionCode gitVersionCode
         versionName '1.2.0'
     }
@@ -176,6 +186,7 @@ checkClasses.add('com.weinaoa.bilicharm.ModuleUpdatePolicyTest')
 checkClasses.add('com.weinaoa.bilicharm.MediaIslandShareTest')
 checkClasses.add('com.weinaoa.bilicharm.SettingsSaveContractTest')
 checkClasses.add('com.weinaoa.bilicharm.HostApkTest')
+checkClasses.add('com.weinaoa.bilicharm.DexIndexTest')
 checkClasses.add('com.weinaoa.bilicharm.StatsBatchTest')
 
 // AGP supplies Kotlin/Java test outputs, resources and JVM-ready dependency jars.

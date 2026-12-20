@@ -9,7 +9,7 @@ import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.query.matchers.MethodMatcher
 
 internal object HostHome {
-    var activity: Class<out Activity>? = null
+    @Volatile var activity: Class<out Activity>? = null
         private set
 
     fun resolve(dex: HostDex) {

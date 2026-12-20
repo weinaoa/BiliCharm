@@ -10,7 +10,6 @@ import android.view.View
 import androidx.compose.ui.graphics.Color
 import java.util.WeakHashMap
 import java.util.function.Supplier
-import org.luckypray.dexkit.result.MethodData
 import kotlin.math.roundToInt
 
 internal class ComposeOpusHook(private val settings: Supplier<Config>) {
@@ -353,10 +352,10 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         return { state -> NativeActionSelection(liked.getBoolean(state), favorited.getBoolean(state)) }
     }
 
-    private fun resolveBody(dex: HostDex, paddingType: String, composerType: String): MethodData? {
+    private fun resolveBody(dex: HostDex, paddingType: String, composerType: String): MethodRef? {
         val matches = buildList {
             dex.each { reader ->
-                addAll(reader.findMethod {
+                addAll(reader.findMethod("opus body") {
                     searchPackages("kntr.app.following.opusDetail.ui.screen")
                     matcher {
                         name("invoke")
@@ -380,7 +379,7 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         }
     }
 
-    private fun MethodData.isOpusBody(paddingType: String, composerType: String): Boolean =
+    private fun MethodRef.isOpusBody(paddingType: String, composerType: String): Boolean =
         className == "kntr.app.following.opusDetail.ui.screen.OpusDetailScreenKt" &&
             paramTypeNames.takeLast(3) == listOf(paddingType, composerType, "int")
 

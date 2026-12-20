@@ -75,7 +75,7 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
         }
         fun listener(label: String, parameter: String?, result: String, entryName: String? = null): Method =
             listeners.distinct().mapNotNull { type ->
-                dex.optionalMethod(label) {
+                dex.optionalMethod("$label ${type.name} $parameter") {
                     matcher {
                         declaredClass(type)
                         entryName?.let { name(it) }

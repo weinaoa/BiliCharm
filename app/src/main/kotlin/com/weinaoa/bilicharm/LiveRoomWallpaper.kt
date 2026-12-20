@@ -116,7 +116,7 @@ internal class LiveRoomWallpaper private constructor(
                     usingStrings("imageViewImpl")
                 }
             }.getMethodInstance(dex.loader)
-            fun initializer(marker: String) = dex.optionalMethod("live cover image initialization") {
+            fun initializer(marker: String) = dex.optionalMethod("live cover image initialization $marker") {
                 matcher {
                     declaredClass(getImplementation.declaringClass)
                     paramTypes("android.content.Context")

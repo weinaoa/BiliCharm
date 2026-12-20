@@ -34,9 +34,8 @@ class BiliSettingsHook {
         }
 
         @JvmStatic @Throws(Exception::class)
-        internal fun install(application: Application, dex: HostDex) {
+        internal fun install(dex: HostDex) {
             val loader = dex.loader
-            installRoute(application, loader)
             var preference: Class<*> = Class.forName("androidx.preference.Preference", false, loader)
             var group: Class<*> = Class.forName("androidx.preference.PreferenceGroup", false, loader)
             var listenerSetter: Method? = null
@@ -111,7 +110,7 @@ class BiliSettingsHook {
         private fun findPreferencesMethod(dex: HostDex, wide: Boolean): Method {
             val candidates = buildList {
                 dex.each { reader ->
-                    val matches = reader.findMethod {
+                    val matches = reader.findMethod("preferences $wide") {
                         searchPackages("com.bilibili.app.preferences")
                         matcher {
                             name("onCreatePreferences")
@@ -137,11 +136,13 @@ class BiliSettingsHook {
         }
 
         @JvmStatic @Throws(Exception::class)
-        private fun installRoute(application: Application, loader: ClassLoader) {
+        internal fun installRoute(application: Application) {
+            val loader = application.classLoader
+            val launcher = application.packageManager.getLaunchIntentForPackage(application.packageName)?.component?.className
             var methods: MutableSet<Method> = HashSet()
-            for (name in listOfNotNull(HostHome.activity?.name, SettingsRoute.PREFERENCES)) {
+            for (name in listOfNotNull(launcher, SettingsRoute.PREFERENCES)) {
 
-                var type: Class<*> = Class.forName(name, false, loader)
+                val type = runCatching { Class.forName(name, false, loader).asSubclass(Activity::class.java) }.getOrNull() ?: continue
                 run {
                     var c: Class<*>? = type
                     while (((c != null) && Activity::class.java.isAssignableFrom(c))) {

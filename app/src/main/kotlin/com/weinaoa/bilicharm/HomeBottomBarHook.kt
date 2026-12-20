@@ -78,7 +78,7 @@ class HomeBottomBarHook {
                 HookRuntime.log(("[BiliCharm] MAIN_SCROLL_UNAVAILABLE " + type))
             }
         }
-        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        StartupActivities.attach(application, object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
                 if (!HostHome.matches(a)) {
                     return

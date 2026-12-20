@@ -68,11 +68,7 @@ class BiliCharmModule : XposedModule() {
         if (context.packageName != "tv.danmaku.bili" || !installed.compareAndSet(false, true)) return
         EmbeddedModule.initialize(context, moduleApplicationInfo)
         if (EmbeddedModule.active) log("NPATCH_EMBEDDED")
-        HostDex(context, moduleApplicationInfo.sourceDir).use { installApplication(application, context, it) }
-    }
-
-    private fun installApplication(application: Application, context: Context, dex: HostDex) {
-        HostHome.resolve(dex)
+        val started = android.os.SystemClock.elapsedRealtime()
         HostSettings.onChanged(this@BiliCharmModule::applySettings)
         readSettings(context)
         DiagnosticLogs.attach(application) {
@@ -97,32 +93,51 @@ class BiliCharmModule : XposedModule() {
                 DiagnosticLogs.error("STATS_SYNC", error)
             } }, 2, 2, TimeUnit.SECONDS)
         try {
-            BiliSettingsHook.install(application, dex)
+            CustomBottomBarHook(lambda@ { options.config }).install(application)
+        } catch (e: Throwable) {
+            log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            DetailBottomBarHook(lambda@ { options.config }).install(application)
+        } catch (e: Throwable) {
+            log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+
+        // The very first launch can itself be a settings intent.
+        runCatching { BiliSettingsHook.installRoute(application) }
+            .onFailure { log("SETTINGS_ROUTE_UNSUPPORTED: $it") }
+        val dex = runCatching { HostDex(context, moduleApplicationInfo.sourceDir) }
+            .onFailure { log("DEX_INIT_UNAVAILABLE: $it") }.getOrNull() ?: return
+        val cached = dex.ready(options.config.b("PLAYER_LONG_PRESS_SPEED_LOCK"))
+        fun attach() {
+            val begin = android.os.SystemClock.elapsedRealtime()
+            try {
+                dex.use { installApplication(application, context, it) }
+            } catch (error: Throwable) {
+                log("HOOK_INSTALL_FAILED: $error")
+            } finally {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - begin
+                DiagnosticLogs.record("HOOK_INSTALL", "cached=$cached elapsed=${elapsed}ms")
+            }
+        }
+        // Track live activities while the worker resolves uncached hooks.
+        if (cached) attach() else {
+            StartupActivities.begin(application)
+            kotlin.concurrent.thread(name = "BiliCharm-dex", isDaemon = true) {
+                try { attach() } finally { StartupActivities.finish(application) }
+            }
+        }
+        DiagnosticLogs.record("HOOK_STARTUP", "cached=$cached elapsed=${android.os.SystemClock.elapsedRealtime() - started}ms")
+    }
+
+    private fun installApplication(application: Application, context: Context, dex: HostDex) {
+        HostHome.resolve(dex)
+        try {
+            BiliSettingsHook.install(dex)
             settingsReady = true
         } catch (e: Throwable) {
             log(("SETTINGS_ENTRY_UNSUPPORTED: " + e))
         }
-        try {
-            LiveMedalHook.install(dex)
-        } catch (e: Throwable) {
-            log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
-        }
-        try {
-            MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) }
-        } catch (e: Throwable) {
-            log("MEDIA_ISLAND_VIDEO_UNSUPPORTED: $e")
-        }
-        try {
-            LiveMediaNotificationHook(java.util.function.Supplier { options.config }).install(dex)
-        } catch (e: Throwable) {
-            log("LIVE_MEDIA_UNSUPPORTED: $e")
-        }
-        try {
-            LiveMoreDrawerHook(java.util.function.Supplier { options.config }).install(dex)
-        } catch (e: Throwable) {
-            log("LIVE_MORE_DRAWER_UNSUPPORTED: $e")
-        }
-
         val compatibility = java.util.function.Supplier { options.config }
         val opusBottomDock = ComposeOpusHook(compatibility)
         fun installAdapter(name: String, attach: () -> Boolean) {
@@ -150,19 +165,9 @@ class BiliCharmModule : XposedModule() {
             log(("IMMERSIVE_STATUS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            CustomBottomBarHook(lambda@ { options.config }).install(application)
-        } catch (e: Throwable) {
-            log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
-        }
-        try {
             HomeBottomBarHook(lambda@ { options.config }).install(application, dex)
         } catch (e: Throwable) {
             log(("HOME_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
-        }
-        try {
-            DetailBottomBarHook(lambda@ { options.config }).install(application)
-        } catch (e: Throwable) {
-            log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         val detailGlass = if (android.os.Build.VERSION.SDK_INT >= 33)
             DetailFloatingBarHook { options.config } else null
@@ -173,7 +178,7 @@ class BiliCharmModule : XposedModule() {
         }
         try {
             if ((android.os.Build.VERSION.SDK_INT >= 33)) {
-                HomeGlassHook(lambda@ { options.config }).install(application, dex)
+                HomeGlassHook { options.config }.install(application, dex)
             }
         } catch (e: Throwable) {
             log(("HOME_GLASS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
@@ -185,6 +190,27 @@ class BiliCharmModule : XposedModule() {
         } catch (e: Throwable) {
             log(("DETAIL_FLOATING_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
+        try {
+            LiveMedalHook.install(dex)
+        } catch (e: Throwable) {
+            log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) }
+        } catch (e: Throwable) {
+            log("MEDIA_ISLAND_VIDEO_UNSUPPORTED: $e")
+        }
+        try {
+            LiveMediaNotificationHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("LIVE_MEDIA_UNSUPPORTED: $e")
+        }
+        try {
+            LiveMoreDrawerHook(java.util.function.Supplier { options.config }).install(dex)
+        } catch (e: Throwable) {
+            log("LIVE_MORE_DRAWER_UNSUPPORTED: $e")
+        }
+
         try {
             AirborneHook.install(dex, lambda@ { options.config })
         } catch (e: Throwable) {
@@ -224,7 +250,7 @@ class BiliCharmModule : XposedModule() {
             runtimeError += (" 手势接口不兼容：" + e.javaClass.getSimpleName())
             log(("GESTURE_UNSUPPORTED: " + e))
         }
-        reportRuntime(context)
+        background.execute { reportRuntime(context) }
         try {
             LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex)
         } catch (e: Throwable) {

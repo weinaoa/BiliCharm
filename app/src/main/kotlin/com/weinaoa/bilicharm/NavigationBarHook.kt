@@ -120,7 +120,7 @@ internal class NavigationBarHook(
                 }
             })
         }
-        application.registerActivityLifecycleCallbacks(object : HookActivityLifecycle() {
+        StartupActivities.attach(application, object : HookActivityLifecycle() {
             private fun prepare(a: Activity) {
                 activities.getOrPut(a) { State(a).also(::watchWindow) }.show()
             }

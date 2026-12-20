@@ -10,7 +10,6 @@ import java.lang.reflect.ParameterizedType
 import java.net.*
 import java.util.*
 import org.luckypray.dexkit.query.enums.StringMatchType
-import org.luckypray.dexkit.result.MethodData
 
 /**
 
@@ -158,11 +157,11 @@ class LiveMedalApi {
                 .onFailure { HookRuntime.log("LIVE_MEDAL_SERVICE_UNAVAILABLE: $it") }.getOrNull()
         }
 
-        private fun findRoomLikeService(dex: HostDex): Pair<MethodData, Constructor<*>> {
-            val endpoints = linkedMapOf<String, MethodData>()
+        private fun findRoomLikeService(dex: HostDex): Pair<MethodRef, Constructor<*>> {
+            val endpoints = linkedMapOf<String, MethodRef>()
             val holders = mutableMapOf<String, MutableSet<Constructor<*>>>()
             dex.each { reader ->
-                reader.findMethod {
+                reader.findMethod("room like endpoint") {
                     matcher {
                         returnType("com.bilibili.okretro.call.BiliCall")
                         addAnnotation {
@@ -171,7 +170,7 @@ class LiveMedalApi {
                         }
                     }
                 }.associateByTo(endpoints) { it.descriptor }
-                for (candidate in reader.findClass { matcher { superClass(HOLDER_TYPE) } }) {
+                for (candidate in reader.findClass("room like holder") { matcher { superClass(HOLDER_TYPE) } }) {
                     val binding = runCatching {
                         val type = candidate.getInstance(dex.loader)
                         val generic = type.genericSuperclass as? ParameterizedType

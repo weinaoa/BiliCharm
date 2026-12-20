@@ -200,7 +200,7 @@ internal class ComposeHomeScroll(private val settings: Supplier<Config>) {
                 session.touch(event)
             }
         })
-        application.registerActivityLifecycleCallbacks(object : HookActivityLifecycle() {
+        StartupActivities.attach(application, object : HookActivityLifecycle() {
             override fun onActivityResumed(activity: Activity) {
                 if (!HostHome.matches(activity)) return
                 active?.close()

@@ -14,11 +14,11 @@ internal object SpeedWidgets {
         val types = mutableListOf<Class<*>>()
         dex.each { bridge ->
             for (base in listOf("androidx.recyclerview.widget.RecyclerView\$Adapter", "tv.danmaku.biliplayerv2.widget.AbsFunctionWidget")) {
-                val candidates = bridge.findClass {
+                val candidates = bridge.findClass("speed $base") {
                     searchPackages(PACKAGE.removeSuffix("."))
                     matcher { superClass(base) }
                 }
-                types += candidates.filter { it.name.substringBeforeLast('.') + "." == PACKAGE }
+                types += candidates.filter { it.typeName.substringBeforeLast('.') + "." == PACKAGE }
                     .map { it.getInstance(dex.loader) }
             }
         }

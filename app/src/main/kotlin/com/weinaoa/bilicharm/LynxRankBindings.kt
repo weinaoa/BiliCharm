@@ -5,8 +5,6 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.text.Layout
 import android.view.View
-import org.luckypray.dexkit.result.FieldData
-import org.luckypray.dexkit.result.MethodData
 
 internal class LynxRankBindings(dex: HostDex) {
     private val uiPackage = "com.lynx.tasm.behavior.ui"
@@ -82,10 +80,10 @@ internal class LynxRankBindings(dex: HostDex) {
         return (originFields.take(2) + sizeFields.take(2)).map { reader(dex, it, "int") }
     }
 
-    private fun reader(dex: HostDex, field: FieldData, type: String): java.lang.reflect.Method {
-        val matches = mutableListOf<MethodData>()
+    private fun reader(dex: HostDex, field: FieldRef, type: String): java.lang.reflect.Method {
+        val matches = mutableListOf<MethodRef>()
         dex.each { reader ->
-            matches += reader.findMethod {
+            matches += reader.findMethod("Lynx reader ${field.className} $type") {
                 matcher { declaredClass(field.className); paramTypes(); returnType(type) }
             }.filter { method ->
                 method.invokes.isEmpty() && method.usingFields.singleOrNull()?.let {
@@ -97,9 +95,9 @@ internal class LynxRankBindings(dex: HostDex) {
     }
 
     private fun named(dex: HostDex, owner: String, method: String, type: String) =
-        dex.method("Lynx $method") { matcher { declaredClass(owner); name(method); returnType(type) } }
+        dex.method("Lynx $owner $method $type") { matcher { declaredClass(owner); name(method); returnType(type) } }
 
-    private fun MethodData.writtenField(owner: String, type: String): FieldData =
+    private fun MethodRef.writtenField(owner: String, type: String): FieldRef =
         usingFields.filter { it.usingType.isWrite() }.map { it.field }.distinctBy { it.descriptor }
             .single { it.className == owner && it.typeName == type }
 

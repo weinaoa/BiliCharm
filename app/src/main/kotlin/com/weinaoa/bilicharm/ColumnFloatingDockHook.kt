@@ -38,7 +38,7 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
             }
         } ?: return false
         readerClass = owner.getMethodInstance(dex.loader).declaringClass
-        application.registerActivityLifecycleCallbacks(this)
+        StartupActivities.attach(application, this)
         Reflector.findAndHookMethod(Activity::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 current?.takeIf { it.activity === param.thisObject }?.touch(param.args[0] as MotionEvent)

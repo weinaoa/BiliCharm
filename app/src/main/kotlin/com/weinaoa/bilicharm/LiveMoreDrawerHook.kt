@@ -37,7 +37,7 @@ internal class LiveMoreDrawerHook(private val settings: Supplier<Config>) {
 
     private fun HostDex.drawerEntries(drawer: Class<*>) = buildList {
         each { bridge ->
-            val matches = bridge.findMethod {
+            val matches = bridge.findMethod("drawer open") {
                 searchPackages("com.bilibili.bililive.room.ui.topic")
                 matcher {
                     returnType("void")

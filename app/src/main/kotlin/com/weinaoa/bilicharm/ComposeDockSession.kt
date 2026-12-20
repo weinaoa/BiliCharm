@@ -181,7 +181,7 @@ internal class ComposeDockSessions(
     fun attachedDock(activity: Activity): View? = states[activity]?.attachedDock()
 
     fun install(application: Application, touch: (ComposeDockSession, MotionEvent) -> Unit) {
-        application.registerActivityLifecycleCallbacks(this)
+        StartupActivities.attach(application, this)
         Reflector.findAndHookMethod(Activity::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
                 val session = current ?: return

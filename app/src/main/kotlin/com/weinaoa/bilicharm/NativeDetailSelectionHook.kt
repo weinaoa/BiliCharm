@@ -215,9 +215,9 @@ internal object NativeDetailSelectionHook {
             }
             val stats = calls.single { it.className == model.name && it.paramCount == 0 && it.returnTypeName.startsWith(modelPackage) }
                 .getMethodInstance(loader)
-            val favoriteReaders = mutableListOf<org.luckypray.dexkit.result.MethodData>()
+            val favoriteReaders = mutableListOf<MethodRef>()
             dex.each { reader ->
-                favoriteReaders += reader.findMethod {
+                favoriteReaders += reader.findMethod("favorite readers") {
                     searchPackages("com.bilibili.bplus.followinglist.page.opus")
                     matcher { name("isFavorite"); paramCount(0); returnType("boolean") }
                 }.flatMap { entry ->

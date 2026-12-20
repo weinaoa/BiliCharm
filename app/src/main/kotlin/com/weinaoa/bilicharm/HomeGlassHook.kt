@@ -39,7 +39,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         Reflector.findAndHookMethod(Activity::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) { states[p.thisObject]?.burst() }
         })
-        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+        StartupActivities.attach(application, object : Application.ActivityLifecycleCallbacks {
             // Prepare before the host's onCreate, matching HyperModifier's first-frame guard.
             // This hook runs only on API 33+, where the pre-created callback is available.
             override fun onActivityPreCreated(a: Activity, b: Bundle?) { prepare(a) }
