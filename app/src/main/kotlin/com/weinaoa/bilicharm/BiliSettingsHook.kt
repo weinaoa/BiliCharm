@@ -72,6 +72,17 @@ class BiliSettingsHook {
                                     return
                                 }
                                 var entry: Any? = preference.getConstructor(Context::class.java).newInstance(context)
+                                if (wide) {
+                                    // Use the host's standalone card layout without inheriting its switch behavior.
+                                    runCatching {
+                                        val layout = context.resources.externalIdentifier(
+                                            "bili_app_layout_corner_preference", "layout", context.packageName
+                                        )
+                                        check(layout != 0) { "Missing wide preference card" }
+                                        preference.getMethod("setLayoutResource", Int::class.javaPrimitiveType!!)
+                                            .invoke(entry, layout)
+                                    }.onFailure { HookRuntime.log("SETTINGS_WIDE_CARD_UNAVAILABLE: $it") }
+                                }
                                 preference.getMethod("setKey", String::class.java).invoke(entry, "bilicharm_entry")
                                 preference.getMethod("setTitle", CharSequence::class.java).invoke(entry, "BiliCharm")
                                 preference.getMethod("setOrder", Int::class.javaPrimitiveType!!).invoke(entry, -100)
@@ -90,7 +101,16 @@ class BiliSettingsHook {
                                         return@lambda "BiliCharmPreferenceClick"
                                     }
                                     return@lambda null }))
-                                group.getMethod("addPreference", preference).invoke(screen, entry)
+                                val add = group.getMethod("addPreference", preference)
+                                // A titleless category provides the native scrolling gap above a wide card.
+                                val parent = if (wide) runCatching {
+                                    val category = loader.loadClass("androidx.preference.PreferenceCategory")
+                                        .asSubclass(group).getConstructor(Context::class.java).newInstance(context)
+                                    preference.getMethod("setOrder", Int::class.javaPrimitiveType!!).invoke(category, -100)
+                                    check(add.invoke(screen, category) == true)
+                                    category
+                                }.onFailure { HookRuntime.log("SETTINGS_WIDE_GROUP_UNAVAILABLE: $it") }.getOrNull() else null
+                                add.invoke(parent ?: screen, entry)
                                 HookRuntime.log("[BiliCharm] SETTINGS_ENTRY_ADDED")
                             } catch (e: Throwable) {
                                 HookRuntime.log(("[BiliCharm] SETTINGS_ENTRY_ERROR " + e))

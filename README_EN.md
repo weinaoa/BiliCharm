@@ -17,16 +17,16 @@
 </div>
 
 ## Feature Overview
-|    Feature     |                                Description                                 |
-| :------------: | :------------------------------------------------------------------------: |
-|     System     | Immersive status/navigation bars; drag-and-share via Xiaomi "Super Island" |
-|   Bottom Bar   |  Customization, floating bottom bar, and swipe-to-collapse functionality   |
-|   "My" Page    |                     Button / list style customization                      |
-|     Video      |  Custom playback speeds, speed-lock while scrubbing, full-screen gestures  |
-|  Live Stream   |    Media notification fixes (for Xiaomi devices); fan badge activation     |
-|    Danmaku     |        Danmaku navigation (jumping to specific points) and merging         |
-|    Comments    |                Precise timestamp display; comment filtering                |
-| Other Features |                            Under development...                            |
+|    Feature     |                                                                                                                       Description                                                                                                                        |
+| :------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|     System     |                                                                                        Immersive status/navigation bars; drag-and-share via Xiaomi "Super Island"                                                                                        |
+|   Appearance   |                                                                                           Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                                           |
+|   "My" Page    |                                                                                                            Button / list style customization                                                                                                             |
+|     Video      |                                                                                         Custom playback speeds; speed-lock while scrubbing; full-screen gestures                                                                                         |
+|  Live Stream   | Media notifications (Xiaomi System); fan badge activation; gesture interaction blocking; hiding the arrow in the tablet-version danmaku (bullet comment) area; volume/brightness adjustment controls for the tablet-version video player |
+|    Danmaku     |                                                                                               Danmaku navigation (jumping to specific points) and merging                                                                                                |
+|    Comments    |                                                                                                       Precise timestamp display; comment filtering                                                                                                       |
+| Other Features |                                                                                                                   Under development...                                                                                                                   |
 
 **TIPs**:
 > 1. Features are developed based on personal needs and specific requirements; I do not aim to replicate the feature sets of other similar modules.
