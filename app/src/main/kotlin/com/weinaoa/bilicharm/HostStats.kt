@@ -34,31 +34,61 @@ class HostStats {
             }
         }
 
-        @JvmStatic @Synchronized fun record(c: Context, json: String) {
-            try {
-                var config: Config? = HostSettings.read(c)
-                if (!(config)!!.b("REPORT_STATS")) {
-                    return
+        @Synchronized fun record(c: Context, json: String) {
+            val config = HostSettings.read(c)
+            if (!config.b("REPORT_STATS")) return
+            val report = JSONObject(json)
+            if (!config.b("REPORT_DETAILS")) report.remove("details")
+            val input = report.getLong("input")
+            val output = report.getLong("output")
+            if (input !in 0L..30000L || output !in 0L..input) return
+            // Only the main process can safely write the shared host file.
+            if (!HostSettings.isMainProcess() && !EmbeddedModule.active) {
+                val extras = Bundle().apply { putString("json", report.toString()) }
+                c.contentResolver.call(SettingsProvider.URI, "report", null, extras)
+                return
+            }
+            val p = prefs(c)
+            p.edit {
+                putBoolean("initialized", true)
+                putString("last", report.toString())
+                putLong("updated", System.currentTimeMillis())
+                putLong("responses", p.getLong("responses", 0) + 1)
+                putLong("input", p.getLong("input", 0) + input)
+                putLong("output", p.getLong("output", 0) + output)
+                if (!EmbeddedModule.active) {
+                    if (!p.contains("pendingId")) putString("pendingId", java.util.UUID.randomUUID().toString())
+                    putLong("pendingResponses", p.getLong("pendingResponses", 0) + 1)
+                    putLong("pendingInput", p.getLong("pendingInput", 0) + input)
+                    putLong("pendingOutput", p.getLong("pendingOutput", 0) + output)
                 }
-                var j: JSONObject = JSONObject(json)
-                if (!(config)!!.b("REPORT_DETAILS")) {
-                    j.remove("details")
-                }
-                var p = prefs(c)
-                p.edit {
-                    putBoolean("initialized", true)
-                    putString("last", j.toString())
-                    putLong("updated", System.currentTimeMillis())
-                    putLong("responses", p.getLong("responses", 0) + 1)
-                    putLong("input", p.getLong("input", 0) + j.getInt("input"))
-                    putLong("output", p.getLong("output", 0) + j.getInt("output"))
-                }
-            } catch (ignored: Exception) {
-
             }
         }
 
-        @JvmStatic fun clear(c: Context) {
+        @Synchronized fun flush(c: Context, config: Config) {
+            val p = prefs(c)
+            val id = p.getString("pendingId", null) ?: return
+            val last = JSONObject(p.getString("last", "{}"))
+            if (!config.b("REPORT_DETAILS") || last.toString().length > 20000) last.remove("details")
+            val extras = Bundle().apply {
+                putString("json", last.toString())
+                putString("batchId", id)
+                putLong("responses", p.getLong("pendingResponses", 0))
+                putLong("input", p.getLong("pendingInput", 0))
+                putLong("output", p.getLong("pendingOutput", 0))
+            }
+            val ack = try {
+                c.contentResolver.call(SettingsProvider.URI, "report", null, extras)
+            } catch (_: Exception) { return } // Provider temporarily unavailable on some Android systems.
+            if (ack?.getString("accepted") == id) p.edit {
+                remove("pendingId")
+                remove("pendingResponses")
+                remove("pendingInput")
+                remove("pendingOutput")
+            }
+        }
+
+        @JvmStatic @Synchronized fun clear(c: Context) {
             prefs(c).edit {
                 clear()
                 putBoolean("initialized", true)

@@ -176,6 +176,7 @@ checkClasses.add('com.weinaoa.bilicharm.ModuleUpdatePolicyTest')
 checkClasses.add('com.weinaoa.bilicharm.MediaIslandShareTest')
 checkClasses.add('com.weinaoa.bilicharm.SettingsSaveContractTest')
 checkClasses.add('com.weinaoa.bilicharm.HostApkTest')
+checkClasses.add('com.weinaoa.bilicharm.StatsBatchTest')
 
 // AGP supplies Kotlin/Java test outputs, resources and JVM-ready dependency jars.
 def debugTestFiles = files(providers.provider {

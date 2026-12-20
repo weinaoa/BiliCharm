@@ -91,13 +91,31 @@ class SettingsProvider : ContentProvider() {
                     if (!config.b("REPORT_DETAILS")) {
                         j.remove("details")
                     }
-                    p.edit {
+                    val id = extras.getString("batchId")
+                    val batch = id?.let { StatsBatch(it, extras.getLong("responses"), extras.getLong("input"), extras.getLong("output")) }
+                    val previous = p.getString("accepted", null)?.let {
+                        StatsBatch(it, p.getLong("batchResponses", 0), p.getLong("batchInput", 0), p.getLong("batchOutput", 0))
+                    }
+                    val delta = if (batch != null) batch.delta(previous) ?: return b else null
+                    if (delta?.responses == 0L) {
+                        b.putString("accepted", id)
+                        return b
+                    }
+                    if (delta != null && (delta.input < input || delta.output < output)) return b
+                    val saved = p.editAndCommit {
                         putString("last", j.toString())
                         putLong("updated", System.currentTimeMillis())
-                        putLong("responses", p.getLong("responses", 0) + 1)
-                        putLong("input", p.getLong("input", 0) + input)
-                        putLong("output", p.getLong("output", 0) + output)
+                        putLong("responses", p.getLong("responses", 0) + (delta?.responses ?: 1L))
+                        putLong("input", p.getLong("input", 0) + (delta?.input ?: input.toLong()))
+                        putLong("output", p.getLong("output", 0) + (delta?.output ?: output.toLong()))
+                        if (batch != null) {
+                            putString("accepted", batch.id)
+                            putLong("batchResponses", batch.responses)
+                            putLong("batchInput", batch.input)
+                            putLong("batchOutput", batch.output)
+                        }
                     }
+                    if (saved && batch != null) b.putString("accepted", batch.id)
                 } catch (ignored: org.json.JSONException) {
 
                 }

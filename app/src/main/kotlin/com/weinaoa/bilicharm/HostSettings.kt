@@ -153,7 +153,7 @@ class HostSettings {
             return read(c)
         }
 
-        @JvmStatic private fun isMainProcess(): Boolean {
+        @JvmStatic internal fun isMainProcess(): Boolean {
             val process = if (android.os.Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
                 else runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrNull()
             return SettingsSaveContract.cacheWriter(process)

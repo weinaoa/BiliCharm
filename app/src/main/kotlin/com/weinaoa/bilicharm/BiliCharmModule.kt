@@ -85,22 +85,16 @@ class BiliCharmModule : XposedModule() {
         catch (error: Throwable) { DiagnosticLogs.record("DIAGNOSTICS_ERROR", error.javaClass.name) }
         background.scheduleWithFixedDelay(lambda@ { readSettings(context)
             reportRuntime(context)
-            run {
+            try {
                 for (i in 0 until 16) {
-                    var json: String? = reports.poll()
-                    if ((json == null)) {
-                        break
-                    }
+                    val json = reports.poll() ?: break
                     HostStats.record(context, json)
-                    if (EmbeddedModule.active) continue
-                    try {
-                        var b: Bundle = Bundle()
-                        b.putString("json", json)
-                        context.getContentResolver().call(SettingsProvider.URI, "report", null, b)
-                    } catch (ignored: Throwable) {
-
-                    }
                 }
+                if (options.config.b("REPORT_STATS") && !EmbeddedModule.active && HostSettings.isMainProcess()) {
+                    HostStats.flush(context, options.config)
+                }
+            } catch (error: Exception) {
+                DiagnosticLogs.error("STATS_SYNC", error)
             } }, 2, 2, TimeUnit.SECONDS)
         try {
             BiliSettingsHook.install(application, dex)
