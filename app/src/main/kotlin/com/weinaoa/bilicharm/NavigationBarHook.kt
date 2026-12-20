@@ -421,7 +421,23 @@ internal class NavigationBarHook(
             imeVisible = decor.keyboardIsVisible(insets)
         }
 
+        private var homeStarted = false
+
+        private fun homeView(name: String): View? {
+            val id = activity.resources.externalIdentifier(name, "id", activity.packageName)
+            return if (id > 0) decor.findViewById(id) else null
+        }
+
+        private fun waitingForHome(): Boolean {
+            if (homeStarted || dialogWindow || !HostHome.matches(activity)) return false
+            val tabs = homeView("bottom_navigation") ?: homeView("tab_host")
+            if (tabs == null || !tabs.isShown || tabs.height <= 0 || homeSplashVisible { homeView(it) }) return true
+            homeStarted = true
+            return false
+        }
+
         fun eligible(): Boolean {
+            if (waitingForHome()) return false
             if (keepExitAppearance) return true
             val config = settings.get() ?: return false
             // Compose may assign full-width/bottom positioning after Dialog.show().

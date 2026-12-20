@@ -82,6 +82,17 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                 if (android.os.Build.VERSION.SDK_INT >= 33) docks[page]?.move(value)
             })
         val lists = ComposeLazyListBinding(host, dex)
+        // Only remove the native slot once this reply list can reserve its own tail.
+        val extended = java.util.WeakHashMap<ComposeDockSession, View>()
+        if (android.os.Build.VERSION.SDK_INT >= 33 && reply != null) runCatching {
+            check(installScrollTail(host, dex, sessions, lists, HostPaddingValues(host)) { page ->
+                if (page.activity.javaClass.name != COMPOSE_VERTEX || !settings.get().b("DYNAMIC_GLASS_BOTTOM_BAR"))
+                    return@installScrollTail null
+                val dock = docks[page]?.takeIf { it.replacesNative } ?: return@installScrollTail null
+                if (extended.put(page, dock.source) !== dock.source) dock.source.post { page.invalidateLayout() }
+                dock.minimumHeight
+            })
+        }.onFailure { HookRuntime.log("COMMENT_SCROLL_TAIL_UNAVAILABLE: $it") }
         val motion = ComposeBarMotion(dex)
         val viewport = CommentViewport(dex)
         val int = Int::class.javaPrimitiveType
@@ -114,12 +125,14 @@ internal class ComposeCommentHook(private val settings: Supplier<Config>) {
                     val dock = docks[page]?.takeIf { it.source === composition && it.replacesNative }
                         ?: ComposeOpusFloatingDock(page, composition, settings::get, reply = true) {}.also {
                             docks.put(page, it)?.release()
-                            composition.post { sessions.refreshDock(page) }
+                            composition.post { sessions.refreshDock(page); page.invalidateLayout() }
                         }
                     dock.bindReply(p.args[0] as? String ?: "", p.args[3]!!, reply.second, subject.current())
                     val hidden = reply.first.invoke(null, call.modifier, 0f)
-                    call.assign(4, motion.apply(hidden, if (page.hideOnScroll) collapse else 0f,
-                        reserve, dock.minimumHeight, page::measured))
+                    val extend = extended[page] === composition && !editing
+                    val fraction = if (extend) 1f else if (page.hideOnScroll) collapse else 0f
+                    call.assign(4, motion.apply(hidden, fraction,
+                        if (extend) 0 else reserve, dock.minimumHeight, page::measured))
                     call.assign(insetSlot, createInsets.invoke(null, 0, 0, 0, reserve))
                     return
                 }

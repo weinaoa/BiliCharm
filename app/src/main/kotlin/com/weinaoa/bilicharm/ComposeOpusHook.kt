@@ -383,62 +383,6 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         className == "kntr.app.following.opusDetail.ui.screen.OpusDetailScreenKt" &&
             paramTypeNames.takeLast(3) == listOf(paddingType, composerType, "int")
 
-    private fun installScrollTail(host: ComposeHostRuntime, dex: HostDex, sessions: ComposeDockSessions,
-                                  lists: ComposeLazyListBinding, paddingValues: HostPaddingValues,
-                                  floatingHeight: (ComposeDockSession) -> Int): Boolean {
-        val column = dex.optionalMethod("Opus lazy column") {
-            matcher {
-                declaredClass("androidx.compose.foundation.lazy.LazyDslKt")
-                name("LazyColumn")
-                paramTypes(listOf(host.modifier.name, lists.list.name, paddingValues.type.name, "boolean", null, null, null,
-                    "boolean", null, "kotlin.jvm.functions.Function1", host.composer.name, "int", "int"))
-                returnType("void")
-            }
-        }?.getMethodInstance(dex.loader) ?: return false
-        HookRuntime.hookMethod(column, object : MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
-                val active = sessions.current ?: return
-                if (!active.eligible || !active.observes(param.args[1])) return
-                // Opus measures the pinned comment viewport inside the outer lazy list.
-                // Padding both lists shortens that viewport by the entire dock height.
-                if (active.isPager(param.args[1])) return
-                if (host.view(param.args[10])?.rootView !== active.window) return
-                // A direct jump to comments can compose the list before the dock is measured.
-                active.observeLayout()
-                val height = floatingHeight(active)
-                if (height <= 0 && (!active.immersive || !active.hideOnScroll)) return
-                val collapse = if (active.hideOnScroll) active.renderFraction(onlyEndpoints = height > 0) else 0f
-                val safe = active.inset
-                val pixels = if (height > 0) {
-                    val covered = height * (1f - collapse) + safe * collapse
-                    covered - if (active.immersive) 0 else safe
-                } else safe * collapse
-                val tail = pixels / active.activity.resources.displayMetrics.density
-                if (tail <= 0f) return
-                val defaultMask = param.args[12] as Int
-                val native = param.args[2].takeUnless { defaultMask and 4 != 0 }
-                param.args[2] = paddingValues.changeBottom(native) { it + tail }
-                param.args[11] = (param.args[11] as Int) and (0b111 shl 7).inv()
-                param.args[12] = defaultMask and 4.inv()
-            }
-        })
-        return true
-    }
-
-    private class HostPaddingValues(host: ComposeHostRuntime) {
-        val type = host.type("androidx.compose.foundation.layout.PaddingValues")
-        private val methods = type.methods.associateBy { it.name }
-        private val bottom = methods.values.single { it.name.startsWith("calculateBottomPadding") && it.parameterCount == 0 }
-
-        fun bottomOf(native: Any): Float = bottom.invoke(native) as Float
-
-        fun changeBottom(native: Any?, update: (Float) -> Float): Any =
-            hostCallback(type, "BiliCharm Opus padding") { method, args ->
-                val value = native?.let { methods.getValue(method).invoke(it, *args) as Float } ?: 0f
-                if (method == bottom.name) update(value) else value
-            }
-    }
-
     private class ToolbarPlacement(host: ComposeHostRuntime) {
         private val function = host.type("kotlin.jvm.functions.Function1")
         private val coordinates = host.type("androidx.compose.ui.layout.LayoutCoordinates")
@@ -466,4 +410,60 @@ internal class ComposeOpusHook(private val settings: Supplier<Config>) {
         fun observe(modifier: Any?, callback: Any): Any? = observe.invoke(null, modifier, callback)
         fun transparent(modifier: Any?): Any? = alpha.invoke(null, modifier, 0f)
     }
+}
+
+internal fun installScrollTail(host: ComposeHostRuntime, dex: HostDex, sessions: ComposeDockSessions,
+                              lists: ComposeLazyListBinding, paddingValues: HostPaddingValues,
+                              floatingHeight: (ComposeDockSession) -> Int?): Boolean {
+    val column = dex.optionalMethod("Opus lazy column") {
+        matcher {
+            declaredClass("androidx.compose.foundation.lazy.LazyDslKt")
+            name("LazyColumn")
+            paramTypes(listOf(host.modifier.name, lists.list.name, paddingValues.type.name, "boolean", null, null, null,
+                "boolean", null, "kotlin.jvm.functions.Function1", host.composer.name, "int", "int"))
+            returnType("void")
+        }
+    }?.getMethodInstance(dex.loader) ?: return false
+    HookRuntime.hookMethod(column, object : MethodHook() {
+        override fun beforeHookedMethod(param: MethodHookParam) {
+            val active = sessions.current ?: return
+            if (!active.eligible || !active.observes(param.args[1])) return
+            // Opus measures the pinned comment viewport inside the outer lazy list.
+            // Padding both lists shortens that viewport by the entire dock height.
+            if (active.isPager(param.args[1])) return
+            if (host.view(param.args[10])?.rootView !== active.window) return
+            // A direct jump to comments can compose the list before the dock is measured.
+            active.observeLayout()
+            val height = floatingHeight(active) ?: return
+            if (height <= 0 && (!active.immersive || !active.hideOnScroll)) return
+            val collapse = if (active.hideOnScroll) active.renderFraction(onlyEndpoints = height > 0) else 0f
+            val safe = active.inset
+            val pixels = if (height > 0) {
+                val covered = height * (1f - collapse) + safe * collapse
+                covered - if (active.immersive) 0 else safe
+            } else safe * collapse
+            val tail = pixels / active.activity.resources.displayMetrics.density
+            if (tail <= 0f) return
+            val defaultMask = param.args[12] as Int
+            val native = param.args[2].takeUnless { defaultMask and 4 != 0 }
+            param.args[2] = paddingValues.changeBottom(native) { it + tail }
+            param.args[11] = (param.args[11] as Int) and (0b111 shl 7).inv()
+            param.args[12] = defaultMask and 4.inv()
+        }
+    })
+    return true
+}
+
+internal class HostPaddingValues(host: ComposeHostRuntime) {
+    val type = host.type("androidx.compose.foundation.layout.PaddingValues")
+    private val methods = type.methods.associateBy { it.name }
+    private val bottom = methods.values.single { it.name.startsWith("calculateBottomPadding") && it.parameterCount == 0 }
+
+    fun bottomOf(native: Any): Float = bottom.invoke(native) as Float
+
+    fun changeBottom(native: Any?, update: (Float) -> Float): Any =
+        hostCallback(type, "BiliCharm Opus padding") { method, args ->
+            val value = native?.let { methods.getValue(method).invoke(it, *args) as Float } ?: 0f
+            if (method == bottom.name) update(value) else value
+        }
 }

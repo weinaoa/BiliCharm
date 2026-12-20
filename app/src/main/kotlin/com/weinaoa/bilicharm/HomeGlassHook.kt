@@ -164,16 +164,7 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
             native.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         private fun ready(): Boolean {
-            val covered = listOf("splash_layout", "splash_container", "splash_view", "startup_page", "brand_splash", "full_brand_splash").any { name ->
-                val view = find(decor, name) ?: return@any false
-                if (!view.isShown || view.height <= 0) return@any false
-                var ancestor: View? = view
-                while (ancestor != null) {
-                    if (ancestor.alpha <= .01f) return@any false
-                    ancestor = ancestor.parent as? View
-                }
-                view.getGlobalVisibleRect(Rect())
-            }
+            val covered = homeSplashVisible { find(decor, it) }
             return startup.update(SystemClock.uptimeMillis(), covered, !resumed)
         }
         fun update() {
@@ -360,4 +351,15 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
         private val hidden=Collections.newSetFromMap(WeakHashMap<View,Boolean>())
         @JvmStatic fun nativeSuppressed(bar: View)=bar in hidden
     }
+}
+
+internal fun homeSplashVisible(find: (String) -> View?): Boolean = listOf("splash_layout", "splash_container", "splash_view", "startup_page", "brand_splash", "full_brand_splash").any { name ->
+    val view = find(name) ?: return@any false
+    if (!view.isShown || view.height <= 0) return@any false
+    var ancestor: View? = view
+    while (ancestor != null) {
+        if (ancestor.alpha <= .01f) return@any false
+        ancestor = ancestor.parent as? View
+    }
+    view.getGlobalVisibleRect(Rect())
 }
