@@ -17,7 +17,11 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
         if (Build.VERSION.SDK_INT >= 28 && Application.getProcessName() != "tv.danmaku.bili") return
         PlayerSpeedDiagnostics.install(loader)
         val types = SpeedWidgets.types(dex)
-        NativeMenus(settings, loader).install(types)
+        if (settings.get().b("PLAYER_TRIPLE_SPEED_MENU")) {
+            NativeMenus(settings, loader).install(types)
+        } else {
+            HookRuntime.log("PLAYER_SPEED_MENU_SKIPPED")
+        }
         if (settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) {
             runCatching { StorySpeedLock.install(dex, settings) }
                 .onFailure { HookRuntime.log("STORY_SPEED_LOCK_UNSUPPORTED: $it") }

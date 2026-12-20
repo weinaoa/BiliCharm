@@ -637,8 +637,8 @@ HyperModifier 默认	HyperModifier 預設	HyperModifier default
 无法导出：	無法匯出：	Could not export: 
 动态评论	動態評論	Dynamic comments
 框架：libxposed API 	框架：libxposed API 	Framework: libxposed API 
-弹幕接口：	彈幕介面：	Danmaku interface: 
-手势接口：	手勢介面：	Gesture interface: 
+弹幕接口：	彈幕介面：	Danmaku interface:
+手势接口：	手勢介面：	Gesture interface:
 已加载	已載入	Loaded
 未就绪	未就緒	Not ready
 模块正在加载	模組正在載入	Module is loading
@@ -666,7 +666,7 @@ HyperModifier 默认	HyperModifier 預設	HyperModifier default
 背景延伸至小白条后，按钮保留安全距离	背景延伸至手勢列後，按鈕保留安全距離	Extends backgrounds behind the gesture bar, with safe button spacing
 视频与直播延伸至顶部，控件自动避让	影片與直播延伸至頂部，控制項自動避讓	Extends video and live backgrounds to the top, with controls inset
 提高状态栏图标对比度，关闭后透明	提高狀態列圖示對比度，關閉後透明	Improves status icon contrast; transparent when off
-在视频倍速菜单中加入 3.0 倍	在影片倍速選單中加入 3.0 倍	Adds 3.0x to the video speed menu
+仅在原菜单缺少 3.0 倍时补充，关闭后保留原有档位	僅在原選單缺少 3.0 倍時補充，關閉後保留原有選項	Adds 3.0x if missing. Turning this off keeps all built-in speeds.
 长按加速，松手恢复原倍速	長按加速，放開恢復原倍速	Hold to speed up; release to restore the previous speed
 长按上滑锁定，再长按下滑恢复 1.0 倍；回滑撤销，退出视频清除	長按上滑鎖定，再長按下滑恢復 1.0 倍；回滑撤銷，離開影片清除	Hold and swipe up to lock; hold and swipe down to reset to 1.0x. Swipe back to cancel; leaving clears the lock
 在长按提示中显示当前临时倍数	在長按提示中顯示目前臨時倍數	Shows the current temporary speed in the hold hint
@@ -757,3 +757,9 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 视频详情顶栏	影片詳情頂欄	Video detail top bar
 简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+	簡介與留言、彈幕控制項分為兩個懸浮膠囊，需 Android 13+	Show tabs and danmaku controls in two floating pills. Requires Android 13+
 用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色	用於首頁頻道膠囊、影片詳情頂欄和主介面、動態詳情底欄。使用 B 站當前圖示時，主介面底欄僅文字跟隨選取顏色	Applies to the home channel pill, video header, and main and post detail bottom bars. With current Bilibili icons, only the main bar labels use this color.
+在 LSPosed 或 NPatch 本地模式中启用 BiliCharm，勾选哔哩哔哩并重启客户端。	在 LSPosed 或 NPatch 本機模式中啟用 BiliCharm，勾選嗶哩嗶哩並重新啟動用戶端。	Enable BiliCharm in LSPosed or NPatch local mode, select Bilibili, then restart the app.
+框架：	框架：	Framework:
+弹幕接口不兼容：	彈幕介面不相容：	Incompatible danmaku interface:
+手势接口不兼容：	手勢介面不相容：	Incompatible gesture interface:
+主页底栏	主頁底欄	Home bottom bar
+动态评论底栏	動態留言底欄	Post comment bar

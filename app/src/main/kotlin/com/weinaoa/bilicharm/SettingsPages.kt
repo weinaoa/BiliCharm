@@ -92,7 +92,7 @@ internal object SettingsPages {
         ),
         "视频播放" to listOf(
             section("倍速",
-                toggle("PLAYER_TRIPLE_SPEED_MENU", "倍速菜单增加 3.0 倍", "在视频倍速菜单中加入 3.0 倍"),
+                toggle("PLAYER_TRIPLE_SPEED_MENU", "倍速菜单增加 3.0 倍", "仅在原菜单缺少 3.0 倍时补充，关闭后保留原有档位"),
                 // The speed picker updates this switch together with the selected value.
                 Config.Field("PLAYER_LONG_PRESS_SPEED", "自定义长按倍速", false, 0, 0, "长按加速，松手恢复原倍速", visibility = Config.Visibility.INTERNAL),
                 number("PLAYER_LONG_PRESS_SPEED_VALUE", "长按播放倍数", 300, 150, 500, "可跟随 B 站默认倍速，或选择 1.5～5.0 倍"),

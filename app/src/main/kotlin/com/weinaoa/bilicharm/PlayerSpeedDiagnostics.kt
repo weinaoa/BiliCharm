@@ -30,7 +30,11 @@ internal object PlayerSpeedDiagnostics {
                     main.postDelayed({
                         val instance = player.get() ?: return@postDelayed
                         runCatching { if (legacy) get.invoke(instance, 1f) else get.invoke(instance) }
-                            .onSuccess { HookRuntime.log("PLAYER_SPEED_ENGINE legacy=" + legacy + " requested=" + requested + " actual=" + it) }
+                            .onSuccess { actual ->
+                                // Bilibili can map the nominal 2x setting to 1.99 before calling IJK.
+                                val nominal = if (requested == 1.99f && actual == 1.99f) " hostMenu=2.0" else ""
+                                HookRuntime.log("PLAYER_SPEED_ENGINE legacy=$legacy requested=$requested actual=$actual$nominal")
+                            }
                     }, 250)
                 }
             })

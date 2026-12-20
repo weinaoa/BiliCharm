@@ -236,7 +236,12 @@ class BiliCharmModule : XposedModule() {
         if (((android.os.Build.VERSION.SDK_INT >= 28) && !"tv.danmaku.bili".equals(Application.getProcessName()))) {
             return
         }
-        statusSummary = (((((("框架：${getFrameworkName()} · libxposed API " + getApiVersion()) + "\n弹幕接口：") + ((if (mergeReady) "已加载" else "未就绪"))) + " · 手势接口：") + ((if (gestureReady) "已加载" else "未就绪"))) + ((if (runtimeError.isEmpty()) "" else ("\n" + runtimeError))))
+        fun readiness(ready: Boolean) = if (ready) "已加载" else "未就绪"
+        statusSummary = buildString {
+            append("框架： ${getFrameworkName()} · libxposed API ${getApiVersion()}")
+            append("\n弹幕接口： ${readiness(mergeReady)} · 手势接口： ${readiness(gestureReady)}")
+            if (runtimeError.isNotEmpty()) append("\n$runtimeError")
+        }
         if (EmbeddedModule.active) return
         try {
             var status: Bundle = Bundle()

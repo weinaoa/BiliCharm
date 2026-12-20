@@ -54,7 +54,7 @@ internal class SoftGlassSettingsPage(private val context: Context, initial: Soft
         compose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         compose.setParentCompositionContext(compose.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle))
         compose.setContent {
-            MaterialTheme(colorScheme = MhmPresetColors.material(dark)) { GlassParameterPreview(current, dark) }
+            MaterialTheme(colorScheme = MhmPresetColors.material(dark)) { GlassParameterPreview(current, dark, language) }
         }
         root.addView(ui.label("实时预览", 12, ui.muted).apply { setPadding(ui.dp(16), ui.dp(10), 0, ui.dp(8)) })
         root.addView(compose, LinearLayout.LayoutParams(-1,

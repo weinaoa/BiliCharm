@@ -21,7 +21,7 @@ import com.weinaoa.bilicharm.hypermodifier.ui.theme.createAdvancedMaterialSpec
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
-@Composable internal fun GlassParameterPreview(parameters: SoftGlassParameters, dark: Boolean) {
+@Composable internal fun GlassParameterPreview(parameters: SoftGlassParameters, dark: Boolean, language: String) {
     val backdrop = rememberLayerBackdrop()
     val material = createAdvancedMaterialSpec(true, parameters.navigation.blurRadius,
         parameters.navigation.fineTuning, useOfficialMiuixGlass = false)
@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
                 tint = material.fineTuning.softGlassTintColor(dark).copy(alpha = material.navigationTintAlpha),
                 isDark = dark, recipe = DeadlinerGlassRecipes.floatingNavigation(material.fineTuning)),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            listOf("首页", "关注", "我的").forEach { Text(it, color = MaterialTheme.colorScheme.onSurface,
+            listOf("首页", "关注", "我的").forEach { Text(SettingsText.text(it, language), color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge) }
         }
     }

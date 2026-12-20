@@ -16,6 +16,11 @@ object SettingsLocaleTest {
                 check(english.none { it in '\u4e00'..'\u9fff' }) { "Missing English UI text: $source -> $english" }
             check(SettingsText.text(source, "zh-TW").isNotEmpty())
         }
+        for (source in listOf(
+            "在 LSPosed 或 NPatch 本地模式中启用 BiliCharm，勾选哔哩哔哩并重启客户端。",
+            "框架： LSPosed · libxposed API 102\n弹幕接口： 已加载 · 手势接口： 未就绪",
+            "首页", "关注", "我的", "主页底栏", "动态评论底栏", "视频评论底栏"
+        )) check(SettingsText.text(source, "en").none { it in '一'..'鿿' }) { source }
         check(SettingsText.text("具体设置", "zh-TW") == "具體設定")
         check(SettingsText.text("界面语言", "en") == "Interface language")
         check(SettingsText.text("3.0 倍", "en") == "3.0x")
