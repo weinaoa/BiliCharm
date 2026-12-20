@@ -61,6 +61,7 @@ internal class LiveChatToggleHook(private val settings: Supplier<Config>) : Hook
                 originalAlpha = target.alpha
                 hidden = target
                 target.alpha = 0f
+                FeatureProbe.CHAT.applied()
             }
         }
 

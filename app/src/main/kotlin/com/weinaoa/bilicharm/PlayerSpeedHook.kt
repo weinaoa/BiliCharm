@@ -18,16 +18,16 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
         PlayerSpeedDiagnostics.install(loader)
         val types = SpeedWidgets.types(dex)
         if (settings.get().b("PLAYER_TRIPLE_SPEED_MENU")) {
-            NativeMenus(settings, loader).install(types)
+            FeatureAdapter.MENU.install { NativeMenus(settings, loader).install(types) }
         } else {
             HookRuntime.log("PLAYER_SPEED_MENU_SKIPPED")
         }
         if (settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) {
-            runCatching { StorySpeedLock.install(dex, settings) }
+            runCatching { FeatureAdapter.STORY.install { StorySpeedLock.install(dex, settings) } }
                 .onFailure { HookRuntime.log("STORY_SPEED_LOCK_UNSUPPORTED: $it") }
         }
         val hold = TemporaryPlayback(settings)
-        hold.install(dex, types)
+        FeatureAdapter.SPEED.install { hold.install(dex, types) }
     }
 
     private class NativeMenus(private val settings: Supplier<Config>, private val loader: ClassLoader) {
@@ -64,6 +64,7 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
                         val native = param.args[1] as? List<*> ?: return
                         val expanded = expandModels(native) ?: return
                         param.args[1] = expanded
+                        FeatureProbe.MENU.applied()
                         HookRuntime.log("PLAYER_SPEED_MENU native=3.0 adapter=" + type.name)
                     }
                 }
@@ -78,6 +79,7 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
             if (target !== current) field.set(instance, target)
             if (target !== native) {
                 adapterSpeeds[instance] = Override(native, target)
+                FeatureProbe.MENU.applied()
                 HookRuntime.log("PLAYER_SPEED_MENU native=3.0 adapter=" + instance.javaClass.name)
             }
         }
@@ -116,6 +118,7 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
                     val native = listOf("0.5", "0.75", "1.0", "1.25", "1.5", "2.0")
                     if (values.asList() != native) return
                     param.args[0] = (native + PlayerSpeedPolicy.label(PlayerSpeedPolicy.EXTRA_SPEED)).toTypedArray()
+                    FeatureProbe.MENU.applied()
                     HookRuntime.log("PLAYER_SPEED_MENU native=3.0 settings=true")
                 }
             })
@@ -149,7 +152,7 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
             val manager = change.declaringClass
             require(!Modifier.isStatic(change.modifiers))
             if (settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) {
-                runCatching { PlayerSpeedLockHook(loader, manager, settings) }.onSuccess { lock = it }
+                runCatching { FeatureAdapter.LOCK.install { PlayerSpeedLockHook(loader, manager, settings) } }.onSuccess { lock = it }
                     .onFailure { HookRuntime.log("PLAYER_LOCK_UNSUPPORTED: " + it) }
             }
 
@@ -181,14 +184,19 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val instance = active.get() ?: return
                     if (param.thisObject !== instance) return
-                    HookRuntime.log("PLAYER_SPEED_TEMP actual=" + actualSpeed(instance) + " requested=" +
+                    val actual = actualSpeed(instance)
+                    if (!param.hasThrowable() && actual != null && actual == configuredSpeed() && actual == param.args[0])
+                        FeatureProbe.SPEED.applied()
+                    HookRuntime.log("PLAYER_SPEED_TEMP actual=" + actual + " requested=" +
                         param.args[0] + " failed=" + param.hasThrowable())
                 }
             })
             installLegacyHold(loader)
-            SpeedWidgets.onViewCreated(types) { _, widget ->
-                renderTip(widget)
-                widget.post { runCatching { renderTip(widget) }.onFailure { DiagnosticLogs.error("PLAYER_SPEED_TIP", it) } }
+            FeatureAdapter.TIP.install {
+                SpeedWidgets.onViewCreated(types) { _, widget ->
+                    renderTip(widget)
+                    widget.post { runCatching { renderTip(widget) }.onFailure { DiagnosticLogs.error("PLAYER_SPEED_TIP", it) } }
+                }
             }
             HookRuntime.log("PLAYER_SPEED_READY temporary=" + change.name)
         }
@@ -233,6 +241,7 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
             val label = SpeedWidgets.caption(widget, nativeTip::matches) ?: return
             if (label.text.toString() == caption) return
             label.text = caption
+            FeatureProbe.TIP.applied()
             HookRuntime.log("PLAYER_SPEED_TIP " + caption)
         }
 

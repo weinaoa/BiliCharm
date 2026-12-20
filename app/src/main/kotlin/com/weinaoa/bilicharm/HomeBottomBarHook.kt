@@ -339,6 +339,7 @@ class HomeBottomBarHook {
                 (bottom)!!.setTranslationY(lastTranslation)
             }
             collapseFractions.put(bottom!!, fraction)
+            if (fraction >= .999f) FeatureProbe.SCROLL.applied()
             if (((android.os.Build.VERSION.SDK_INT >= 33) && (((settings.get())!!.b("HOME_GLASS_BOTTOM_BAR") || HomeGlassHook.nativeSuppressed(bottom!!))))) {
                 restoreOpacity()
             } else {

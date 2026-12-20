@@ -20,7 +20,10 @@ internal class LiveMoreDrawerHook(private val settings: Supplier<Config>) {
             ?: throw NoSuchMethodException("live more drawer swipe: ${candidates.size} verified candidates")
         HookRuntime.hookMethod(open, object : MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
-                if (LiveGesturePolicy.blockMoreDrawer(settings.get(), p.args[swipeArgument])) p.setResult(null)
+                if (LiveGesturePolicy.blockMoreDrawer(settings.get(), p.args[swipeArgument])) {
+                    p.setResult(null)
+                    FeatureProbe.DRAWER.applied()
+                }
             }
         })
         HookRuntime.deoptimize(open)
@@ -28,7 +31,10 @@ internal class LiveMoreDrawerHook(private val settings: Supplier<Config>) {
             HookRuntime.hookMethod(base.getDeclaredMethod(name, MotionEvent::class.java), object : MethodHook() {
                 override fun beforeHookedMethod(p: MethodHookParam) {
                     if (drawer.isInstance(p.thisObject) && settings.get().b("LIVE_DISABLE_MORE_DRAWER") &&
-                        !visible(p.thisObject as View)) p.setResult(false)
+                        !visible(p.thisObject as View)) {
+                        p.setResult(false)
+                        FeatureProbe.DRAWER.applied()
+                    }
                 }
             })
         }

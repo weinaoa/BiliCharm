@@ -153,7 +153,10 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
         for (name in arrayOf("onInterceptTouchEvent", "onTouchEvent")) {
             HookRuntime.hookMethod(recycler.getDeclaredMethod(name, MotionEvent::class.java), object : MethodHook() {
                 override fun beforeHookedMethod(p: MethodHookParam) {
-                    if (LiveGesturePolicy.blockRoomSwipe(settings.get())) p.setResult(false)
+                    if (LiveGesturePolicy.blockRoomSwipe(settings.get())) {
+                        p.setResult(false)
+                        FeatureProbe.SWIPE.applied()
+                    }
                 }
             })
         }
@@ -291,6 +294,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
             val count = if (settled) stable + 1 else 0
             if (count >= 3 || android.os.SystemClock.uptimeMillis() - started >= 1600L) {
                 transitions.remove(activity)
+                if (count >= 3) FeatureProbe.LIVE_GESTURE.applied()
                 trace("transition target=$target settled=$settled mode=$current size=${decor.width}x${decor.height}")
             } else awaitLayout(activity, token, target, started, count, mode)
         }, 80L)

@@ -123,6 +123,7 @@ class LiveMedalHook {
             entry.translationX = rect.left.toFloat()
             entry.translationY = rect.top.toFloat()
             entry.visibility = View.VISIBLE
+            FeatureProbe.MEDAL.applied()
         }
 
         @Throws(Exception::class)
@@ -327,6 +328,7 @@ class LiveMedalHook {
                 activity.startActivity(intent)
                 refreshing = true
                 activity.finish()
+                FeatureProbe.REFRESH.applied()
                 HookRuntime.log("[BiliCharm] LIVE_ROOM_REFRESH")
             } catch (e: Throwable) {
                 if ((status != null)) {

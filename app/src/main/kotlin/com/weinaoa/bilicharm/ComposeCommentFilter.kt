@@ -80,6 +80,7 @@ internal class ComposeCommentFilter private constructor(private val reply: Class
                 }
                 if (kept.size != list.size) {
                     param.setResult(kept)
+                    FeatureProbe.FILTER.applied()
                     if (reports.getAndIncrement() < 20) {
                         HookRuntime.log("COMMENT_FILTER_APPLIED type=${type.simpleName}.$name removed=${list.size - kept.size}")
                     }

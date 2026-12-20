@@ -614,9 +614,14 @@ class InAppSettings {
             navigationGuide()
             return
         }
+        if (section == "功能检测") {
+            FeatureDiagnosticsPage(widgets, body!!).render()
+            return
+        }
         if (section.equals("运行诊断")) {
             startGroup("模块运行")
             guideRow("加载状态", BiliCharmModule.statusSummary)
+            row("功能检测", "查看各功能的适配情况与执行记录") { open("功能检测") }
             row("运行日志", "标记问题、复制或导出最近的运行日志", lambda@ { DiagnosticLogs.show(HostActions.activity(host), language) })
             return
         }

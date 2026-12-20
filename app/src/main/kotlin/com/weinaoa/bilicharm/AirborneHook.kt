@@ -158,11 +158,13 @@ class AirborneHook {
                                     return@lambda
                                 }
                                 Reflector.callMethod(core, "seekTo", target)
+                                FeatureProbe.SEEK.applied()
                                 lastTrace = (("已请求空降到 " + seconds) + " 秒")
                                 android.util.Log.i("BiliCharmAirborne", lastTrace)
                                 Toast.makeText(context, ("空降到 " + String.format(Locale.ROOT, "%d:%02d", (seconds / 60), (seconds % 60))), Toast.LENGTH_SHORT).show()
                             } catch (e: Throwable) {
                                 lastTrace = "空降接口调用失败"
+                                FeatureProbe.SEEK.failed("跳转失败")
                                 android.util.Log.i("BiliCharmAirborne", lastTrace)
                             } })
                         if ((Looper.myLooper() == Looper.getMainLooper())) {

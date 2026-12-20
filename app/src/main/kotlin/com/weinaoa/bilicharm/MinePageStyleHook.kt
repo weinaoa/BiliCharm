@@ -40,6 +40,7 @@ internal class MinePageStyleHook(private val settings: Supplier<Config>) {
                 if (MinePageStyle.sectionStyle(mode) == null) return
                 try {
                     val changed = adapter.apply(param.result, mode)
+                    if (changed > 0) FeatureProbe.MINE.applied()
                     if (changed > 0 && reported.compareAndSet(false, true)) {
                         HookRuntime.log("MINE_STYLE_APPLIED mode=$mode groups=$changed")
                     }

@@ -25,6 +25,7 @@ internal class CommentFilterHook(private val settings: Supplier<Config>) {
         val adapter = CommentFilterAdapter(Class.forName(prefix + "ReplyInfo", false, loader), replies)
         fun transform(value: Any?): Any? {
             val result = adapter.apply(value, filter())
+            if (result.removed > 0) FeatureProbe.FILTER.applied()
             if (result.removed > 0 && reports.getAndIncrement() < 20) {
                 // Never record comment text, user names, IDs or the user's rules.
                 HookRuntime.log("COMMENT_FILTER_APPLIED type=${value!!.javaClass.simpleName} removed=${result.removed}")

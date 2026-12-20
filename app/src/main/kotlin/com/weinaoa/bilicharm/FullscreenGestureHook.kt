@@ -276,6 +276,7 @@ class FullscreenGestureHook {
                 } else {
                     exitFullscreen(detector, request, transition)
                 }
+                FeatureProbe.VIDEO_GESTURE.applied()
                 HookRuntime.log("[BiliCharm] GESTURE_REQUEST ${if (request.target == 1) "enter" else "exit"} during-move pili")
             } catch (error: Throwable) {
                 transitions.remove(request.control)

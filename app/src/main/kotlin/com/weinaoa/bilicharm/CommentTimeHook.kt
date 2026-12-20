@@ -55,6 +55,7 @@ internal class CommentTimeHook(private val settings: Supplier<Config>) {
                 val formatted = scope.current() ?: return
                 if ((p.args[13] as? String).isNullOrBlank()) return
                 p.args[13] = formatted
+                FeatureProbe.TIME.applied()
                 if (reported.add("compose")) HookRuntime.log("COMMENT_TIME_RENDER compose")
             }
         })
@@ -97,6 +98,7 @@ internal class CommentTimeHook(private val settings: Supplier<Config>) {
                         if (reported.add(shape)) HookRuntime.log("COMMENT_TIME_RENDER $shape")
                     }
                     param.result = formatted + if (ip.isNullOrBlank()) "" else " $ip"
+                    FeatureProbe.TIME.applied()
                 }
             })
         }

@@ -236,7 +236,9 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
                 val target = if (commit) state.target() else null
                 val speed = target ?: beforeHold
                 if (speed != applied) setSpeed.invoke(player, speed)
-                finish(target != null && abs(read() - speed) < .001f)
+                val success = target != null && abs(read() - speed) < .001f
+                if (target != null) FeatureProbe.STORY.speedResult(success, state.lockedSpeed != null)
+                finish(success)
                 applied = state.lockedSpeed
             } finally {
                 controls.get()?.requestDisallowInterceptTouchEvent(false)

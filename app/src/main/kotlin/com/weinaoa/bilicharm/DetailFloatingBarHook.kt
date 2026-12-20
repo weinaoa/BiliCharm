@@ -285,6 +285,7 @@ class DetailFloatingBarHook {
                 overlay!!.layout(safe, parameters.lift, geometry.heightDp.takeIf { it > 0f } ?: 54f)
                 contentExtension!!.apply()
                 compact?.sampling(true); video?.sampling(true)
+                (if (compact != null) FeatureProbe.DYNAMIC else FeatureProbe.VIDEO_BOTTOM).applied()
             } catch (error: Throwable) {
                 restore()
                 android.util.Log.w("BiliCharm", "DETAIL_FLOATING_BYPASS", error)

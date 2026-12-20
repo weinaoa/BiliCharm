@@ -305,12 +305,14 @@ class ImmersiveStatusBarHook {
                 storyInsets.statusReady(activity)
                 val navFill = saved.navigationColor.takeIf { nativeLiveNavigation && Build.VERSION.SDK_INT >= 30 }
                 protection.apply(config.b("STATUS_BAR_PROTECTION"), navFill)
+                FeatureProbe.STATUS.applied()
                 if (!decor.isLaidOut()) {
                     decor.requestApplyInsets()
                 }
             } catch (e: Throwable) {
                 changing = false
                 restore()
+                FeatureProbe.STATUS.failed("布局失败")
                 HookRuntime.log(("[BiliCharm] IMMERSIVE_STATUS_BYPASS " + e.javaClass.getSimpleName()))
             } finally {
                 changing = false

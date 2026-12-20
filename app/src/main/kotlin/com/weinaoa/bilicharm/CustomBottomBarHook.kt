@@ -115,6 +115,7 @@ internal class CustomBottomBarHook(private val config: Supplier<Config>) {
                 val toEnd = space * (index + 1) / showing.size
                 val left = if (rtl) track.width - track.paddingRight - toEnd else track.paddingLeft + fromStart
                 changes.getValue(child).place(left, toEnd - fromStart)
+                FeatureProbe.CUSTOM.applied()
             }
         }
 

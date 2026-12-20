@@ -759,6 +759,7 @@ internal class HomeTopGlass(private val activity: Activity) {
                 // OFF keeps the native artwork but still needs the scrolling feed.
                 cover = SkinCover(views, mode, surface, glass)
                 cover?.setVisible(true)
+                if (mode != TopBackground.OFF) FeatureProbe.BACKDROP.applied()
                 if (!glass) return
                 backdrop = material?.let { Backdrop(views, cover).also { scene -> scene.refresh() } }
                 val upper = HomeGlassSurfaces(activity, views.top, backdrop?.node, dark)
@@ -787,6 +788,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             }
             if (glass) channelAccent = FloatingBarColors.selected(activity, config)
             channels?.alignToolbar()
+            if (glass) FeatureProbe.HOME_TOP.applied()
         } catch (e: Exception) {
             clear()
             if (!warned) HookRuntime.log("HOME_TOP_GLASS_UNSUPPORTED: $e")

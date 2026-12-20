@@ -234,7 +234,9 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 if (behindSplash) return
                 suppress(native)
                 extend(native, safe + ((height+4f+12f+recipe.lift)*activity.resources.displayMetrics.density).toInt())
+                FeatureProbe.HOME_BOTTOM.applied()
             } catch (failure: Throwable) {
+                FeatureProbe.HOME_BOTTOM.failed("布局失败")
                 restore(); HookRuntime.log("[BiliCharm] SOFT_GLASS_HOME_BYPASS "+failure.javaClass.simpleName+": "+failure.message)
             } finally { updating = false }
         }

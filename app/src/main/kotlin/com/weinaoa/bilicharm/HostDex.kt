@@ -51,7 +51,7 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
         val hits = mutableListOf<MethodRef>()
         each { hits += it.findMethod(label, query) }
         if (hits.size > 1) throw NoSuchMethodException("$label: ${hits.size} candidates")
-        return hits.singleOrNull()
+        return hits.singleOrNull()?.also { FeatureAdapter.current()?.located?.incrementAndGet() }
     }
 
     fun rpc(request: String, response: String? = null, owner: Class<*>? = null): java.lang.reflect.Method {

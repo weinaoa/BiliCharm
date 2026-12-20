@@ -109,6 +109,7 @@ internal object LiveTabletLevelHook {
 
                 // Let native startChange capture the baseline. Keep the player model intact.
                 cached.set(view, full)
+                FeatureProbe.LEVELS.applied()
                 return try {
                     chain.proceed()
                 } finally {

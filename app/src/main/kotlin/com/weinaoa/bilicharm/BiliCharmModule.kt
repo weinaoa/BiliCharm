@@ -93,24 +93,28 @@ class BiliCharmModule : XposedModule() {
                 DiagnosticLogs.error("STATS_SYNC", error)
             } }, 2, 2, TimeUnit.SECONDS)
         try {
-            CustomBottomBarHook(lambda@ { options.config }).install(application)
+            FeatureAdapter.CUSTOM.install(observer = true) { CustomBottomBarHook(lambda@ { options.config }).install(application) }
         } catch (e: Throwable) {
             log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            DetailBottomBarHook(lambda@ { options.config }).install(application)
+            FeatureAdapter.SCROLL.install(observer = true) { DetailBottomBarHook(lambda@ { options.config }).install(application) }
         } catch (e: Throwable) {
             log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
 
         // The tablet handle uses host resources only. Observe direct room launches before indexing.
-        application.registerActivityLifecycleCallbacks(LiveChatToggleHook { options.config })
+        FeatureAdapter.CHAT.install(observer = true) { application.registerActivityLifecycleCallbacks(LiveChatToggleHook { options.config }) }
 
         // The very first launch can itself be a settings intent.
         runCatching { BiliSettingsHook.installRoute(application) }
             .onFailure { log("SETTINGS_ROUTE_UNSUPPORTED: $it") }
         val dex = runCatching { HostDex(context, moduleApplicationInfo.sourceDir) }
-            .onFailure { log("DEX_INIT_UNAVAILABLE: $it") }.getOrNull() ?: return
+            .onFailure {
+                FeatureAdapter.startupFailure = "DexKit · ${it.javaClass.simpleName}"
+                FeatureAdapter.finished = true
+                log("DEX_INIT_UNAVAILABLE: $it")
+            }.getOrNull() ?: return
         val cached = dex.ready(options.config.b("PLAYER_LONG_PRESS_SPEED_LOCK"))
         // Start observing the launcher before an index rebuild can miss its first frame.
         val earlyHome = if (!cached && android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -118,7 +122,7 @@ class BiliCharmModule : XposedModule() {
             runCatching {
                 val intent = application.packageManager.getLaunchIntentForPackage(application.packageName)
                 val info = intent?.resolveActivityInfo(application.packageManager, 0) ?: return@runCatching null
-                HomeGlassHook { options.config }.also { it.install(application, info.targetActivity ?: info.name) }
+                HomeGlassHook { options.config }.also { FeatureAdapter.HOME.install(observer = true) { it.install(application, info.targetActivity ?: info.name) } }
             }.onFailure { log("HOME_GLASS_EARLY_UNAVAILABLE: $it") }.getOrNull()
         } else null
         fun attach() {
@@ -126,8 +130,10 @@ class BiliCharmModule : XposedModule() {
             try {
                 dex.use { installApplication(application, context, it, earlyHome) }
             } catch (error: Throwable) {
+                FeatureAdapter.startupFailure = "接入失败 · ${error.javaClass.simpleName}"
                 log("HOOK_INSTALL_FAILED: $error")
             } finally {
+                FeatureAdapter.finished = true
                 val elapsed = android.os.SystemClock.elapsedRealtime() - begin
                 DiagnosticLogs.record("HOOK_INSTALL", "cached=$cached elapsed=${elapsed}ms")
             }
@@ -172,61 +178,63 @@ class BiliCharmModule : XposedModule() {
         }
 
         try {
-            ImmersiveStatusBarHook(lambda@ { options.config }).install(application, dex)
+            FeatureAdapter.STATUS.install(observer = true) { ImmersiveStatusBarHook(lambda@ { options.config }).install(application, dex) }
         } catch (e: Throwable) {
             log(("IMMERSIVE_STATUS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            HomeBottomBarHook(lambda@ { options.config }).install(application, dex)
+            FeatureAdapter.SCROLL.install(observer = true) { HomeBottomBarHook(lambda@ { options.config }).install(application, dex) }
         } catch (e: Throwable) {
             log(("HOME_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         val detailGlass = if (android.os.Build.VERSION.SDK_INT >= 33)
             DetailFloatingBarHook { options.config } else null
         try {
-            NavigationBarHook(compatibility, opusBottomDock::handlesNavigation, detailGlass).install(application, dex)
+            FeatureAdapter.NAV.install(observer = true) { NavigationBarHook(compatibility, opusBottomDock::handlesNavigation, detailGlass).install(application, dex) }
         } catch (e: Throwable) {
             log(("NAVIGATION_EDGE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
             if ((android.os.Build.VERSION.SDK_INT >= 33)) {
                 val home = earlyHome ?: HomeGlassHook { options.config }
-                home.resolve(dex)
-                if (earlyHome == null) home.install(application)
+                FeatureAdapter.HOME.install(observer = true) {
+                    home.resolve(dex)
+                    if (earlyHome == null) home.install(application)
+                }
             }
         } catch (e: Throwable) {
             log(("HOME_GLASS_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
             if ((android.os.Build.VERSION.SDK_INT >= 33)) {
-                detailGlass?.install(application, dex)
+                FeatureAdapter.DETAIL.install(observer = true) { detailGlass?.install(application, dex) }
             }
         } catch (e: Throwable) {
             log(("DETAIL_FLOATING_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            LiveMedalHook.install(dex)
+            FeatureAdapter.MEDAL.install { LiveMedalHook.install(dex) }
         } catch (e: Throwable) {
             log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) }
+            FeatureAdapter.ISLAND.install { MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) } }
         } catch (e: Throwable) {
             log("MEDIA_ISLAND_VIDEO_UNSUPPORTED: $e")
         }
         try {
-            LiveMediaNotificationHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.MEDIA.install { LiveMediaNotificationHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("LIVE_MEDIA_UNSUPPORTED: $e")
         }
         try {
-            LiveMoreDrawerHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.DRAWER.install { LiveMoreDrawerHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("LIVE_MORE_DRAWER_UNSUPPORTED: $e")
         }
 
         try {
-            AirborneHook.install(dex, lambda@ { options.config })
+            FeatureAdapter.SEEK.install { AirborneHook.install(dex, lambda@ { options.config }) }
         } catch (e: Throwable) {
             log("AIRBORNE_UNSUPPORTED: $e")
         }
@@ -236,41 +244,41 @@ class BiliCharmModule : XposedModule() {
             log("PLAYER_SPEED_UNSUPPORTED: $e")
         }
         try {
-            CommentTimeHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.TIME.install { CommentTimeHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("COMMENT_TIME_UNSUPPORTED: ${e.javaClass.simpleName}")
         }
         try {
-            CommentFilterHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.FILTER.install { CommentFilterHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("COMMENT_FILTER_UNSUPPORTED: ${e.javaClass.simpleName}")
         }
         try {
-            MinePageStyleHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.MINE.install { MinePageStyleHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("MINE_STYLE_UNSUPPORTED: ${e.javaClass.simpleName}")
         }
         try {
-            install(dex)
+            FeatureAdapter.MERGE.install { install(dex) }
             mergeReady = true
         } catch (e: Throwable) {
             runtimeError = ("弹幕接口不兼容：" + e.javaClass.getSimpleName())
             log(("INCOMPATIBLE: " + e))
         }
         try {
-            FullscreenGestureHook(lambda@ { options.config }).install(dex)
+            FeatureAdapter.VIDEO_GESTURE.install { FullscreenGestureHook(lambda@ { options.config }).install(dex) }
             gestureReady = true
         } catch (e: Throwable) {
             runtimeError += (" 手势接口不兼容：" + e.javaClass.getSimpleName())
             log(("GESTURE_UNSUPPORTED: " + e))
         }
         background.execute { reportRuntime(context) }
-        runCatching { LiveDirectFullscreenHook.install(dex) { options.config } }
+        runCatching { FeatureAdapter.DIRECT.install { LiveDirectFullscreenHook.install(dex) { options.config } } }
             .onFailure { log("LIVE_DIRECT_FULLSCREEN_UNSUPPORTED: $it") }
-        runCatching { LiveTabletLevelHook.install(dex) { options.config } }
+        runCatching { FeatureAdapter.LEVELS.install { LiveTabletLevelHook.install(dex) { options.config } } }
             .onFailure { log("LIVE_TABLET_LEVEL_UNSUPPORTED: $it") }
         try {
-            LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex)
+            FeatureAdapter.LIVE_GESTURE.install { LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("LIVE_GESTURE_UNSUPPORTED: $e")
         }
@@ -320,6 +328,7 @@ class BiliCharmModule : XposedModule() {
             return
         }
         options = Merger.Options(config)
+        runningConfig = config
         previousConfig = json
         errorLogged.set(false)
         if (!config.b("REPORT_STATS")) {
@@ -415,8 +424,11 @@ class BiliCharmModule : XposedModule() {
                 var count: Method = (reply)!!.javaClass.getMethod("getElemsCount")
                 log(((("MERGE " + count.invoke(reply)) + " -> ") + count.invoke(result)))
             }
-            return AirborneHook.decorate(result, snapshot.config)
+            val decorated = AirborneHook.decorate(result, snapshot.config)
+            if (result !== reply) FeatureProbe.MERGE.applied()
+            return decorated
         } catch (e: Throwable) {
+            FeatureProbe.MERGE.failed("处理失败")
             error(e)
             return reply
         }
@@ -429,6 +441,8 @@ class BiliCharmModule : XposedModule() {
     }
 
     companion object {
+        @Volatile internal var runningConfig = Config()
+            private set
         @Volatile @JvmField var statusSummary: String = "模块正在加载"
 
         private val PREFIX: String = "com.bapis.bilibili.community.service.dm.v1."

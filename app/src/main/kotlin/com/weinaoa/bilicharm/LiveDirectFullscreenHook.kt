@@ -45,13 +45,18 @@ internal object LiveDirectFullscreenHook {
                     if (requested != "HD_HALF_LAND" || !player.isInstance(p.thisObject)) return
                     val entering = initializing.get() == true ||
                         (current.invoke(p.thisObject) as? Enum<*>)?.name == "VERTICAL_FULLSCREEN"
-                    if (LiveGesturePolicy.directFullscreen(settings(), requested, entering)) p.args[0] = full
+                    if (LiveGesturePolicy.directFullscreen(settings(), requested, entering)) {
+                        p.args[0] = full
+                        FeatureProbe.DIRECT.applied()
+                    }
                 }
             })
             hooks += HookRuntime.hookMethod(orientation.getMethodInstance(dex.loader), object : MethodHook() {
                 override fun beforeHookedMethod(p: MethodHookParam) {
-                    if (LiveGesturePolicy.directFullscreen(settings(), (p.args[0] as? Enum<*>)?.name, true))
+                    if (LiveGesturePolicy.directFullscreen(settings(), (p.args[0] as? Enum<*>)?.name, true)) {
                         p.args[0] = full
+                        FeatureProbe.DIRECT.applied()
+                    }
                 }
             })
         } catch (failure: Throwable) {

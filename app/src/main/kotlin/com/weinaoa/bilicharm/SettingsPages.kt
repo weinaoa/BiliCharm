@@ -196,12 +196,13 @@ internal object SettingsPages {
 
     fun groups(page: String): List<Section> = sections[page].orEmpty()
     fun links(page: String): List<Link> = groups(page).flatMap { it.links }
-    fun parent(page: String): String? = sections.entries.firstOrNull { (_, groups) -> groups.any { group -> group.links.any { it.page == page } } }?.key
-    fun requiredMaster(page: String): String? = parent(page)?.let { links(it).single { link -> link.page == page }.enabledBy }
+    fun parent(page: String): String? = if (page == "功能检测") "运行诊断" else
+        sections.entries.firstOrNull { (_, groups) -> groups.any { group -> group.links.any { it.page == page } } }?.key
+    fun requiredMaster(page: String): String? = parent(page)?.let { links(it).singleOrNull { link -> link.page == page }?.enabledBy }
     fun title(page: String): String = if (page == "home") "模块" else categories.firstOrNull { it.page == page }?.title ?: page
     fun path(page: String): String = parent(page)?.let { "${path(it)} › ${title(page)}" }
         ?: categories.firstOrNull { it.page == page }?.let { "${it.group} › ${it.title}" } ?: title(page)
-    fun allPages(): List<String> = (listOf("home") + categories.map { it.page } + sections.values.flatten().flatMap { it.links }.map { it.page }).distinct()
+    fun allPages(): List<String> = (listOf("home", "功能检测") + categories.map { it.page } + sections.values.flatten().flatMap { it.links }.map { it.page }).distinct()
     fun pageFor(field: Config.Field): String = pageByKey.getValue(field.key)
     fun visible(field: Config.Field, advanced: Boolean, searchTarget: String?): Boolean =
         when (field.visibility) {

@@ -140,9 +140,11 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
             restorePlaceholder()
             binding = next
             next.attach()
+            FeatureProbe.VIDEO_TOP.applied()
             return false
         } catch (error: Throwable) {
             failed = true
+            FeatureProbe.VIDEO_TOP.failed("布局失败")
             clear()
             HookRuntime.log("VIDEO_HEADER_UNSUPPORTED: $error")
             return true

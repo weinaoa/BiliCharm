@@ -139,6 +139,9 @@ internal object MediaIslandHook {
     fun addShare(notification: Notification, title: String?, content: String?, url: String?) {
         val extras = notification.extras
         val payload = MediaIslandShare.payload(extras.getString(MediaIslandShare.EXTRA), title, content, url)
-        if (payload != null) extras.putString(MediaIslandShare.EXTRA, payload)
+        if (payload != null) {
+            extras.putString(MediaIslandShare.EXTRA, payload)
+            FeatureProbe.ISLAND.applied()
+        }
     }
 }

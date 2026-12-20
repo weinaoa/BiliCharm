@@ -30,14 +30,28 @@ class HookRuntime {
 
         @JvmStatic fun hookMethod(method: Executable, callback: MethodHook): MethodHook.Unhook {
             val framework = api()
+            val adapter = FeatureAdapter.current()
             val report = Consumer<Throwable> { failure ->
+                adapter?.failure("回调异常", failure)
                 DiagnosticLogs.error("HOOK_ERROR", failure)
                 framework.log(6, "BiliCharm", "Hook callback failed", failure)
             }
-            val registration = framework.hook(method)
-                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                .intercept { chain -> callback.intercept(chain, report) }
-            return MethodHook.Unhook(registration::unhook)
+            val registration = try {
+                framework.hook(method)
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                    .intercept { chain ->
+                        adapter?.callbacks?.incrementAndGet()
+                        callback.intercept(chain, report)
+                    }
+            } catch (error: Throwable) {
+                adapter?.failure("挂载失败", error)
+                throw error
+            }
+            adapter?.attached?.incrementAndGet()
+            return MethodHook.Unhook {
+                registration.unhook()
+                adapter?.attached?.decrementAndGet()
+            }
         }
 
         @JvmStatic @Throws(Throwable::class)

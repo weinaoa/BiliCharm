@@ -132,6 +132,7 @@ class LiveMediaNotificationHook(private val settings: Supplier<Config>) {
                         .setShowActionsInCompactView(0))
                     .build()
                 p.result = notification
+                FeatureProbe.MEDIA.applied()
                 old.extras.getString(MediaIslandShare.EXTRA)?.let { notification.extras.putString(MediaIslandShare.EXTRA, it) }
                 if (MediaIslandHook.xiaomi && settings.get().b(MediaIslandShare.SETTING)) {
                     // A changed room adapter should only disable sharing for this notification.

@@ -347,6 +347,7 @@ class DetailBottomBarHook {
                 }
             }
             fractions.put(bar!!, fraction)
+            if (fraction >= .999f) FeatureProbe.SCROLL.applied()
         }
 
         fun restoreViewport() {

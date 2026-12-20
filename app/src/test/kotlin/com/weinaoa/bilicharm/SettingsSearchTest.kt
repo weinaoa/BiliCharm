@@ -45,7 +45,7 @@ object SettingsSearchTest {
         check(entries.single { it.field.key == "REPORT_DETAILS" }.page == "弹幕合并设置")
         check(entries.single { it.field.key == "REPORT_STATS" }.category == "优化 › 弹幕 › 弹幕合并设置")
         check(entries.single { it.field.key == "APP_THEME" }.let { it.page == "home" && it.category == "模块" })
-        check(SettingsSearch.find("诊断").all { it.page == "运行诊断" })
+        check(SettingsSearch.find("诊断").map { it.page }.toSet() == setOf("运行诊断", "功能检测"))
         check(SettingsSearch.find("日志").all { it.page == "运行诊断" })
         check(SettingsSearch.find("弹幕统计").any { it.page == "弹幕合并设置" })
         check(entries.single { it.field.key == "HOME_HIDE_BOTTOM_BAR" }.page == "底栏")

@@ -769,3 +769,47 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 手势接口不兼容：	手勢介面不相容：	Incompatible gesture interface:
 主页底栏	主頁底欄	Home bottom bar
 动态评论底栏	動態留言底欄	Post comment bar
+功能检测	功能檢測	Feature checks
+查看各功能的适配情况与执行记录	查看各功能的適配情況與執行記錄	Check compatibility and execution by feature
+接入失败	接入失敗	Setup failed
+定位失败	定位失敗	Lookup failed
+挂载失败	掛載失敗	Hook failed
+回调异常	回呼異常	Callback error
+未启用	未啟用	Off
+检测中	檢測中	Checking
+未挂载	未掛載	Not attached
+部分适配	部分適配	Partial
+执行异常	執行異常	Execution error
+待触发	待觸發	Waiting
+已触发	已觸發	Called
+已执行	已執行	Executed
+已验证	已驗證	Verified
+系统不支持	系統不支援	Unsupported OS
+倍速回读未确认	倍速回讀未確認	Speed not confirmed
+共享接入统计	共用接入統計	Shared adapter counts
+唯一定位	唯一定位	Unique lookups
+挂载	掛載	Hooks
+已注册监听	已註冊監聽	Listener registered
+回调	回呼	Callbacks
+锁定	鎖定	Locks
+恢复	恢復	Restores
+未发现接入记录	未發現接入記錄	No registration recorded
+已启用	已啟用	Enabled
+需关注	需關注	Issues
+全部	全部	All
+刷新	重新整理	Refresh
+复制报告	複製報告	Copy report
+仅统计本次进程，按运行中的配置显示。回调不代表执行成功。点按功能查看详情。	僅統計本次程序，按執行中的設定顯示。回呼不代表執行成功。點選功能查看詳情。	Current process and active settings only. A callback does not confirm success. Tap a feature for details.
+暂无需关注的记录	暫無需關注的記錄	No issues recorded
+暂无已启用的功能	暫無已啟用的功能	No features enabled
+检测报告已复制	檢測報告已複製	Report copied
+复制失败	複製失敗	Copy failed
+处理失败	處理失敗	Processing failed
+布局失败	版面配置失敗	Layout failed
+跳转失败	跳轉失敗	Seek failed
+B站	B站	Bilibili
+动态操作按钮识别失败	動態操作按鈕辨識失敗	Post actions not recognized
+长按上滑锁定，下滑恢复	長按上滑鎖定，下滑恢復	Hold and swipe up to lock or down to restore
+在画面中部滑动切换全屏	在畫面中部滑動切換全螢幕	Swipe in the center to toggle fullscreen
+进入评论区后刷新检测	進入留言區後重新整理檢測	Refresh after opening comments
+请在平板直播间测试	請在平板直播間測試	Test in a live room on a tablet

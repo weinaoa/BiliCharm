@@ -26,6 +26,7 @@
 |  Live Stream   | Media notifications (Xiaomi System); fan badge activation; gesture interaction blocking; hiding the arrow in the tablet-version danmaku (bullet comment) area; volume/brightness adjustment controls for the tablet-version video player |
 |    Danmaku     |                                                                                               Danmaku navigation (jumping to specific points) and merging                                                                                                |
 |    Comments    |                                                                                                       Precise timestamp display; comment filtering                                                                                                       |
+| Diagnostics | Open Feature checks under Runtime diagnostics to inspect hook registration, callbacks and execution in the current process, filter issues and copy a report. |
 | Other Features |                                                                                                                   Under development...                                                                                                                   |
 
 **TIPs**:

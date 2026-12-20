@@ -135,6 +135,7 @@ internal class ComposeOpusFloatingDock(
             config.s("HOME_GLASS_COLOR_MODE") == "theme")
         host.layout(safe, parameters.lift, height)
         surface.sampling(session.collapse < .999f)
+        if (actionsVerified) FeatureProbe.DYNAMIC.applied()
     }
 
     private fun readActions() {
@@ -150,6 +151,7 @@ internal class ComposeOpusFloatingDock(
         // Do not retain an inert overlay if the host has permanently replaced its actions.
         if (!actionsVerified && deadline == Long.MAX_VALUE) deadline = lastRead + 1800L
         if (!actionsVerified && dock != null && lastRead >= deadline) {
+            FeatureProbe.DYNAMIC.failed("动态操作按钮识别失败")
             CompatibilityDiagnostics.record("OPUS_FLOATING_ACTIONS_LOST")
             release()
         }

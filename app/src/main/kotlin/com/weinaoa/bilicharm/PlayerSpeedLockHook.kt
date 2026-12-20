@@ -74,6 +74,7 @@ internal class PlayerSpeedLockHook(loader: ClassLoader, manager: Class<*>, priva
                             try { writeBase(instance, target) } finally { writing = false }
                             baseSpeed(instance)?.let { abs(it - target) < .001f } == true
                         }.getOrElse { DiagnosticLogs.error("PLAYER_LOCK_ERROR", it); false }
+                        if (target != null) FeatureProbe.LOCK.speedResult(success, session.state.lockedSpeed != null)
                         session.finish(success)
                         if (success) DiagnosticLogs.record("PLAYER_LOCK_COMMIT", "base=$target")
                     }

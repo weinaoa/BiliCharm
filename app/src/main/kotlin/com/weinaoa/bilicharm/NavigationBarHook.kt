@@ -626,6 +626,7 @@ internal class NavigationBarHook(
                 }
                 if (!applied) captureWindow()
                 extendWindow()
+                FeatureProbe.NAV.applied()
                 if (keepKeyboardInsets) {
                     val sheet = sheetInsets ?: return false
                     val covered = if (Build.VERSION.SDK_INT >= 30) keyboard?.coveredBottom(insets) ?: 0 else 0
@@ -650,6 +651,7 @@ internal class NavigationBarHook(
             } catch (e: Throwable) {
                 restore()
                 failed = true
+                FeatureProbe.NAV.failed("布局失败")
                 HookRuntime.log(("[BiliCharm] NAVIGATION_EDGE_BYPASS: " + e.javaClass.getSimpleName()))
             } finally {
                 changing = false
