@@ -19,6 +19,8 @@ internal class CommentFilterHook(private val settings: Supplier<Config>) {
     fun install(dex: HostDex) {
         val loader = dex.loader
         val prefix = "com.bapis.bilibili.main.community.reply.v1."
+        runCatching { ComposeCommentFilter.install(loader, prefix, ::filter) }
+            .onFailure { HookRuntime.log("COMMENT_FILTER_COMPOSE_UNAVAILABLE: $it") }
         val replies = listOf("MainListReply", "DetailListReply", "DialogListReply").map { Class.forName(prefix + it, false, loader) }
         val adapter = CommentFilterAdapter(Class.forName(prefix + "ReplyInfo", false, loader), replies)
         fun transform(value: Any?): Any? {

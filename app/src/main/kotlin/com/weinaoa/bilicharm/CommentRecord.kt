@@ -23,10 +23,10 @@ internal class CommentRecordReader(private val reply: Class<*>) {
     private val ctrlType = ctrl?.returnType
     private val mid = method(reply, "getMid")
     private val count = method(reply, "getCount")
-    private val at = contentType?.let { method(it, "getAtNameToMidMap") }
-    private val emotes = contentType?.let { method(it, "getEmotesMap") }
-    private val urls = contentType?.let { method(it, "getUrlsMap") }
-    private val pictures = contentType?.let { method(it, "getPicturesCount") }
+    private val at = contentType?.let { method(it, "getAtNameToMidMap") ?: method(it, "getAtNameToMid") }
+    private val emotes = contentType?.let { method(it, "getEmotesMap") ?: method(it, "getEmotes") }
+    private val urls = contentType?.let { method(it, "getUrlsMap") ?: method(it, "getUrls") }
+    private val pictures = contentType?.let { method(it, "getPicturesCount") ?: method(it, "getPictures") }
     private val parent = method(reply, "getParentReplyMember")
     private val parentName = parent?.returnType?.let { method(it, "getName") }
     private val flags = listOf("getIsUpTop", "getIsAdminTop", "getIsVoteTop", "getIsNote", "getIsNoteV2")
@@ -49,16 +49,21 @@ internal class CommentRecordReader(private val reply: Class<*>) {
         }.toMap()
         val linkKeys = if (data == null) emptySet() else (urls?.invoke(data) as? Map<*, *>).orEmpty().keys.filterIsInstance<String>().toSet()
         val emoteKeys = if (data == null) emptySet() else (emotes?.invoke(data) as? Map<*, *>).orEmpty().keys.filterIsInstance<String>().toSet()
-        val legacy = if (hasMember?.invoke(value) == true) member?.invoke(value) else null
+        val legacy = if (hasMember == null || hasMember.invoke(value) == true) member?.invoke(value) else null
         val defaultAvatar = if (legacy != null && (memberMid?.invoke(legacy) as? Number)?.toLong()?.let { it > 0 } == true) {
             val uri = (face?.invoke(legacy) as? String)?.takeIf(String::isNotBlank)
             val status = (vip?.invoke(legacy) as? Number)?.toLong()
             if (uri == null || status == null) null else uri.substringBefore('?').substringBefore('#').endsWith("/noface.jpg", true) && status == 0L
         } else null
+        val hasPictures = when (val photos = data?.let { pictures?.invoke(it) }) {
+            is Number -> photos.toInt() > 0
+            is Collection<*> -> photos.isNotEmpty()
+            else -> false
+        }
         return CommentRecord(message, likes, author, uid, (count?.invoke(value) as? Number)?.toLong(), primary,
             pinned || flag("getIsUpTop") || flag("getIsAdminTop") || flag("getIsVoteTop"),
             uid != null && upMid != null && uid == upMid,
-            data != null && ((pictures?.invoke(data) as? Number)?.toInt() ?: 0) > 0,
+            hasPictures,
             flag("getIsNote") || flag("getIsNoteV2"), linkKeys, mentions,
             if (parentName != null) parent?.invoke(value)?.let { (parentName.invoke(it) as? String)?.takeIf(String::isNotBlank) } else null,
             emoteKeys, defaultAvatar)

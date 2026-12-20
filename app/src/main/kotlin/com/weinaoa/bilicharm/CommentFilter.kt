@@ -10,6 +10,7 @@ internal class CommentFilter(private val config: Config) {
     private val names = CommentFilterOptions.patterns(config.s(CommentFilterOptions.NAMES))
     private val texts = CommentFilterOptions.patterns(config.s(CommentFilterOptions.TEXT))
     private fun on(key: String) = config.b(key)
+    val allowUploader = on(CommentFilterOptions.UP)
     val active = on(ENABLED) && (
         (on(CommentFilterOptions.UID_ON) && ids.isNotEmpty()) ||
         (on(CommentFilterOptions.NAME_ON) && names.isNotEmpty()) ||
@@ -40,7 +41,7 @@ internal class CommentFilter(private val config: Config) {
     private fun exempt(c: CommentRecord): Boolean =
         (on(CommentFilterOptions.WHITE_UID_ON) && c.uid in allowed) ||
         (on(CommentFilterOptions.ROOT) && c.root) || (on(CommentFilterOptions.SUB) && !c.root) ||
-        (on(CommentFilterOptions.UP) && c.uploader) || (on(CommentFilterOptions.PIN) && c.pinned) ||
+        (allowUploader && c.uploader) || (on(CommentFilterOptions.PIN) && c.pinned) ||
         (on(CommentFilterOptions.PICTURES) && (c.pictures || c.note)) ||
         (on(CommentFilterOptions.LINK) && CommentKinds.hasLink(c)) ||
         (config.n(CommentFilterOptions.LIKES).let { it >= 0 && c.likes > it.toLong() }) ||

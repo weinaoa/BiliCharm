@@ -6,17 +6,17 @@ import java.lang.reflect.Method
 internal data class CommentAuthor(val nickname: String?, val level: Long?)
 
 /** Reads only the reply author's account fields, never mentions, medals or parent-reply authors. */
-internal class CommentAuthorReader(reply: Class<*>) {
-    private class Access(val has: Method, val get: Method, val hasBasic: Method?, val basic: Method?,
+internal class CommentAuthorReader(reply: Class<*>, private val nullableMembers: Boolean = false) {
+    private class Access(val has: Method?, val get: Method, val hasBasic: Method?, val basic: Method?,
                          val name: Method, val level: Method, val mid: Method) {
         fun read(reply: Any): CommentAuthor? {
-            if (has.invoke(reply) != true) return null
-            var member = get.invoke(reply)
+            if (has != null && has.invoke(reply) != true) return null
+            var member = get.invoke(reply) ?: return null
             if (basic != null) {
-                if (hasBasic!!.invoke(member) != true) return null
-                member = basic.invoke(member)
+                if (hasBasic != null && hasBasic.invoke(member) != true) return null
+                member = basic.invoke(member) ?: return null
             }
-            val nickname = (name.invoke(member) as String).takeIf { it.isNotBlank() }
+            val nickname = (name.invoke(member) as? String)?.takeIf { it.isNotBlank() }
             // A missing/default member must not turn into a known level-zero account.
             val account = mid.invoke(member) as Long
             val accountLevel = (level.invoke(member) as Long).takeIf { account > 0 && it >= 0 }
@@ -25,10 +25,10 @@ internal class CommentAuthorReader(reply: Class<*>) {
     }
 
     private fun access(reply: Class<*>, suffix: String, modern: Boolean): Access? = try {
-        val has = reply.getMethod("has$suffix").also { require(it.returnType == Boolean::class.javaPrimitiveType) }
+        val has = if (nullableMembers) null else reply.getMethod("has$suffix").also { require(it.returnType == Boolean::class.javaPrimitiveType) }
         val get = reply.getMethod("get$suffix")
         val basic = if (modern) get.returnType.getMethod("getBasic") else null
-        val hasBasic = if (modern) get.returnType.getMethod("hasBasic") else null
+        val hasBasic = if (modern && has != null) get.returnType.getMethod("hasBasic") else null
         val type = basic?.returnType ?: get.returnType
         val name = type.getMethod("getName").also { require(it.returnType == String::class.java) }
         val level = type.getMethod("getLevel").also { require(it.returnType == Long::class.javaPrimitiveType) }

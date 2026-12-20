@@ -77,8 +77,26 @@ object CommentRecordTest {
         }
         companion object { @JvmStatic fun newBuilder() = Builder(Response()) }
     }
+    class NullableMember(val basic: Member?)
+    class KotlinContent(val atNameToMid: Map<String, Long>, val emotes: Map<String, Any>,
+                        val urls: Map<String, Any>, val pictures: List<Any>)
+    class KotlinReply(val memberV2: NullableMember?, val member: Member? = null) {
+        val mid = 42L
+        val content = KotlinContent(mapOf("Alice" to 21L), mapOf("[笑哭]" to 1),
+            mapOf("https://example.com" to 1), listOf(1))
+    }
     class Bare
     @JvmStatic fun main(args: Array<String>) {
+        val type = KotlinReply::class.java
+        val nullable = CommentAuthorReader(type, nullableMembers = true)
+        check(nullable.sources == 2 && CommentAuthorReader(type).sources == 0)
+        check(nullable.read(KotlinReply(NullableMember(null))) == null)
+        check(nullable.read(KotlinReply(null, Member("旧", 3))) == CommentAuthor("旧", 3))
+        val reply = KotlinReply(NullableMember(Member("新", 5)))
+        val compose = CommentRecordReader(type).read(reply, "64K", 5, nullable.read(reply), true, true, 42)
+        check(compose.author == CommentAuthor("新", 5) && compose.uid == 42L && compose.pinned && compose.uploader)
+        check(compose.pictures && compose.mentions["Alice"] == 21L && "[笑哭]" in compose.emotes)
+        check("https://example.com" in compose.links)
         val authors = CommentAuthorReader(Reply::class.java)
         check(authors.sources == 2)
         check(authors.read(Reply()) == CommentAuthor("用户", 3))
