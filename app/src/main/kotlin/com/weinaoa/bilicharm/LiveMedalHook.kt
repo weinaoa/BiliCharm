@@ -2,7 +2,6 @@ package com.weinaoa.bilicharm
 
 import android.app.*
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.os.*
@@ -111,8 +110,7 @@ class LiveMedalHook {
         private fun alignRank() {
             val target = rank ?: return
             val entry = button ?: return
-            if (activity.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT ||
-                !target.row.isShown || !target.row.isAttachedToWindow ||
+            if (!target.row.isShown || !target.row.isAttachedToWindow ||
                 LiveMoreDrawerHook.visible(drawer)) {
                 entry.visibility = View.GONE
                 return

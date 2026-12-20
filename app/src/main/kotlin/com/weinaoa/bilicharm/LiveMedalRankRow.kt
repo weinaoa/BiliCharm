@@ -104,9 +104,15 @@ internal class LiveMedalRankRow private constructor(
         }
 
         fun find(root: ViewGroup): LiveMedalRankRow? {
-            val id = root.resources.externalIdentifier("ll_lynx_top_left_second_line", "id", root.context.packageName)
-            val row = root.findViewById<ViewGroup>(id) ?: return null
-            if (!row.isShown || row.height <= 0) return null
+            fun area(name: String): ViewGroup? {
+                val id = root.resources.externalIdentifier(name, "id", root.context.packageName)
+                return (root.findViewById<View>(id) as? ViewGroup)?.takeIf { it.isShown && it.height > 0 }
+            }
+            // The fullscreen controller keeps the windowed header attached but hidden.
+            val windowRow = area("ll_lynx_top_left_second_line")
+            val row = windowRow ?: area("ll_left_area")?.takeIf {
+                it.parent === area("rl_widget") && it.childCount == 1
+            } ?: return null
             val host = row.parent as? RelativeLayout ?: return null
             val view = lynx(row) as? ViewGroup ?: return null
             val density = row.resources.displayMetrics.density
@@ -117,6 +123,7 @@ internal class LiveMedalRankRow private constructor(
                     Rect(chip.left, chip.top, chip.right, chip.bottom)
                 view.childCount == 0 && view.width > 0 && view.height > 0 -> {
                     findFlattened(row, host, view)?.let { return it }
+                    if (windowRow == null) return null // No confirmed fullscreen anchor.
                     val inset = density.toInt().coerceAtMost(view.height / 4)
                     Rect(view.width, inset, view.width + 1, view.height - inset)
                 }

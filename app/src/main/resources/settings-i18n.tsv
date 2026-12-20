@@ -675,7 +675,7 @@ HyperModifier 默认	HyperModifier 預設	HyperModifier default
 视频与横屏直播：上滑全屏，下滑退出；直播需禁止上下滑切房	影片與橫向直播：上滑全螢幕，下滑退出；直播需禁止上下滑切房	Video and landscape live: swipe up for fullscreen, down to exit; disable vertical room switching for live
 后台播放显示系统媒体卡片，可暂停与恢复	背景播放顯示系統媒體卡片，可暫停與恢復	Shows a system media card for background playback, with pause and resume
 禁止左滑入口，仍可点击打开更多直播	禁止左滑入口，仍可點選開啟更多直播	Blocks the left-swipe shortcut; tapping More live still works
-竖屏直播间顶部显示点赞入口	直向直播間頂部顯示按讚入口	Shows a like shortcut at the top of portrait live rooms
+直播间顶部显示点赞入口	直播間頂部顯示按讚入口	Shows a like shortcut at the top of live rooms
 点赞成功后重进直播间，更新勋章	按讚成功後重進直播間，更新勳章	Reopens the room after a successful like to refresh the medal
 跳过不足 6 字、数字或否定词不同的相似文本	跳過不足 6 字、數字或否定詞不同的相似文字	Skips similar text shorter than 6 characters or with different numbers or negations
 记录数量与耗时，重复请求重复计数	記錄數量與耗時，重複請求重複計數	Records counts and processing time; repeated requests count again
