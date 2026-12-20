@@ -100,7 +100,7 @@ macOS / Linux：
 
 | 渠道    | 本地构建参数                 | 签名包路径示例                       |
 | ------- | ---------------------------- | ------------------------------------ |
-| 正式版  | 默认                         | `release/BiliCharm-1.2.0.apk`        |
+| 正式版  | 默认                         | `release/BiliCharm-1.3.0.apk`        |
 | 日常 CI | 追加 `-PbilicharmChannel=ci` | `ci/BiliCharm-1.0.0-c146851-r10.apk` |
 
 推送到 `main` 时自动构建 CI 版，版本名包含提交哈希前 7 位和提交数。正式发布前手动更新基础版本号，在 GitHub Actions 的 Build APK 中选择 `main` 和 `release` 即可生成正式包。工作流只上传构建产物，不创建 GitHub Release。
