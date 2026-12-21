@@ -8,6 +8,8 @@ object SettingsSearchTest {
         check(SettingsSearch.find("渐变保护").any { it.field.key == "STATUS_BAR_PROTECTION" })
         check(SettingsSearch.find("跳过窗口全屏").any { it.field.key == "LIVE_TABLET_DIRECT_FULLSCREEN" && it.page == "直播" })
         check(!Config().b("LIVE_TABLET_LEVELS"))
+        for (query in listOf("播放器亮度和音量调节", "手机竖屏", "平板亮度和音量手势"))
+            check(SettingsSearch.find(query).any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
         check(SettingsSearch.find("右侧音量").any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
         val chatToggle = "LIVE_HIDE_CHAT_TOGGLE"
         check(!Config().b(chatToggle))

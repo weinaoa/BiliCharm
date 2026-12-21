@@ -99,7 +99,7 @@
 直播后台播放使用系统媒体卡片，支持暂停和恢复	直播後臺播放使用系統媒體卡片，支援暫停和恢復	Use a system media card for background live playback, with pause and resume
 平板直播直接全屏	平板直播直接全螢幕	Go straight to fullscreen on tablets
 进入全屏时自动收起右侧弹幕区，仍可手动展开	進入全螢幕時自動收合右側彈幕區，仍可手動展開	Collapse live chat when entering fullscreen. You can still reopen it manually.
-平板亮度和音量手势	平板亮度與音量手勢	Tablet brightness and volume gestures
+播放器亮度和音量调节	播放器亮度與音量調整	Player brightness and volume controls
 在直播画面左侧上下滑调节亮度，右侧上下滑调节音量	在直播畫面左側上下滑調整亮度，右側上下滑調整音量	Swipe up or down on the left of the live video for brightness or on the right for volume
 隐藏平板弹幕区开关	隱藏平板彈幕區開關	Hide the tablet live chat toggle
 全屏直播时隐藏右侧箭头，仍可点击原位置展开或收起弹幕区	全螢幕直播時隱藏右側箭頭，仍可點按原位置展開或收合彈幕區	Hide the arrow on the right in fullscreen live rooms. Tap the same spot to expand or collapse chat.
@@ -315,7 +315,7 @@ B 站与小工具设置的列表延伸到底部，末项保留安全距离。	B 
 安全距离与状态栏	安全距離與狀態列	Clearance and status bar
 底部安全距离由系统提供；视频与直播顶部由“沉浸状态栏”单独控制。	底部安全距離由系統提供；影片與直播頂部由“沉浸狀態列”單獨控制。	Bottom clearance comes from the system; video and live-room top spacing is controlled separately by the immersive status bar.
 需要 Android 13 或更高版本	需要 Android 13 或更高版本	Requires Android 13 or later
-开启背景模糊与玻璃特效后可调节	開啟背景模糊與玻璃特效後可調節	Enable background blur and glass effects to adjust this
+开启柔光玻璃材质后可调节	開啟柔光玻璃材質後可調整	Enable soft glass material to adjust these settings
 固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿	固定預覽，調節模糊、折射、配色與尺寸；應用後加入設定草稿	Pinned preview for blur, refraction, colors and dimensions; apply to the settings draft
 视频及横屏开播的直播：画面中部单指	影片及橫屏開播的直播：畫面中部單指	Videos and landscape live rooms: swipe with one finger in the center to 
 上滑进入全屏，下滑退出	上滑進入全屏，下滑退出	swipe up to enter fullscreen and down to exit
@@ -377,7 +377,7 @@ Bilibili 粉 · #FB7299	Bilibili 粉 · #FB7299	Bilibili pink · #FB7299
 无法打开链接：	無法開啟連結：	Could not open link: 
 版本	版本	Version
 适配版本	適配版本	Supported version
-官方哔哩哔哩 8.95.0；悬浮底栏需要 Android 13 及以上。	官方嗶哩嗶哩 8.95.0；懸浮底欄需要 Android 13 及以上。	Official Bilibili 8.95.0; floating bars require Android 13 or later.
+官方哔哩哔哩 8.95.0。悬浮控件需要 Android 13 及以上。	官方嗶哩嗶哩 8.95.0。懸浮控制項需要 Android 13 及以上。	Official Bilibili 8.95.0. Floating controls require Android 13 or later.
 项目	專案	Project
 仓库	倉庫	Repository
 交流	交流	Community
@@ -733,8 +733,8 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 图标、入口与配色	圖示、入口與配色	Icons, tabs and colors
 玻璃底色不透明度	玻璃底色不透明度	Glass tint opacity
 材质 • 顶栏 • 悬浮底栏	材質 • 頂欄 • 懸浮底欄	Material • Top bar • Floating bottom bar
-总开关，关闭后使用纯色	總開關，關閉後使用純色	Master switch. Use solid colors when off
-首页悬浮顶栏，需 Android 13+	首頁懸浮頂欄，需 Android 13+	Floating home top bar. Requires Android 13+
+需 Android 13+	需 Android 13+	Requires Android 13+
+首页悬浮顶栏	首頁懸浮頂欄	Floating top bar on Home
 悬浮底栏，需 Android 13+	懸浮底欄，需 Android 13+	Floating bottom bar. Requires Android 13+
 直播后台播放使用系统媒体卡片	直播背景播放使用系統媒體卡片	Use the system media card for background live playback
 从媒体岛拖出视频或直播间链接；直播需开启系统媒体通知；需HyperOS 4	從媒體島拖出影片或直播間連結，直播需開啟系統媒體通知，需 HyperOS 4	Drag video or live links from the media island. Live links require system media notifications. Requires HyperOS 4
@@ -749,9 +749,9 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 主界面底栏	主介面底欄	Main bottom bar
 视频评论底栏	影片留言底欄	Video comment bar
 动态详情底栏	動態詳情底欄	Post detail bar
-主界面悬浮导航栏，需 Android 13+	主介面懸浮導覽列，需 Android 13+	Floating main navigation. Requires Android 13+
-视频评论、回复及 Story 评论，需 Android 13+	影片留言、回覆及 Story 留言，需 Android 13+	Video comments, replies and Story comments. Requires Android 13+
-动态正文、评论及回复，需 Android 13+	動態內文、留言及回覆，需 Android 13+	Posts, comments and replies. Requires Android 13+
+主界面悬浮导航栏	主介面懸浮導覽列	Floating main navigation bar
+视频评论、回复及 Story 评论	影片留言、回覆及 Story 留言	Video comments, replies and Story comments
+动态正文、评论及回复	動態內文、留言及回覆	Posts, comments and replies
 外观设置	外觀設定	Appearance
 柔光玻璃与顶栏背景	柔光玻璃與頂欄背景	Soft glass and top bar background
 底栏图标	底欄圖示	Bottom bar icons
@@ -761,7 +761,7 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 底栏配色	底欄配色	Bottom bar colors
 详情选中颜色与独立按钮背景	詳情選取顏色與獨立按鈕背景	Selection color and standalone button background
 视频详情顶栏	影片詳情頂欄	Video detail top bar
-简介与评论、弹幕控件分为两个悬浮胶囊，需 Android 13+	簡介與留言、彈幕控制項分為兩個懸浮膠囊，需 Android 13+	Show tabs and danmaku controls in two floating pills. Requires Android 13+
+简介与评论、弹幕控件分为两个悬浮胶囊	簡介與留言、彈幕控制項分為兩個懸浮膠囊	Show the Info and Comments tabs and danmaku controls in two floating pills
 用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色	用於首頁頻道膠囊、影片詳情頂欄和主介面、動態詳情底欄。使用 B 站當前圖示時，主介面底欄僅文字跟隨選取顏色	Applies to the home channel pill, video header, and main and post detail bottom bars. With current Bilibili icons, only the main bar labels use this color.
 在 LSPosed 或 NPatch 本地模式中启用 BiliCharm，勾选哔哩哔哩并重启客户端。	在 LSPosed 或 NPatch 本機模式中啟用 BiliCharm，勾選嗶哩嗶哩並重新啟動用戶端。	Enable BiliCharm in LSPosed or NPatch local mode, select Bilibili, then restart the app.
 框架：	框架：	Framework:

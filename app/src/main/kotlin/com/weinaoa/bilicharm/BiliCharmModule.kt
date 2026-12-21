@@ -275,8 +275,8 @@ class BiliCharmModule : XposedModule() {
         background.execute { reportRuntime(context) }
         runCatching { FeatureAdapter.DIRECT.install { LiveDirectFullscreenHook.install(dex) { options.config } } }
             .onFailure { log("LIVE_DIRECT_FULLSCREEN_UNSUPPORTED: $it") }
-        runCatching { FeatureAdapter.LEVELS.install { LiveTabletLevelHook.install(dex) { options.config } } }
-            .onFailure { log("LIVE_TABLET_LEVEL_UNSUPPORTED: $it") }
+        runCatching { FeatureAdapter.LEVELS.install { LivePlayerLevelHook.install(dex) { options.config } } }
+            .onFailure { log("LIVE_PLAYER_LEVEL_UNSUPPORTED: $it") }
         try {
             FeatureAdapter.LIVE_GESTURE.install { LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {

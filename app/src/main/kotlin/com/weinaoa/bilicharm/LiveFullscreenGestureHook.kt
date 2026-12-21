@@ -3,6 +3,7 @@ package com.weinaoa.bilicharm
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -153,9 +154,13 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
         for (name in arrayOf("onInterceptTouchEvent", "onTouchEvent")) {
             HookRuntime.hookMethod(recycler.getDeclaredMethod(name, MotionEvent::class.java), object : MethodHook() {
                 override fun beforeHookedMethod(p: MethodHookParam) {
-                    if (LiveGesturePolicy.blockRoomSwipe(settings.get())) {
+                    val config = settings.get()
+                    if (LiveGesturePolicy.blockRoomSwipe(config)) {
                         p.setResult(false)
                         FeatureProbe.SWIPE.applied()
+                    } else if (config.b("LIVE_TABLET_LEVELS") &&
+                        LivePlayerLevelHook.reservesMove(p.thisObject as View, p.args[0] as MotionEvent)) {
+                        p.setResult(false)
                     }
                 }
             })
@@ -166,11 +171,16 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                 val event = p.args[0] as MotionEvent
                 try {
                     val config = settings.get()
-                    val levels = config.b("LIVE_TABLET_LEVELS") && view.resources.configuration.smallestScreenWidthDp >= 600
+                    val levels = config.b("LIVE_TABLET_LEVELS")
                     val fullscreen = config.b("FULLSCREEN_GESTURE")
+                    if (!levels || event.actionMasked != MotionEvent.ACTION_MOVE) {
+                        if (LivePlayerLevelHook.finish(view) && event.actionMasked != MotionEvent.ACTION_DOWN) {
+                            gestures.remove(view)
+                            p.setResult(true)
+                            return
+                        }
+                    }
                     if (!levels && !fullscreen) { gestures.remove(view); return }
-                    if (event.actionMasked != MotionEvent.ACTION_MOVE && event.actionMasked != MotionEvent.ACTION_DOWN)
-                        LiveTabletLevelHook.finish(view)
                     if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                         gestures.remove(view)?.let {
                             trace(it.swipe.diagnostic())
@@ -195,9 +205,12 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     val active = !locked(activity) && !transitions.containsKey(activity) && view.isShown && view.hasWindowFocus() && !activity.isFinishing && !activity.isDestroyed &&
                         !activity.isInPictureInPictureMode && activity.javaClass.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" &&
                         (android.os.Build.VERSION.SDK_INT < 30 || view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true)
-                    if (levels && mode == "VERTICAL_FULLSCREEN" && bounds.width() > bounds.height()) {
-                        val consumed = LiveTabletLevelHook.touch(view, event, bounds, room,
-                            active && living.invoke(state) as Boolean) {
+                    if (levels) {
+                        val screen = view.resources.configuration
+                        val eligible = active && LiveGesturePolicy.manualLevels(screen.smallestScreenWidthDp,
+                            screen.orientation == Configuration.ORIENTATION_PORTRAIT, mode, bounds.width(), bounds.height())
+                        val consumed = LivePlayerLevelHook.touch(view, event, bounds, room,
+                            eligible && living.invoke(state) as Boolean) {
                             val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
                             try { HookRuntime.invokeOriginalMethod(touch, view, arrayOf(cancel)) } finally { cancel.recycle() }
                             view.parent?.requestDisallowInterceptTouchEvent(true)

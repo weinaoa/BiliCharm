@@ -686,7 +686,7 @@ class InAppSettings {
     private fun help(f: Config.Field): String {
         if (f.key == SoftGlassParameters.KEY) return when {
             android.os.Build.VERSION.SDK_INT < 33 -> "需要 Android 13 或更高版本"
-            !config!!.b("HOME_FLOATING_GLASS_EFFECTS") -> "开启背景模糊与玻璃特效后可调节"
+            !config!!.b("HOME_FLOATING_GLASS_EFFECTS") -> "开启柔光玻璃材质后可调节"
             else -> "固定预览，调节模糊、折射、配色与尺寸；应用后加入设置草稿"
         }
         if (f.key.equals("FULLSCREEN_GESTURE")) {
@@ -1304,7 +1304,7 @@ class InAppSettings {
     private fun about() {
         startGroup("BiliCharm")
         guideRow("版本", (BuildConfig.VERSION_NAME + " · libxposed API 102"))
-        guideRow("适配版本", "官方哔哩哔哩 8.95.0；悬浮底栏需要 Android 13 及以上。")
+        guideRow("适配版本", "官方哔哩哔哩 8.95.0。悬浮控件需要 Android 13 及以上。")
         startGroup("项目")
         link("仓库", ModuleUpdatePolicy.REPOSITORY)
         link("交流", ModuleUpdatePolicy.REPOSITORY)

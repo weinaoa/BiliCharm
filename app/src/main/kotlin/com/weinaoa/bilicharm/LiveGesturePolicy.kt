@@ -6,16 +6,19 @@ internal object LiveGesturePolicy {
         entering && requested == "HD_HALF_LAND" && config.b("LIVE_TABLET_DIRECT_FULLSCREEN")
 
     // Native live scroll codes: 5 = brightness, 6 = media volume.
-    fun restoreTabletLevel(kind: Int, smallestWidthDp: Int, landscape: Boolean, mode: String?,
-                           width: Int = 0, height: Int = 0) =
-        kind in 5..6 && smallestWidthDp >= 600 && when (mode) {
-            "HD_HALF_LAND", "LANDSCAPE" -> landscape
-            "VERTICAL_FULLSCREEN" -> width > height && height > 0
-            else -> false
+    fun restoreTabletLevel(kind: Int, smallestWidthDp: Int, landscape: Boolean, mode: String?) =
+        kind in 5..6 && smallestWidthDp >= 600 && landscape &&
+            (mode == "HD_HALF_LAND" || mode == "LANDSCAPE")
+
+    // Screen orientation and the measured video viewport can differ in a portrait room.
+    fun manualLevels(smallestWidthDp: Int, portrait: Boolean, mode: String?, width: Int, height: Int) =
+        width > 0 && height > 0 && when {
+            smallestWidthDp >= 600 -> mode == "VERTICAL_FULLSCREEN" && width > height
+            else -> portrait && (mode == "VERTICAL_FULLSCREEN" || mode == "PLAYER_CARD")
         }
 
     fun levelSide(x: Float, y: Float, width: Int, height: Int): Int {
-        if (width <= height || height <= 0 || y !in height * .1f..height * .95f) return 0
+        if (width <= 0 || height <= 0 || y !in height * .1f..height * .95f) return 0
         return when {
             x >= width * .01f && x < width / 3f -> 5
             x > width * 2f / 3f && x <= width * .95f -> 6

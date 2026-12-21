@@ -11,35 +11,44 @@ import java.util.WeakHashMap
 import io.github.libxposed.api.XposedInterface
 import java.util.function.Consumer
 
-/** Both tablet layouts can leave the native level callbacks reading HD_HALF_LAND. */
-internal object LiveTabletLevelHook {
-    private var split: SplitChange? = null
-    private class Drag(val x: Float, val y: Float, val bounds: Rect, val kind: Int, val room: Long) {
+/** Reuse the host controllers for portrait rooms and tablet layouts. */
+internal object LivePlayerLevelHook {
+    private var controllers: LevelControllers? = null
+    private class Drag(val x: Float, val y: Float, val bounds: Rect, val kind: Int, val room: Long,
+                       val downTime: Long) {
         var started = false
+        var starting = false
     }
     private val drags = WeakHashMap<View, Drag>()
 
-    fun finish(view: View) {
-        val drag = drags.remove(view) ?: return
-        if (drag.started) split?.stop?.invoke(view, drag.kind, 0f, false)
+    // The live pager can intercept MOVE before the player receives enough motion to
+    // recognize a vertical drag. Reserve only this pointer sequence in the same window.
+    fun reservesMove(pager: View, event: MotionEvent): Boolean =
+        event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount == 1 &&
+            drags.any { (player, drag) -> drag.downTime == event.downTime && player.rootView === pager.rootView }
+
+    fun finish(view: View): Boolean {
+        val drag = drags.remove(view) ?: return false
+        if (drag.started) controllers?.stop?.invoke(view, drag.kind, 0f, false)
+        return drag.started
     }
 
     fun touch(view: View, event: MotionEvent, bounds: Rect, room: Long, active: Boolean,
               cancelNative: () -> Unit): Boolean {
-        val binding = split ?: return false
+        val binding = controllers ?: return false
         val x = event.rawX - bounds.left
         val y = event.rawY - bounds.top
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            finish(view)
             val kind = LiveGesturePolicy.levelSide(x, y, bounds.width(), bounds.height())
-            if (active && kind != 0) drags[view] = Drag(x, y, bounds, kind, room)
+            if (active && kind != 0 && event.pointerCount == 1) {
+                drags[view] = Drag(x, y, bounds, kind, room, event.downTime)
+            }
             return false
         }
         val drag = drags[view] ?: return false
         if (!active || event.pointerCount != 1 || event.actionMasked != MotionEvent.ACTION_MOVE ||
             drag.room != room || bounds != drag.bounds) {
-            finish(view)
-            return drag.started
+            return finish(view)
         }
         val dy = drag.y - y
         if (!drag.started) {
@@ -51,11 +60,12 @@ internal object LiveTabletLevelHook {
                 return false
             }
         }
-        val controls = binding.controls.get(view) as? View ?: return false
+        val controls = binding.controls.get(view) as? View ?: return finish(view)
         val delta = (dy / bounds.height()).coerceIn(-1f, 1f)
         if (!drag.started) {
             cancelNative()
-            binding.start.invoke(view, drag.kind)
+            drag.starting = true
+            try { binding.start.invoke(view, drag.kind) } finally { drag.starting = false }
             drag.started = true
         }
         binding.applyLevel(controls, drag.kind, delta)
@@ -71,10 +81,10 @@ internal object LiveTabletLevelHook {
         val half = modes.single { (it as Enum<*>).name == "HD_HALF_LAND" }
         val full = modes.single { (it as Enum<*>).name == "LANDSCAPE" }
 
-        val start = dex.method("live tablet level start") {
+        val start = dex.method("live player level start") {
             matcher { declaredClass(player); name("onScrollStart"); paramTypes("int"); returnType("void") }
         }
-        val move = dex.method("live tablet level change") {
+        val move = dex.method("live player level change") {
             matcher { declaredClass(player); name("onScroll"); paramTypes("int", "float", "int", "boolean"); returnType("void") }
         }
         fun modeField(callback: MethodRef, action: String) = callback.run {
@@ -88,8 +98,6 @@ internal object LiveTabletLevelHook {
         val cached = modeField(start, "startChange").apply { isAccessible = true }
         check(cached == modeField(move, "change"))
         val change = move.getMethodInstance(dex.loader)
-        split = runCatching { splitChange(dex, player, move, start) }
-            .onFailure { HookRuntime.log("LIVE_TABLET_SPLIT_UNSUPPORTED: $it") }.getOrNull()
         val hook = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain, logger: Consumer<Throwable>): Any? {
                 val view = chain.thisObject as? View ?: return chain.proceed()
@@ -100,12 +108,11 @@ internal object LiveTabletLevelHook {
                 val config = view.resources.configuration
                 val mode = model.get(view)?.let { getMode.invoke(it) as? Enum<*> }?.name
                 val previous = cached.get(view)
-                if (previous !== half && mode != "VERTICAL_FULLSCREEN") return chain.proceed()
                 val drag = drags[view]
-                if (mode == "VERTICAL_FULLSCREEN" && (chain.executable == change || drag?.kind != kind)) return chain.proceed()
-                if (!LiveGesturePolicy.restoreTabletLevel(kind, config.smallestScreenWidthDp,
-                        config.orientation == Configuration.ORIENTATION_LANDSCAPE, mode,
-                        drag?.bounds?.width() ?: 0, drag?.bounds?.height() ?: 0)) return chain.proceed()
+                val manualStart = drag?.starting == true && drag.kind == kind && chain.executable != change
+                val tablet = previous === half && LiveGesturePolicy.restoreTabletLevel(kind,
+                    config.smallestScreenWidthDp, config.orientation == Configuration.ORIENTATION_LANDSCAPE, mode)
+                if (!manualStart && !tablet) return chain.proceed()
 
                 // Let native startChange capture the baseline. Keep the player model intact.
                 cached.set(view, full)
@@ -124,14 +131,16 @@ internal object LiveTabletLevelHook {
             first.unhook()
             throw failure
         }
-        HookRuntime.log("LIVE_TABLET_LEVEL_READY")
+        controllers = runCatching { resolveControllers(dex, player, move, start) }
+            .onFailure { HookRuntime.log("LIVE_LEVEL_CONTROLLERS_UNSUPPORTED: $it") }.getOrNull()
+        HookRuntime.log("LIVE_PLAYER_LEVEL_READY controllers=${controllers != null}")
     }
 
-    private class SplitChange(val controls: java.lang.reflect.Field,
+    private class LevelControllers(val controls: java.lang.reflect.Field,
                               val start: java.lang.reflect.Method, val stop: java.lang.reflect.Method,
                               val applyLevel: (View, Int, Float) -> Unit)
 
-    private fun splitChange(dex: HostDex, player: Class<*>, move: MethodRef, start: MethodRef): SplitChange {
+    private fun resolveControllers(dex: HostDex, player: Class<*>, move: MethodRef, start: MethodRef): LevelControllers {
         val calls = move.invokes.distinctBy { it.descriptor }
         val fields = move.usingFields.filter { it.usingType.isRead() }.map { it.field }.distinctBy { it.descriptor }
         fun change(type: String) = calls.single {
@@ -147,10 +156,10 @@ internal object LiveTabletLevelHook {
         val volume = calls.single {
             it.className == controls.type.name && it.paramCount == 0 && it.returnTypeName == sound.declaringClass.name
         }.getMethodInstance(dex.loader).apply { isAccessible = true }
-        val stop = dex.method("live tablet level stop") {
+        val stop = dex.method("live player level stop") {
             matcher { declaredClass(player); name("onScrollStop"); paramTypes("int", "float", "boolean"); returnType("void") }
         }.getMethodInstance(dex.loader)
-        return SplitChange(controls, start.getMethodInstance(dex.loader), stop) { view, kind, delta ->
+        return LevelControllers(controls, start.getMethodInstance(dex.loader), stop) { view, kind, delta ->
             val controller = if (kind == 5) brightness.get(view) else volume.invoke(view)
             if (controller != null) (if (kind == 5) light else sound).invoke(controller, delta)
         }

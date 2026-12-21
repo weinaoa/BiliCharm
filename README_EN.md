@@ -23,7 +23,7 @@
 |   Appearance   |                                                                                           Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                                           |
 |   "My" Page    |                                                                                                            Button / list style customization                                                                                                             |
 |     Video      |                                                                                         Custom playback speeds; speed-lock while scrubbing; full-screen gestures                                                                                         |
-|  Live Stream   | Media notifications (Xiaomi System); fan badge activation; gesture interaction blocking; hiding the arrow in the tablet-version danmaku (bullet comment) area; volume/brightness adjustment controls for the tablet-version video player |
+|  Live Stream   | Media notifications (Xiaomi System); fan badge activation; gesture interaction blocking; hiding the arrow in the tablet-version danmaku (bullet comment) area; player brightness and volume controls |
 |    Danmaku     |                                                                                               Danmaku navigation (jumping to specific points) and merging                                                                                                |
 |    Comments    |                                                                                                       Precise timestamp display; comment filtering                                                                                                       |
 | Diagnostics | Open Feature checks under Runtime diagnostics to inspect hook registration, callbacks and execution in the current process, filter issues and copy a report. |
@@ -40,7 +40,7 @@
 | Item      | Requirements                                                           |
 | --------- | ---------------------------------------------------------------------- |
 | Client    | Official Bilibili app v9.10.0                                          |
-| Android   | Android 8.0+; floating bottom bar requires Android 13 or higher        |
+| Android   | Android 8.0+ (Android 13 or later for floating controls)        |
 | Framework | LSPosed (root) or NPatch (no root, Android 9+), with libxposed API 102 |
 | Scope     | Bilibili (`tv.danmaku.bili`)                                           |
 
