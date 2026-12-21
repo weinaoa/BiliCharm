@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
+import android.widget.ImageView
 import java.util.IdentityHashMap
 import java.util.WeakHashMap
 import java.util.function.Supplier
@@ -22,7 +23,7 @@ internal fun Context.activityOwner(): Activity? {
 }
 
 internal class StoryStatusInsets(private val settings: Supplier<Config>) {
-    private data class Redraw(val binding: StoryPlayerCompat.Binding, val viewport: Array<Any?>)
+    private data class Redraw(val inset: StoryPlayerCompat.TopInset, val args: Array<Any?>)
 
     private val delayedByWindow = WeakHashMap<Activity, WeakHashMap<Any, Redraw>>()
 
@@ -37,32 +38,54 @@ internal class StoryStatusInsets(private val settings: Supplier<Config>) {
                 }
             }.getMethodInstance(dex.loader)
             val binding = StoryPlayerCompat.resolve(method, Context::class.java)
-            HookRuntime.hookMethod(binding.viewport, object : MethodHook() {
-                override fun beforeHookedMethod(p: MethodHookParam) {
-                    val player = p.thisObject ?: return
-                    val activity = (binding.context.get(player) as? Context)?.activityOwner() ?: return
-                    if (activity.javaClass.name != STORY_ACTIVITY) return
-
-                    val nativeTop = activity.systemStatusBarTop()
-                    val revised = nativeTop?.let { binding.withoutSystemTop(p.args, it) }
-                    val ready = revised != null && canExtend(activity)
-                    synchronized(delayedByWindow) {
-                        // A viewport request can arrive before the decor has WindowInsets.
-                        if (nativeTop == null || (revised != null && !ready)) {
-                            delayedByWindow.getOrPut(activity) { WeakHashMap() }[player] =
-                                Redraw(binding, p.args.copyOf())
-                        } else {
-                            val waiting = delayedByWindow[activity]
-                            waiting?.remove(player)
-                            if (waiting?.isEmpty() == true) delayedByWindow.remove(activity)
-                        }
-                    }
-                    if (ready) p.args = revised
+            // The placeholder is laid out independently before the player renders its first frame.
+            val cover = dex.method("story vertical cover") {
+                searchPackages("com.bilibili.video.story")
+                matcher {
+                    returnType("void")
+                    paramCount(1)
+                    usingStrings("storyVerticalViewHolder setCover")
                 }
-            })
-            HookRuntime.log("[BiliCharm] STORY_STATUS_READY ${binding.viewport.name}/${binding.viewport.parameterCount} context=${binding.context.name}")
+            }.invokes.distinctBy { it.descriptor }.single {
+                it.className.startsWith("com.bilibili.video.story.view.") &&
+                    it.paramTypeNames == listOf("int") && it.returnTypeName == "void" &&
+                    it.invokes.any { call -> call.name == "getPaddingTop" } &&
+                    it.invokes.any { call -> call.name == "setPadding" && call.paramCount == 4 }
+            }
+            val padding = StoryPlayerCompat.cover(cover.getMethodInstance(dex.loader), ImageView::class.java)
+            val registered = hook(padding) { (it as ImageView).context }
+            try {
+                hook(binding.viewport) { binding.context.get(it) as? Context }
+            } catch (error: Throwable) {
+                registered.unhook()
+                throw error
+            }
+            HookRuntime.log("[BiliCharm] STORY_STATUS_READY ${method.name}/${method.parameterCount} cover=${cover.name}")
         }.onFailure { HookRuntime.log("[BiliCharm] STORY_STATUS_BYPASS ${it.javaClass.simpleName}") }
     }
+
+    private fun hook(inset: StoryPlayerCompat.TopInset, context: (Any) -> Context?) =
+        HookRuntime.hookMethod(inset.method, object : MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                val target = p.thisObject ?: return
+                val activity = context(target)?.activityOwner() ?: return
+                if (activity.javaClass.name != STORY_ACTIVITY) return
+                val nativeTop = activity.systemStatusBarTop()
+                val revised = nativeTop?.let { inset.withoutSystemTop(p.args, it) }
+                val ready = revised != null && canExtend(activity)
+                synchronized(delayedByWindow) {
+                    // Either request may arrive before the decor receives WindowInsets.
+                    if (nativeTop == null || (revised != null && !ready)) {
+                        delayedByWindow.getOrPut(activity) { WeakHashMap() }[target] = Redraw(inset, p.args.copyOf())
+                    } else {
+                        val waiting = delayedByWindow[activity]
+                        waiting?.remove(target)
+                        if (waiting?.isEmpty() == true) delayedByWindow.remove(activity)
+                    }
+                }
+                if (ready) p.args = revised
+            }
+        })
 
     fun statusReady(activity: Activity) {
         if (activity.javaClass.name != STORY_ACTIVITY || !canExtend(activity)) return
@@ -70,9 +93,10 @@ internal class StoryStatusInsets(private val settings: Supplier<Config>) {
         val candidates = synchronized(delayedByWindow) {
             delayedByWindow.remove(activity)?.toMap()
         } ?: return
-        for ((player, redraw) in candidates) {
-            val revised = redraw.binding.withoutSystemTop(redraw.viewport, nativeTop) ?: continue
-            runCatching { HookRuntime.invokeOriginalMethod(redraw.binding.viewport, player, revised) }
+        for ((target, redraw) in candidates) {
+            val revised = redraw.inset.withoutSystemTop(redraw.args, nativeTop) ?: continue
+            if (target is ImageView && target.paddingTop != nativeTop) continue
+            runCatching { HookRuntime.invokeOriginalMethod(redraw.inset.method, target, revised) }
                 .onFailure { HookRuntime.log("[BiliCharm] STORY_INSET_BYPASS ${it.javaClass.simpleName}") }
         }
     }

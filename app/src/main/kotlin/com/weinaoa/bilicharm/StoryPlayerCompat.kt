@@ -6,13 +6,21 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 internal object StoryPlayerCompat {
-    data class Binding(val viewport: Method, val context: Field, val topIndex: Int) {
+    data class Binding(val viewport: TopInset, val context: Field)
+
+    class TopInset(val method: Method, val topIndex: Int) {
         fun withoutSystemTop(values: Array<Any?>, nativeTop: Int): Array<Any?>? {
-            if (nativeTop <= 0 || values.size != viewport.parameterCount || values.getOrNull(topIndex) != nativeTop) {
+            if (nativeTop <= 0 || values.size != method.parameterCount || values.getOrNull(topIndex) != nativeTop) {
                 return null
             }
             return values.copyOf().also { it[topIndex] = 0 }
         }
+    }
+
+    fun cover(setter: Method, imageType: Class<*>): TopInset {
+        require(imageType.isAssignableFrom(setter.declaringClass) && !Modifier.isStatic(setter.modifiers))
+        require(setter.returnType == Void.TYPE && setter.parameterTypes.singleOrNull() == Int::class.javaPrimitiveType)
+        return TopInset(setter, 0)
     }
 
     fun resolve(viewport: Method, contextType: Class<*>): Binding {
@@ -30,6 +38,6 @@ internal object StoryPlayerCompat {
         } ?: throw NoSuchMethodException("Expected one context field for the story viewport")
         context.isAccessible = true
         viewport.isAccessible = true
-        return Binding(viewport, context, top)
+        return Binding(TopInset(viewport, top), context)
     }
 }

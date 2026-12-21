@@ -4,6 +4,11 @@ package com.weinaoa.bilicharm
 object StoryPlayerCompatTest {
     private class PlaybackContext
 
+    private class Cover {
+        var applied = -1
+        fun padding(value: Int) { applied = value }
+    }
+
     private class EdgeViewport {
         private val H = PlaybackContext()
         var applied = emptyList<Int>()
@@ -48,6 +53,18 @@ object StoryPlayerCompatTest {
         val edgesViewport = EdgeViewport()
         verify(topViewport, "a1", listOf(9, 32), 1, topViewport::applied)
         verify(edgesViewport, "p3", listOf(9, 2, 32, 4, 7), 2, edgesViewport::applied)
+        val cover = Cover()
+        val setter = Cover::class.java.getDeclaredMethod("padding", Int::class.javaPrimitiveType)
+        val padding = StoryPlayerCompat.cover(setter, Cover::class.java)
+        val original = arrayOf<Any?>(90)
+        val adjusted = checkNotNull(padding.withoutSystemTop(original, 90))
+        padding.method.invoke(cover, *adjusted)
+        check(cover.applied == 0 && original.single() == 90)
+        check(padding.withoutSystemTop(arrayOf(89), 90) == null)
+        check(padding.withoutSystemTop(arrayOf(0), 0) == null)
+        check(padding.withoutSystemTop(arrayOf(90, 0), 90) == null)
+        check(runCatching { StoryPlayerCompat.cover(setter, PlaybackContext::class.java) }.isFailure)
+        check(runCatching { StoryPlayerCompat.cover(Cover::class.java.getDeclaredMethod("getApplied"), Cover::class.java) }.isFailure)
         listOf(IncorrectContext::class.java, IncorrectResult::class.java, IncorrectParameters::class.java).forEach { type ->
             val method = type.declaredMethods.single { it.name == "a1" }
             val error = runCatching { StoryPlayerCompat.resolve(method, PlaybackContext::class.java) }.exceptionOrNull()
@@ -57,8 +74,9 @@ object StoryPlayerCompatTest {
 
     private fun verify(player: Any, method: String, native: List<Int>, topPosition: Int, applied: () -> List<Int>) {
         val viewport = player.javaClass.declaredMethods.single { it.name == method }
-        val target = StoryPlayerCompat.resolve(viewport, PlaybackContext::class.java)
-        check(target.topIndex == topPosition && target.context.get(player) is PlaybackContext)
+        val binding = StoryPlayerCompat.resolve(viewport, PlaybackContext::class.java)
+        val target = binding.viewport
+        check(target.topIndex == topPosition && binding.context.get(player) is PlaybackContext)
 
         val parameters = Array<Any?>(native.size) { native[it] }
         val status = native[topPosition]
@@ -69,9 +87,9 @@ object StoryPlayerCompatTest {
             check(target.withoutSystemTop(parameters, other) == null)
         }
         check(target.withoutSystemTop(parameters.copyOf(parameters.size - 1), status) == null)
-        target.viewport.invoke(player, *edited)
+        target.method.invoke(player, *edited)
         check(applied() == edited.toList())
-        target.viewport.invoke(player, *parameters)
+        target.method.invoke(player, *parameters)
         check(applied() == native)
     }
 }
