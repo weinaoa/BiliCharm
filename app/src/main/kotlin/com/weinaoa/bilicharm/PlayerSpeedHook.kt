@@ -16,15 +16,20 @@ internal class PlayerSpeedHook(private val settings: Supplier<Config>) {
         val loader = dex.loader
         if (Build.VERSION.SDK_INT >= 28 && Application.getProcessName() != "tv.danmaku.bili") return
         PlayerSpeedDiagnostics.install(loader)
+        val config = settings.get()
+        val story = if (config.b("PLAYER_LONG_PRESS_SPEED_LOCK")) {
+            runCatching { FeatureAdapter.STORY.install { StorySpeedLock.install(dex, settings) } }
+                .onFailure { HookRuntime.log("STORY_SPEED_LOCK_UNSUPPORTED: $it") }.getOrNull()
+        } else null
+        if (config.b("STORY_DISABLE_LONG_PRESS_MENU")) {
+            runCatching { FeatureAdapter.STORY_MENU.install { StorySpeedLock.installMenu(dex, settings, story) } }
+                .onFailure { HookRuntime.log("STORY_MENU_UNSUPPORTED: $it") }
+        }
         val types = SpeedWidgets.types(dex)
         if (settings.get().b("PLAYER_TRIPLE_SPEED_MENU")) {
             FeatureAdapter.MENU.install { NativeMenus(settings, loader).install(types) }
         } else {
             HookRuntime.log("PLAYER_SPEED_MENU_SKIPPED")
-        }
-        if (settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) {
-            runCatching { FeatureAdapter.STORY.install { StorySpeedLock.install(dex, settings) } }
-                .onFailure { HookRuntime.log("STORY_SPEED_LOCK_UNSUPPORTED: $it") }
         }
         val hold = TemporaryPlayback(settings)
         FeatureAdapter.SPEED.install { hold.install(dex, types) }

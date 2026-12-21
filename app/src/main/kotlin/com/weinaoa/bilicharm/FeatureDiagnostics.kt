@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** One set of installation evidence per adapter. Shared adapters do not share execution results. */
 internal enum class FeatureAdapter {
     HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
-    MENU, SPEED, LOCK, STORY, TIP, VIDEO_GESTURE, LIVE_GESTURE,
+    MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE,
     DRAWER, DIRECT, LEVELS, CHAT, MEDAL, MERGE, SEEK, TIME, FILTER;
 
     val located = AtomicInteger()
@@ -71,6 +71,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     SPEED("PLAYER_LONG_PRESS_SPEED", FeatureAdapter.SPEED),
     LOCK("PLAYER_LONG_PRESS_SPEED_LOCK", FeatureAdapter.LOCK, "视频"),
     STORY("PLAYER_LONG_PRESS_SPEED_LOCK", FeatureAdapter.STORY, "Story"),
+    STORY_MENU("STORY_DISABLE_LONG_PRESS_MENU", FeatureAdapter.STORY_MENU),
     TIP("PLAYER_SPEED_TIP", FeatureAdapter.TIP),
     VIDEO_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.VIDEO_GESTURE, "视频"),
     LIVE_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.LIVE_GESTURE, "直播"),

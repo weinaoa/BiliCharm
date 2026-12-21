@@ -86,6 +86,8 @@ object SettingsPagesTest {
         val playback = SettingsPages.groups("视频播放").single { it.title == "倍速" }
         check(playback.links.isEmpty() && "长按倍速设置" !in pages)
         check(playback.keys == listOf("PLAYER_TRIPLE_SPEED_MENU", "PLAYER_LONG_PRESS_SPEED_VALUE", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP"))
+        val interactions = SettingsPages.groups("视频播放").single { it.title == "视频交互" }
+        check(interactions.keys == listOf("FULLSCREEN_GESTURE", "FULLSCREEN_GESTURE_REVERSE", "STORY_DISABLE_LONG_PRESS_MENU"))
         check(SettingsPages.groups("媒体通知").single().keys == listOf("LIVE_MEDIA_NOTIFICATION", MediaIslandShare.SETTING))
         for ((query, key) in listOf("系统媒体通知" to "LIVE_MEDIA_NOTIFICATION", "超级岛拖拽分享" to MediaIslandShare.SETTING)) {
             val entry = SettingsSearch.find(query).first()

@@ -15,7 +15,7 @@ internal object SettingsPages {
         Category("我的", "我的", "页面样式", "mine", "外观"),
         Category("系统栏", "系统栏", "状态栏沉浸 • 导航栏沉浸", "appearance", "系统"),
         Category("媒体通知", "媒体通知", "系统媒体通知 • 超级岛拖拽分享", "live", "系统"),
-        Category("视频播放", "视频", "倍速 • 全屏手势", "playback", "优化"),
+        Category("视频播放", "视频", "倍速 • 视频交互", "playback", "优化"),
         Category("直播", "直播", "直播交互 • 粉丝勋章", "live", "优化"),
         Category("弹幕合并", "弹幕", "弹幕合并 • 弹幕时间跳转", "danmaku", "优化"),
         Category("评论区", "评论区", "时间显示 • 评论过滤", "comment", "优化"),
@@ -98,9 +98,10 @@ internal object SettingsPages {
                 number("PLAYER_LONG_PRESS_SPEED_VALUE", "长按播放倍数", 300, 150, 500, "可跟随 B 站默认倍速，或选择 1.5～5.0 倍"),
                 toggle("PLAYER_LONG_PRESS_SPEED_LOCK", "长按上滑锁定倍速", "长按上滑锁定倍速，再长按下滑恢复原始倍速"),
                 toggle("PLAYER_SPEED_TIP", "长按提示显示具体倍数", "在长按提示中显示当前倍数")),
-            section("全屏手势",
+            section("视频交互",
                 toggle("FULLSCREEN_GESTURE", "滑动切换全屏", "播放器中部位置上滑全屏，下滑退出；直播需禁止上下滑切房"),
-                toggle("FULLSCREEN_GESTURE_REVERSE", "反转全屏手势方向", "下滑进入全屏，上滑退出"))
+                toggle("FULLSCREEN_GESTURE_REVERSE", "反转全屏手势方向", "下滑进入全屏，上滑退出"),
+                toggle("STORY_DISABLE_LONG_PRESS_MENU", "屏蔽 Story 长按菜单", "保留右上角三点菜单。开启长按上滑锁定倍速后，上半屏也能锁定和恢复倍速"))
         ),
         "直播" to listOf(
             section("直播交互",

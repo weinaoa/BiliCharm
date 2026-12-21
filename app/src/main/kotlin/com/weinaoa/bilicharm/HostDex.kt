@@ -26,9 +26,10 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
         apks + File(moduleApk)
     )
     private val index = DexIndex(File(context.cacheDir, "bilicharm-dex-${process.hashCode()}"), identity)
-    // Story is the optional scan branch that may not have run when the snapshot was built.
-    fun ready(story: Boolean) = index.restored &&
-        (!story || process != context.packageName || index.contains("0:method:story long-press player"))
+    // Either Story feature may be enabled after a snapshot was built without its queries.
+    fun ready(config: Config) = index.restored && (process != context.packageName ||
+        ((!config.b("PLAYER_LONG_PRESS_SPEED_LOCK") || index.contains("0:method:story slide lock UI")) &&
+            (!config.b("STORY_DISABLE_LONG_PRESS_MENU") || index.contains("0:method:story menu dispatch"))))
     private val native by lazy { loadDexKit(moduleApk) }
     private val readers = apks.mapIndexed { slot, apk ->
         DexReader(slot, index) {

@@ -51,6 +51,16 @@ object PlayerSpeedTest {
         check(PlayerSpeedPolicy.longPressSpeed(draft.current()) == 325)
         check(SettingsSearch.find("三倍速").any { it.field.key == "PLAYER_TRIPLE_SPEED_MENU" })
         check(!defaults.b("PLAYER_LONG_PRESS_SPEED_LOCK"))
+        val menu = "STORY_DISABLE_LONG_PRESS_MENU"
+        check(!defaults.b(menu) && !legacy.b(menu))
+        for (config in listOf(defaults, legacy)) {
+            check(PlayerSpeedPolicy.storyMenuAction(config, true) == PlayerSpeedPolicy.StoryMenuAction.NATIVE)
+            check(PlayerSpeedPolicy.storyMenuAction(config.with(menu, true), false) == PlayerSpeedPolicy.StoryMenuAction.BLOCK)
+        }
+        check(PlayerSpeedPolicy.storyMenuAction(defaults.with(menu, true), true) == PlayerSpeedPolicy.StoryMenuAction.BLOCK)
+        check(PlayerSpeedPolicy.storyMenuAction(legacy.with(menu, true), true) == PlayerSpeedPolicy.StoryMenuAction.SPEED)
+        check(SettingsSearch.find("Story 长按菜单").first().field.key == menu)
+        check(SettingsSearch.find("上半屏").any { it.field.key == menu && it.page == "视频播放" })
         check(SettingsSearch.find("锁定倍速").any { it.field.key == "PLAYER_LONG_PRESS_SPEED_LOCK" })
         val lock = PlayerSpeedLockState()
         lock.move(100f, 0f)

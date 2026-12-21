@@ -9,6 +9,14 @@ internal object PlayerSpeedPolicy {
     const val EXTRA_SPEED = 3f
     private val choices = (150..500 step 50).toList()
 
+    enum class StoryMenuAction { NATIVE, BLOCK, SPEED }
+
+    fun storyMenuAction(config: Config, matchingHold: Boolean) = when {
+        !config.b("STORY_DISABLE_LONG_PRESS_MENU") -> StoryMenuAction.NATIVE
+        matchingHold && config.b("PLAYER_LONG_PRESS_SPEED_LOCK") -> StoryMenuAction.SPEED
+        else -> StoryMenuAction.BLOCK
+    }
+
     fun longPressSpeed(config: Config): Int? =
         if (config.b("PLAYER_LONG_PRESS_SPEED")) config.n("PLAYER_LONG_PRESS_SPEED_VALUE") else null
 

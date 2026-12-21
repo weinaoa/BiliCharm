@@ -74,7 +74,7 @@ class BiliCharmModule : XposedModule() {
         DiagnosticLogs.attach(application) {
             val c = options.config
             listOf("IMMERSIVE_STATUS_BAR", "NAVIGATION_EDGE_TO_EDGE", "STATUS_BAR_PROTECTION", "HOME_HIDE_BOTTOM_BAR",
-                "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", "FULLSCREEN_GESTURE", "PLAYER_LONG_PRESS_SPEED", "PLAYER_LONG_PRESS_SPEED_LOCK", "PLAYER_SPEED_TIP")
+                "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", "FULLSCREEN_GESTURE", "PLAYER_LONG_PRESS_SPEED", "PLAYER_LONG_PRESS_SPEED_LOCK", "STORY_DISABLE_LONG_PRESS_MENU", "PLAYER_SPEED_TIP")
                 .joinToString(" ") { "$it=${c.b(it)}" }
         }
         try { PlaybackDiagnostics.install(application) }
@@ -115,7 +115,7 @@ class BiliCharmModule : XposedModule() {
                 FeatureAdapter.finished = true
                 log("DEX_INIT_UNAVAILABLE: $it")
             }.getOrNull() ?: return
-        val cached = dex.ready(options.config.b("PLAYER_LONG_PRESS_SPEED_LOCK"))
+        val cached = dex.ready(options.config)
         // Start observing the launcher before an index rebuild can miss its first frame.
         val earlyHome = if (!cached && android.os.Build.VERSION.SDK_INT >= 33 &&
             HostSettings.isMainProcess() && options.config.b("HOME_GLASS_BOTTOM_BAR")) {

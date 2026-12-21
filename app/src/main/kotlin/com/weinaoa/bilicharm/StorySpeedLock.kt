@@ -14,15 +14,7 @@ import kotlin.math.abs
 
 /** Only an accepted Story hold is replaced. Normal paging still goes through StoryGestureService. */
 internal class StorySpeedLock private constructor(private val dex: HostDex, private val settings: Supplier<Config>) {
-    private val report = dex.method("story long-press player") {
-        searchPackages("com.bilibili.video.story.action")
-        matcher {
-            declaredClass("com.bilibili.video.story.action.StoryLongPressService")
-            paramCount(1)
-            returnType("void")
-            usingStrings("long_press")
-        }
-    }.getMethodInstance(dex.loader)
+    private val report = panelAction(dex).getMethodInstance(dex.loader)
     private val service = report.declaringClass
     private val playerType = report.parameterTypes.single()
     private val begin = dex.method("story slide lock UI") {
@@ -265,9 +257,62 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
     }
 
     companion object {
-        fun install(dex: HostDex, settings: Supplier<Config>) {
-            StorySpeedLock(dex, settings).attach()
+        fun install(dex: HostDex, settings: Supplier<Config>): StorySpeedLock {
+            val lock = StorySpeedLock(dex, settings)
+            lock.attach()
             HookRuntime.log("STORY_SPEED_LOCK_READY DexKit listeners and gesture dispatch")
+            return lock
+        }
+
+        private fun panelAction(dex: HostDex) = dex.method("story long-press player") {
+            searchPackages("com.bilibili.video.story.action")
+            matcher {
+                declaredClass("com.bilibili.video.story.action.StoryLongPressService")
+                paramCount(1)
+                returnType("void")
+                usingStrings("long_press")
+            }
+        }
+
+        fun installMenu(dex: HostDex, settings: Supplier<Config>, lock: StorySpeedLock?) {
+            // Stop only the service's long_press action, before it calls the shared More panel.
+            val panel = panelAction(dex)
+            val player = panel.paramTypeNames.single()
+            val decision = dex.method("story menu dispatch") {
+                matcher {
+                    declaredClass(panel.className)
+                    addInvoke { declaredClass("android.view.MotionEvent"); name("getY"); paramCount(0) }
+                    addInvoke { declaredClass(panel.className); name(panel.name); paramTypes(player); returnType("void") }
+                }
+            }
+            // Older services receive the player as a second argument. Newer ones look it up.
+            val motion = "android.view.MotionEvent"
+            check(decision.paramTypeNames == listOf(motion) && decision.returnTypeName == "boolean" ||
+                decision.paramTypeNames == listOf(motion, player) && decision.returnTypeName == "void")
+            val rate = decision.invokes.distinctBy { it.descriptor }.single {
+                it.className == panel.className && it.descriptor != panel.descriptor &&
+                    it.paramTypeNames == listOf(player) && it.returnTypeName == "void"
+            }
+            check(rate.invokes.any { it.name == "getState" && it.paramCount == 0 && it.returnTypeName == "int" })
+            check(rate.invokes.any { it.paramTypeNames == listOf(player, "float", "boolean") && it.returnTypeName == "void" })
+            val speed = rate.getMethodInstance(dex.loader).apply { isAccessible = true }
+            val menu = panel.getMethodInstance(dex.loader)
+            check(!java.lang.reflect.Modifier.isStatic(menu.modifiers) && !java.lang.reflect.Modifier.isStatic(speed.modifiers))
+            HookRuntime.hookMethod(menu, object : MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val host = param.thisObject ?: return
+                    val currentHold = lock?.pending?.get()?.host === host
+                    when (PlayerSpeedPolicy.storyMenuAction(settings.get(), currentHold)) {
+                        PlayerSpeedPolicy.StoryMenuAction.NATIVE -> return
+                        PlayerSpeedPolicy.StoryMenuAction.BLOCK -> Unit
+                        // Re-enter the same speed path as the lower half, within the original hold.
+                        PlayerSpeedPolicy.StoryMenuAction.SPEED -> speed.invoke(host, param.args[0])
+                    }
+                    param.setResult(null)
+                    FeatureProbe.STORY_MENU.applied()
+                }
+            })
+            HookRuntime.log("STORY_MENU_READY")
         }
     }
 }

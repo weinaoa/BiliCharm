@@ -65,6 +65,8 @@
 自定义长按倍速	自定義長按倍速	Custom long-press speed
 长按画面临时加速，松手恢复原先倍速	長按畫面臨時加速，鬆手恢復原先倍速	Hold the picture to speed up temporarily; release to restore the previous speed
 长按上滑锁定倍速	長按上滑鎖定倍速	Swipe up to lock long-press speed
+屏蔽 Story 长按菜单	停用 Story 長按選單	Disable the Story long-press menu
+保留右上角三点菜单。开启长按上滑锁定倍速后，上半屏也能锁定和恢复倍速	保留右上角三點選單。開啟長按上滑鎖定倍速後，上半部螢幕也能鎖定和恢復倍速	The three-dot menu stays available at the top right. With speed lock enabled, you can also lock and restore playback speed in the upper half of the screen.
 长按加速后上滑，松手锁定；锁定后再次长按下滑，松手恢复 1.0 倍。回滑可撤销本次操作，退出视频后清除锁定	長按加速後上滑，鬆手鎖定；鎖定後再次長按下滑，鬆手恢復 1.0 倍。回滑可撤銷本次操作，退出影片後清除鎖定	Hold and swipe up to lock; hold again and swipe down to restore 1.0x. Reversing the swipe cancels the action; leaving the video clears the lock
 长按播放倍数	長按播放倍數	Long-press playback speed
 可跟随 B 站默认倍速，或选择 1.5～5.0 倍	可跟隨 B 站預設倍速，或選擇 1.5～5.0 倍	Use Bilibili’s default speed or choose 1.5x–5.0x
@@ -193,7 +195,7 @@
 页面样式	頁面樣式	Page style
 视频播放	影片播放	Video playback
 视频	影片	Video
-倍速 • 全屏手势	倍速 • 全屏手勢	Playback speed • Fullscreen gestures
+倍速 • 视频交互	倍速 • 影片互動	Playback speed • Video interactions
 优化	最佳化	Enhancements
 直播交互 • 粉丝勋章	直播互動 • 粉絲勳章	Live interaction • Fan medals
 弹幕合并	彈幕合併	Danmaku merging
@@ -232,7 +234,7 @@
 长按倍速	長按倍速	Long-press speed
 长按倍速设置	長按倍速設定	Long-press speed settings
 长按倍数、上滑锁定与提示	長按倍數、上滑鎖定與提示	Speed, swipe-up lock and hints
-全屏手势	全屏手勢	Fullscreen gestures
+视频交互	影片互動	Video interactions
 全屏手势设置	全屏手勢設定	Fullscreen gesture settings
 切换全屏的手势方向	切換全屏的手勢方向	Direction for toggling fullscreen
 长按倍数	長按倍數	Long-press speed
