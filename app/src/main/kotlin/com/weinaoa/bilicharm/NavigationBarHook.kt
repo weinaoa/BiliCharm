@@ -13,11 +13,7 @@ import java.lang.reflect.Field
 import java.util.*
 import java.util.function.Supplier
 
-/**
-
- * Navigation-only edge-to-edge. Preserve host status-bar and keyboard ownership.
-
- */
+/** Coordinates navigation insets and the separate windows used by video editors. */
 internal class NavigationBarHook(
     private val settings: Supplier<Config>,
     private val composeDockOwnsInsets: (Activity) -> Boolean,
@@ -291,12 +287,18 @@ internal class NavigationBarHook(
         private val messageTouch = NavigationTouchSafety.Reservation()
         private var sheetInsets: BottomSheetNavigationInsets? = null
         private var editorStrip: ColorDrawable? = null
+        private var sheetStrip: ColorDrawable? = null
+        private val releaseSheetStrip = Runnable {
+            if (!imeVisible && decor.hasWindowFocus()) clearSheetStrip()
+        }
         private val editorLocation by lazy { IntArray(2) }
         private var storyEditorSheet: State? = null
         private var storySheet = false
         private var storyDock: DetailFloatingBarHook.State? = null
         private var dialogWindow = false
         private var requireBottomWindow = false
+        private var videoEditor = false
+        private var editorStatus: VideoEditorStatus? = null
         private val messageDialog: Boolean
         private var keyboard: NavigationImeMotion? = null
         private var replyEditorId = View.NO_ID
@@ -391,6 +393,7 @@ internal class NavigationBarHook(
             if (storySheet) detailScroll.detachStory(decor)
             if (Build.VERSION.SDK_INT >= 33) storyDock?.restore()
             if (!keepExitAppearance) restore()
+            restoreEditorStatus()
         }
 
         fun close() {
@@ -410,7 +413,9 @@ internal class NavigationBarHook(
         fun insetsForDispatch(insets: WindowInsets): WindowInsets? {
             captureInsets(insets)
             val contentOwnsBottom = applied && eligible()
-            val editorOwnsBottom = imeVisible || isKeyboardAnimating
+            // The Story sheet never owns the editor's IME. Passing navigation
+            // insets back to it during dismissal briefly exposes the black player.
+            val editorOwnsBottom = !storySheet && (imeVisible || isKeyboardAnimating)
             if (!contentOwnsBottom || editorOwnsBottom || hostOwnsMessageInsets) return null
             return NativeInsetProjection.Navigation.omitFromContent(insets)
         }
@@ -443,7 +448,33 @@ internal class NavigationBarHook(
             return false
         }
 
+        private fun restoreEditorStatus() {
+            val saved = editorStatus ?: return
+            editorStatus = null
+            saved.restore()
+        }
+
+        private fun updateVideoEditor() {
+            if (!requireBottomWindow) return
+            val attrs = window.attributes
+            val owner = activity.javaClass.name
+            // Keep ownership when switching from the IME to emoji or danmaku style.
+            videoEditor = visibility.started && activity.acceptsPortraitInsets() &&
+                videoEditorWindow(owner, attrs.width, attrs.height, attrs.gravity, attrs.softInputMode) &&
+                (videoEditor || decor.findFocus()?.onCheckIsTextEditor() == true || (imeVisible && decor.hasWindowFocus()))
+            if (!videoEditor || settings.get()?.b("IMMERSIVE_STATUS_BAR") != true) {
+                if (editorStatus != null && storyEditorSheet == null) restore()
+                restoreEditorStatus()
+                return
+            }
+            // Release any generic bottom-sheet reservation before taking the editor snapshot.
+            if (editorStatus == null && applied && storyEditorSheet == null) restore()
+            val saved = editorStatus ?: VideoEditorStatus(window).also { editorStatus = it }
+            saved.apply()
+        }
+
         fun eligible(): Boolean {
+            if (videoEditor) return false
             if (waitingForHome()) return false
             if (keepExitAppearance) return true
             val config = settings.get() ?: return false
@@ -560,13 +591,34 @@ internal class NavigationBarHook(
             }
         }
 
-        // The Story editor outlives the IME. Paint its navigation strip to match
+        private fun clearSheetStrip() {
+            decor.removeCallbacks(releaseSheetStrip)
+            sheetStrip?.let { decor.overlay.remove(it) }
+            sheetStrip = null
+        }
+
+        // Tapping the scrim removes the editor window before the IME finishes
+        // fading. Keep the same backing on the surviving Story sheet until it
+        // has drawn a focused frame with its own insets again.
+        private fun coverSheetNavigation(color: Int) {
+            if (bottomInset <= 0 || !decor.isLaidOut) return
+            decor.removeCallbacks(releaseSheetStrip)
+            val strip = sheetStrip ?: color.toDrawable().also {
+                sheetStrip = it
+                decor.overlay.add(it)
+            }
+            if (strip.color != color) strip.color = color
+            strip.setBounds(0, decor.height - bottomInset, decor.width, decor.height)
+        }
+
+        // The comment editor outlives the IME. Paint its navigation strip to match
         // the sheet. Resize the content, not the window: the latter would expose
         // the dim layer under the gesture handle while the keyboard slides away.
-        private fun styleStoryEditor(): Boolean {
-            val sheet = storyEditorSheet ?: return false
+        private fun styleCommentEditor(): Boolean {
+            val sheet = storyEditorSheet?.takeIf { it.applied && it.decor.isShown }
+                ?: if (editorStatus != null && Build.VERSION.SDK_INT >= 30) this else return false
             val attrs = window.attributes
-            if (!sheet.applied || !sheet.decor.isShown || !visibility.started ||
+            if (!visibility.started ||
                 attrs.width != WindowManager.LayoutParams.MATCH_PARENT ||
                 attrs.gravity and Gravity.VERTICAL_GRAVITY_MASK != Gravity.BOTTOM ||
                 !videoDialogResizesForIme(activity.javaClass.name, attrs.height, attrs.softInputMode)) return false
@@ -591,6 +643,7 @@ internal class NavigationBarHook(
             if (Build.VERSION.SDK_INT >= 29 && window.isNavigationBarContrastEnforced)
                 window.isNavigationBarContrastEnforced = false
             if (Build.VERSION.SDK_INT >= 30 && decor.isLaidOut) {
+                if (sheet !== this) sheet.coverSheetNavigation(color)
                 val strip = editorStrip ?: color.toDrawable().also {
                     editorStrip = it
                     decor.overlay.add(it)
@@ -623,7 +676,12 @@ internal class NavigationBarHook(
             try {
                 val insets = decor.rootWindowInsets
                 insets?.let(::captureInsets)
-                if (styleStoryEditor()) return false
+                if (sheetStrip != null && !imeVisible && decor.hasWindowFocus()) {
+                    decor.removeCallbacks(releaseSheetStrip)
+                    decor.postOnAnimation(releaseSheetStrip)
+                }
+                updateVideoEditor()
+                if (styleCommentEditor()) return false
                 if (!eligible()) {
                     restore()
                     return false
@@ -654,6 +712,7 @@ internal class NavigationBarHook(
                 return updateStatusPadding() || resized
             } catch (e: Throwable) {
                 restore()
+                restoreEditorStatus()
                 failed = true
                 FeatureProbe.NAV.failed("布局失败")
                 HookRuntime.log(("[BiliCharm] NAVIGATION_EDGE_BYPASS: " + e.javaClass.getSimpleName()))
@@ -748,6 +807,7 @@ internal class NavigationBarHook(
             try {
                 editorStrip?.let { decor.overlay.remove(it) }
                 editorStrip = null
+                clearSheetStrip()
                 releasePageInsets()
                 sheetInsets?.restore()
                 window.navigationBarColor = originalColor
@@ -757,7 +817,7 @@ internal class NavigationBarHook(
                 if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = contrast
                 if (Build.VERSION.SDK_INT >= 30) {
                     val attrs = window.attributes
-                    val bars = if (storyEditorSheet != null) WindowInsets.Type.navigationBars() or WindowInsets.Type.ime()
+                    val bars = if (storyEditorSheet != null || editorStatus != null) WindowInsets.Type.navigationBars() or WindowInsets.Type.ime()
                         else WindowInsets.Type.navigationBars()
                     attrs.fitInsetsTypes = (attrs.fitInsetsTypes and bars.inv()) or (originalFitTypes and bars)
                     window.attributes = attrs

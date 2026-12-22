@@ -15,21 +15,7 @@ class FloatingDockOverlay(
     private var sheetOffset = 0f
     private var requestedVisible = true
     private var requestedInteractive = true
-    private val root = object : FrameLayout(activity) {
-        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            if (!requestedVisible || !requestedInteractive || fraction >= .999f) return false
-            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                GlassTouchRegions.regions(this).none { bounds ->
-                    val x = event.rawX; val y = event.rawY
-                    val radius = minOf(bounds.width(), bounds.height()) / 2f
-                    val cx = x.coerceIn(bounds.left + radius, bounds.right - radius)
-                    val cy = y.coerceIn(bounds.top + radius, bounds.bottom - radius)
-                    bounds.contains(x.toInt(), y.toInt()) &&
-                        (x-cx)*(x-cx)+(y-cy)*(y-cy) <= radius*radius
-                }) return false
-            return super.dispatchTouchEvent(event)
-        }
-    }.apply { clipChildren = false; clipToPadding = false }
+    private val root = GlassTouchFrame(activity)
     private val content = FrameLayout(activity).apply { clipChildren = false; clipToPadding = false }
     private var attached = false
     private var overlayHeight = 0
@@ -72,6 +58,7 @@ class FloatingDockOverlay(
     fun isVisible() = root.visibility == View.VISIBLE
     private fun sync() {
         val shown = requestedVisible && fraction < .999f
+        root.interactive = shown && requestedInteractive
         root.alpha = HomeBarSync.opacity(fraction)
         root.visibility = if (shown) View.VISIBLE else View.INVISIBLE
         root.translationY = dockTranslation(sheetOffset, overlayHeight, activity.resources.displayMetrics.density, fraction)

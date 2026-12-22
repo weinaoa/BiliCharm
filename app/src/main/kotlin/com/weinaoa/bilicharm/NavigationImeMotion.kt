@@ -2,19 +2,60 @@
 package com.weinaoa.bilicharm
 
 import android.app.Activity
+import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsAnimation
 import android.view.WindowManager.LayoutParams
 import android.widget.EditText
 
+private fun videoOwner(owner: String) = owner == UNITED_VIDEO || owner == UNITED_PLAYLIST || owner == STORY_ACTIVITY
+
 internal fun videoDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
-    (owner == UNITED_VIDEO || owner == UNITED_PLAYLIST || owner == STORY_ACTIVITY) && height == LayoutParams.MATCH_PARENT &&
+    videoOwner(owner) && height == LayoutParams.MATCH_PARENT &&
         softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
+internal fun videoEditorWindow(owner: String, width: Int, height: Int, gravity: Int, mode: Int): Boolean =
+    videoOwner(owner) && width == LayoutParams.MATCH_PARENT && height == LayoutParams.MATCH_PARENT &&
+        gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM &&
+        when (mode and LayoutParams.SOFT_INPUT_MASK_ADJUST) {
+            LayoutParams.SOFT_INPUT_ADJUST_RESIZE, LayoutParams.SOFT_INPUT_ADJUST_NOTHING -> true
+            else -> false
+        }
+
+/** The editor owns a separate window, including the host's dim/blur layer. */
+internal class VideoEditorStatus(private val window: Window) {
+    private val decor = window.decorView
+    private val layout = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+    private val originalLayout = decor.systemUiVisibility and layout
+    private val draw = LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+    private val flags = window.attributes.flags
+    private val color = window.statusBarColor
+    private val contrast = Build.VERSION.SDK_INT >= 29 && window.isStatusBarContrastEnforced
+    private val modern = if (Build.VERSION.SDK_INT >= 30) ImmersiveStatusBarHook.StatusInsetsLayout(window) else null
+
+    fun apply() {
+        if (window.attributes.flags and draw == 0) window.setFlags(draw, draw)
+        if (decor.systemUiVisibility and layout == 0) decor.systemUiVisibility = decor.systemUiVisibility or layout
+        if (window.statusBarColor != Color.TRANSPARENT) window.statusBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29 && window.isStatusBarContrastEnforced) window.isStatusBarContrastEnforced = false
+        if (Build.VERSION.SDK_INT >= 30) modern?.extend(window, nativeNavigation = false)
+    }
+
+    fun restore() {
+        window.setFlags(flags, draw)
+        decor.systemUiVisibility = (decor.systemUiVisibility and layout.inv()) or originalLayout
+        window.statusBarColor = color
+        if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = contrast
+        if (Build.VERSION.SDK_INT >= 30) modern?.restore(window)
+    }
+}
 
 internal fun replyDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
     owner == COMPOSE_VERTEX && height == LayoutParams.MATCH_PARENT &&

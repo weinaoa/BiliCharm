@@ -56,13 +56,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     private var materialReady = false
     val waitingForFirstFrame get() = shown && (!root.isLaidOut || !materialReady)
     private var interactive = true
-    private val root = object : FrameLayout(activity) {
-        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            if (!shown || !interactive) return false
-            if (event.actionMasked == MotionEvent.ACTION_DOWN && GlassTouchRegions.regions(this).none { insideCapsule(it, event.rawX, event.rawY) }) return false
-            return super.dispatchTouchEvent(event)
-        }
-    }.apply { clipChildren = false; clipToPadding = false }
+    private val root = GlassTouchFrame(activity)
     // The decor owns the overlay as a sibling of the activity content. The content root
     // survives feed and startup-container replacement during a cold-start fling.
     private val source = activity.findViewById<View>(android.R.id.content)
@@ -101,6 +95,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     fun sourceChanged() { scene?.requestSourceFrame() }
     private fun sync() {
         val visible=shown && fraction<.999f
+        root.interactive = visible && interactive
         root.visibility=if(visible) View.VISIBLE else View.INVISIBLE
         root.alpha=HomeBarSync.opacity(fraction)
         root.translationY=(root.layoutParams.height+dp(4f))*fraction
@@ -110,13 +105,6 @@ internal class HyperHomeOverlay(private val activity: Activity) {
     fun release() {
         defaultIcons.release()
         scene?.dispose(); GlassTouchRegions.clear(compose); compose.disposeComposition(); (root.parent as? ViewGroup)?.removeView(root); owner.dispose()
-    }
-    private fun insideCapsule(rect: Rect, x: Float, y: Float): Boolean {
-        if(!rect.contains(x.toInt(),y.toInt())) return false
-        val radius=minOf(rect.width(),rect.height())/2f
-        val cx=x.coerceIn(rect.left+radius,rect.right-radius)
-        val cy=y.coerceIn(rect.top+radius,rect.bottom-radius)
-        return (x-cx)*(x-cx)+(y-cy)*(y-cy)<=radius*radius
     }
     private fun Modifier.captureRegion(key: String,startInset: Int=0,rtl: Boolean=false,maximumWidth: Int=Int.MAX_VALUE): Modifier = onGloballyPositioned { c ->
         val at=c.positionInRoot()

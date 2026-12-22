@@ -11,6 +11,14 @@ import android.view.MotionEvent.ACTION_UP
 object NavigationTouchSequenceTest {
     @JvmStatic
     fun main(args: Array<String>) {
+        for (w in listOf(100, 501)) {
+            check(insideGlassCapsule(.1f, 50f, w, 100))
+            check(insideGlassCapsule(w - .1f, 50f, w, 100))
+            check(insideGlassCapsule(w / 2f, .1f, w, 100))
+            check(!insideGlassCapsule(1f, 1f, w, 100))
+            check(!insideGlassCapsule(w.toFloat(), 50f, w, 100))
+            check(!insideGlassCapsule(-.1f, 50f, w, 100))
+        }
         val input = NavigationTouchSequence()
         val otherView = NavigationTouchSequence()
         val width = 720

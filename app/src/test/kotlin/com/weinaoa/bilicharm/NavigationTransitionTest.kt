@@ -19,6 +19,15 @@ object NavigationTransitionTest {
         val full = LayoutParams.MATCH_PARENT
         val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY)) {
+            val bottom = android.view.Gravity.BOTTOM
+            check(videoEditorWindow(owner, full, full, bottom, resize))
+            check(videoEditorWindow(owner, full, full, bottom or android.view.Gravity.CENTER_HORIZONTAL,
+                LayoutParams.SOFT_INPUT_ADJUST_NOTHING or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
+            check(!videoEditorWindow(owner, full, full, bottom, LayoutParams.SOFT_INPUT_ADJUST_PAN))
+            check(!videoEditorWindow(owner, full, full, android.view.Gravity.CENTER, resize))
+            check(!videoEditorWindow(owner, 800, full, bottom, resize))
+            check(!videoEditorWindow(owner, full, LayoutParams.WRAP_CONTENT, bottom, resize))
+            check(!videoEditorWindow(COMPOSE_VERTEX, full, full, bottom, resize))
             check(videoDialogResizesForIme(owner, full, resize))
             check(videoDialogResizesForIme(owner, full, resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
             check(!videoDialogResizesForIme(owner, LayoutParams.WRAP_CONTENT, resize))

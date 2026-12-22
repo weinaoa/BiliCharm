@@ -484,7 +484,7 @@ class ImmersiveStatusBarHook {
     }
 
     @androidx.annotation.RequiresApi(30)
-    private class StatusInsetsLayout(window: Window) {
+    internal class StatusInsetsLayout(window: Window) {
         private val status = WindowInsets.Type.statusBars()
         private val navigation = WindowInsets.Type.navigationBars()
         private val nativeFit = window.attributes.fitInsetsTypes
