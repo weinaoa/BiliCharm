@@ -27,6 +27,8 @@ internal class DetailNavigationInsets(private val activity: Activity, private va
     private val video = host in setOf(UNITED_VIDEO, UNITED_PLAYLIST, "com.bilibili.video.videodetail.VideoDetailsActivity")
     private val controls = id("bottom_controllers_group")
     private val interactions = id("interaction_container")
+    private val guide = if (live) id("chronos_guide_card_root_view") else 0
+    private val business = if (live) id("business_container") else 0
     private val banners = id("live_operation_banner_container")
     private val replies = id("cmt3_fake_input_bar_container")
     private val introduction = id("recycler")
@@ -51,6 +53,7 @@ internal class DetailNavigationInsets(private val activity: Activity, private va
         if (live) {
             choose(targets, content, controls, Surface.Controls)
             choose(targets, content, interactions, Surface.Overlay)
+            choose(targets, content, guide, Surface.Overlay)
             choose(targets, content, banners, Surface.Overlay)
         }
         if (video) {
@@ -77,6 +80,16 @@ internal class DetailNavigationInsets(private val activity: Activity, private va
         if (id == 0) return
         val group = paintedOrder(root).firstOrNull { it.id == id } as? ViewGroup ?: return
         if (!group.isLaidOut || group.layoutParams == null) return
+        // The host animates chat padding when a guide card appears. Inset the dedicated
+        // wrappers instead. Keep the old chat fallback if the host changes its hierarchy.
+        if (live && (id == interactions || id == guide)) {
+            val layer = group.parent as? ViewGroup
+            if (business != 0 && layer?.childCount == 1 && (layer.parent as? View)?.id == business) {
+                targets[layer] = kind
+                return
+            }
+            if (id == guide) return
+        }
         if (kind == Surface.List && generateSequence<Class<*>>(group.javaClass) { it.superclass }
                 .none { it.name == "androidx.recyclerview.widget.RecyclerView" }) return
         targets[group] = kind
