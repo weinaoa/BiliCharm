@@ -192,6 +192,8 @@
 系统媒体通知 • 超级岛拖拽分享	系統媒體通知 • 超級島拖曳分享	System media notification • HyperIsland drag to share
 外观	外觀	Appearance
 底栏	底欄	Bottom bar
+顶栏底栏	頂欄底欄	Top and bottom bars
+顶栏背景 • 显示模式 • 滑动收起	頂欄背景 • 顯示模式 • 滑動收起	Background • Labels • Scroll to hide
 页面样式	頁面樣式	Page style
 视频播放	影片播放	Video playback
 视频	影片	Video
@@ -749,6 +751,11 @@ GitHub 仓库	GitHub 儲存庫	GitHub repository
 顶栏 • 底栏 • 背景材质	頂欄 • 底欄 • 背景材質	Top bar • Bottom bars • Material
 首页顶栏	首頁頂欄	Home top bar
 主界面底栏	主介面底欄	Main bottom bar
+主界面底栏高级设置	主介面底欄進階設定	Advanced main bottom bar settings
+图标、入口顺序与独立按钮	圖示、入口順序與獨立按鈕	Icons, tab order and separate button
+图标与入口	圖示與入口	Icons and tabs
+独立按钮	獨立按鈕	Separate button
+开启主界面底栏后可设置	開啟主介面底欄後可設定	Enable the main bottom bar to configure these settings
 视频评论底栏	影片留言底欄	Video comment bar
 动态详情底栏	動態詳情底欄	Post detail bar
 主界面悬浮导航栏	主介面懸浮導覽列	Floating main navigation bar

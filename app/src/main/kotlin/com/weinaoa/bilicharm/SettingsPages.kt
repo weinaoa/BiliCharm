@@ -11,7 +11,7 @@ internal object SettingsPages {
     }
     val categories = listOf(
         Category("悬浮控件", "悬浮控件", "顶栏 • 底栏 • 背景材质", "appearance", "外观"),
-        Category("底栏", "底栏", "滑动收起 • 原生底栏", "home", "外观"),
+        Category("顶栏底栏", "顶栏底栏", "顶栏背景 • 显示模式 • 滑动收起", "home", "外观"),
         Category("我的", "我的", "页面样式", "mine", "外观"),
         Category("系统栏", "系统栏", "状态栏沉浸 • 导航栏沉浸", "appearance", "系统"),
         Category("媒体通知", "媒体通知", "系统媒体通知 • 超级岛拖拽分享", "live", "系统"),
@@ -38,6 +38,15 @@ internal object SettingsPages {
     private fun feature(title: String, page: String, summary: String, master: Config.Field) =
         section(title, master, link = Link(page, "${title}具体设置", summary, master.key))
 
+    const val FLOATING_TABS = "主界面底栏高级设置"
+
+    fun floatingTabDisabled(config: Config, key: String): Boolean =
+        !config.b("HOME_GLASS_BOTTOM_BAR") || when (key) {
+            "HOME_GLASS_ITEMS" -> !config.b("HOME_GLASS_CUSTOM_ITEMS")
+            "HOME_GLASS_ACTION_COLOR_MODE", "HOME_GLASS_ACTION_COLOR" -> FloatingActionStyle.disabled(config, key)
+            else -> false
+        }
+
     private val sections = linkedMapOf(
         "home" to listOf(
             section("模块",
@@ -50,23 +59,29 @@ internal object SettingsPages {
                 toggle("HOME_GLASS_BOTTOM_BAR", "主界面底栏", "主界面悬浮导航栏"),
                 toggle("VIDEO_GLASS_TOP_BAR", "视频详情顶栏", "简介与评论、弹幕控件分为两个悬浮胶囊"),
                 toggle("VIDEO_GLASS_BOTTOM_BAR", "视频评论底栏", "视频评论、回复及 Story 评论"),
-                toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复")),
+                toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复"),
+                link = Link(FLOATING_TABS, FLOATING_TABS, "图标、入口顺序与独立按钮", "HOME_GLASS_BOTTOM_BAR")),
             section("外观设置",
                 text("HOME_GLASS_COLOR_MODE", "选中颜色", "pink", "用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色"),
                 text("HOME_GLASS_COLOR", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色"),
                 toggle("HOME_FLOATING_GLASS_EFFECTS", "柔光玻璃材质", "需 Android 13+"),
-                text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览"),
-                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+")),
-            section("主界面底栏",
-                text("HOME_GLASS_DISPLAY", "显示模式", "both", "选择主界面底栏是否显示图标下方的文字"),
+                text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览"))
+        ),
+        FLOATING_TABS to listOf(
+            section("图标与入口",
                 text("HOME_GLASS_ICON_STYLE", "悬浮底栏图标", "hypermodifier", "选择 B 站默认图标、B 站当前图标（含装扮）或 HyperModifier 图标；入口名称保持 B 站原文，发布按钮统一使用加号"),
                 toggle("HOME_GLASS_CUSTOM_ITEMS", "自定义悬浮底栏入口", "单独配置悬浮入口与顺序"),
-                text("HOME_GLASS_ITEMS", "悬浮入口与顺序", BottomBarPolicy.DEFAULT, "至少保留两个页面，独立按钮不重复显示"),
+                text("HOME_GLASS_ITEMS", "悬浮入口与顺序", BottomBarPolicy.DEFAULT, "至少保留两个页面，独立按钮不重复显示")),
+            section("独立按钮",
                 text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "在右侧单独显示搜索或已有入口"),
                 text("HOME_GLASS_ACTION_COLOR_MODE", "独立按钮背景颜色", "default", "默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮"),
                 text("HOME_GLASS_ACTION_COLOR", "自定义独立按钮背景颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮"))
         ),
-        "底栏" to listOf(
+        "顶栏底栏" to listOf(
+            section("首页顶栏",
+                text(TopBackground.KEY, "去除顶栏背景", TopBackground.OFF, "可全部去除首页装扮背景，或保留上方并向下渐隐，需 Android 13+")),
+            section("主界面底栏",
+                text("HOME_GLASS_DISPLAY", "显示模式", "both", "选择主界面底栏是否显示图标下方的文字")),
             section("滑动收起",
                 toggle("HOME_HIDE_BOTTOM_BAR", "滑动时收起底栏", "主界面与详情页上滑收起，下滑恢复")),
             section("原生底栏",

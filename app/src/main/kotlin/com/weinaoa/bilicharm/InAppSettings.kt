@@ -585,13 +585,18 @@ class InAppSettings {
                 }
                 if (visibleFields.isNotEmpty() || spec.links.isNotEmpty()) {
                     if (spec.title == section && section == "悬浮控件") group = card() else startGroup(spec.title)
-                    visibleFields.forEach(::field)
-                    spec.links.forEach { link -> detailLink(spec.title, link) }
+                    for (option in visibleFields) {
+                        field(option)
+                        for (link in spec.links) {
+                            if (link.enabledBy == option.key) detailLink(spec.title, link)
+                        }
+                    }
+                    spec.links.filter { it.enabledBy == null }.forEach { detailLink(spec.title, it) }
                 }
             }
             if (section == "关于") about()
             if (section == "评论过滤设置") note("免过滤优先于所有过滤规则。保留主评论时，其内部回复仍独立判断。")
-            if (section == "底栏" && config!!.b("HOME_GLASS_BOTTOM_BAR")) note("使用悬浮底栏时，原生入口配置暂不生效。")
+            if (section == "顶栏底栏" && config!!.b("HOME_GLASS_BOTTOM_BAR")) note("使用悬浮底栏时，原生入口配置暂不生效。")
             if (section == "弹幕合并设置") {
                 if (config!!.b("ADVANCED_USER")) {
                     startGroup("匹配测试")
@@ -677,10 +682,11 @@ class InAppSettings {
         if (f.key == SoftGlassParameters.KEY) return android.os.Build.VERSION.SDK_INT < 33 ||
             !config!!.b("HOME_FLOATING_GLASS_EFFECTS")
         if (f.key == "STATUS_BAR_PROTECTION") return !config!!.b("IMMERSIVE_STATUS_BAR")
-        if (f.key == "HOME_GLASS_ACTION_COLOR_MODE" || f.key == "HOME_GLASS_ACTION_COLOR") {
-            return FloatingActionStyle.disabled(config!!, f.key)
+        if (SettingsPages.pageFor(f) == SettingsPages.FLOATING_TABS) {
+            return Build.VERSION.SDK_INT < 33 || SettingsPages.floatingTabDisabled(config!!, f.key)
         }
-        return (((dependent(f) || (f.key.equals("HOME_BOTTOM_ITEMS") && !(config)!!.b("HOME_CUSTOM_BOTTOM_BAR"))) || (f.key.equals("HOME_GLASS_ITEMS") && !(config)!!.b("HOME_GLASS_CUSTOM_ITEMS"))) || (f.key.equals("HOME_GLASS_COLOR") && !(config)!!.s("HOME_GLASS_COLOR_MODE").equals("custom")))
+        return dependent(f) || (f.key == "HOME_BOTTOM_ITEMS" && !config!!.b("HOME_CUSTOM_BOTTOM_BAR")) ||
+            (f.key == "HOME_GLASS_COLOR" && config!!.s("HOME_GLASS_COLOR_MODE") != "custom")
     }
 
     private fun help(f: Config.Field): String {
@@ -809,11 +815,17 @@ class InAppSettings {
         val entry = row(link.title, link.summary, Runnable { open(link.page) })
         entry.contentDescription = tr(link.title)
         bindings["page_${link.page}"] = Runnable {
-            val blocked = link.enabledBy?.let { !config!!.b(it) } == true
+            val blocked = link.enabledBy?.let { !config!!.b(it) } == true ||
+                (link.page == SettingsPages.FLOATING_TABS && Build.VERSION.SDK_INT < 33)
             entry.isEnabled = !blocked
             entry.alpha = if (blocked) .4f else 1f
             ((entry.getChildAt(0) as LinearLayout).getChildAt(1) as TextView).text =
-                tr(if (blocked) "开启$feature 后可设置" else link.summary)
+                tr(when {
+                    !blocked -> link.summary
+                    link.page == SettingsPages.FLOATING_TABS && Build.VERSION.SDK_INT < 33 -> "需要 Android 13 或更高版本"
+                    link.page == SettingsPages.FLOATING_TABS -> "开启主界面底栏后可设置"
+                    else -> "开启$feature 后可设置"
+                })
         }
         bindings["page_${link.page}"]!!.run()
     }

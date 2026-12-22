@@ -26,11 +26,16 @@ object SettingsSearchTest {
         check(SettingsSearch.find("沉浸导航栏").first().field.key == "NAVIGATION_EDGE_TO_EDGE")
         check(SettingsSearch.find("小白条").any { it.field.key == "NAVIGATION_EDGE_TO_EDGE" })
         check(SettingsSearch.find("navigation_edge_to_edge").single().field.key == "NAVIGATION_EDGE_TO_EDGE")
-        for (key in listOf(TopBackground.KEY, "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
+        for (key in listOf(TopBackground.KEY, "HOME_GLASS_DISPLAY")) {
+            check(entries.single { it.field.key == key }.category == "外观 › 顶栏底栏")
+        }
+        for (key in listOf("HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY)) {
             check(SettingsSearch.entries().single { it.field.key == key }.category == "外观 › 悬浮控件")
         }
         val floatingColors = SettingsSearch.find(" 悬浮\t颜色 ")
-        check(floatingColors.isNotEmpty() && floatingColors.all { it.page == "悬浮控件" })
+        check(floatingColors.all { it.page == "悬浮控件" || it.page == SettingsPages.FLOATING_TABS })
+        check(floatingColors.any { it.field.key == "HOME_GLASS_ACTION_COLOR" && it.page == SettingsPages.FLOATING_TABS })
+        check(SettingsSearch.find("悬浮底栏图标").first().category == "外观 › 悬浮控件 › 主界面底栏高级设置")
         check(floatingColors.any { it.field.key == "HOME_GLASS_COLOR_MODE" && it.page == "悬浮控件" })
         check(SettingsSearch.find("选中颜色").first().field.key == "HOME_GLASS_COLOR_MODE")
         check(SettingsSearch.find("详情选中颜色").any { it.page == "悬浮控件" })
@@ -50,7 +55,7 @@ object SettingsSearchTest {
         check(SettingsSearch.find("诊断").map { it.page }.toSet() == setOf("运行诊断", "功能检测"))
         check(SettingsSearch.find("日志").all { it.page == "运行诊断" })
         check(SettingsSearch.find("弹幕统计").any { it.page == "弹幕合并设置" })
-        check(entries.single { it.field.key == "HOME_HIDE_BOTTOM_BAR" }.page == "底栏")
+        check(entries.single { it.field.key == "HOME_HIDE_BOTTOM_BAR" }.page == "顶栏底栏")
         for (key in listOf("HOME_GLASS_BOTTOM_BAR", "HOME_GLASS_TOP_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR")) {
             check(entries.single { it.field.key == key }.category == "外观 › 悬浮控件")
         }

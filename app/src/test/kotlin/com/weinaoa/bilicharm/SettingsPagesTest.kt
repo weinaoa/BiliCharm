@@ -12,26 +12,48 @@ object SettingsPagesTest {
         val pages = SettingsPages.allPages()
         check(pages.distinct() == pages)
         check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))
-        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("悬浮控件", "底栏", "我的"))
+        check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("悬浮控件", "顶栏底栏", "我的"))
         val upgraded = Config(mutableMapOf("HOME_GLASS_BOTTOM_BAR" to true))
         check(!Config().b("HOME_GLASS_TOP_BAR") && !upgraded.b("HOME_GLASS_TOP_BAR"))
         check(!Config().with("HOME_GLASS_TOP_BAR", true).b("HOME_GLASS_BOTTOM_BAR"))
         check(SettingsPages.path("悬浮控件") == "外观 › 悬浮控件")
         check(SettingsPages.requiredMaster("悬浮控件") == null)
-        check(SettingsPages.groups("悬浮控件").first().keys == listOf(
-            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR"))
-        check(SettingsPages.links("悬浮控件").isEmpty())
+        val options = listOf("HOME_GLASS_ICON_STYLE", "HOME_GLASS_CUSTOM_ITEMS", "HOME_GLASS_ITEMS",
+            "HOME_GLASS_ACTION", "HOME_GLASS_ACTION_COLOR_MODE", "HOME_GLASS_ACTION_COLOR")
+        check(SettingsPages.groups("悬浮控件").first().keys ==
+            listOf("HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR") +
+            listOf("VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR"))
+        val advancedPage = "主界面底栏高级设置"
+        val link = SettingsPages.groups("悬浮控件").first().links.single()
+        check(link.page == advancedPage && link.title == advancedPage && link.enabledBy == "HOME_GLASS_BOTTOM_BAR")
+        check(SettingsPages.requiredMaster(advancedPage) == link.enabledBy)
+        check(SettingsPages.groups(advancedPage).flatMap { it.keys } == options)
+        check(SettingsPages.path(advancedPage) == "外观 › 悬浮控件 › 主界面底栏高级设置")
+        val custom = upgraded.with("HOME_GLASS_CUSTOM_ITEMS", true).with("HOME_GLASS_ACTION_COLOR_MODE", "custom")
+        val disabled = custom.with("HOME_GLASS_BOTTOM_BAR", false)
+        for (key in options) {
+            check(SettingsSearch.entries().single { it.field.key == key }.page == advancedPage)
+            check(SettingsPages.floatingTabDisabled(disabled, key))
+            check(!SettingsPages.floatingTabDisabled(custom, key))
+        }
+        check(SettingsPages.floatingTabDisabled(upgraded, "HOME_GLASS_ITEMS"))
+        check(SettingsPages.floatingTabDisabled(upgraded, "HOME_GLASS_ACTION_COLOR"))
+        check(SettingsPages.floatingTabDisabled(custom.with("HOME_GLASS_ACTION", "none"), "HOME_GLASS_ACTION_COLOR_MODE"))
+        for (config in listOf(custom, disabled)) {
+            check(BottomBarPolicy.showLabels(config))
+            check(!BottomBarPolicy.showLabels(config.with("HOME_GLASS_DISPLAY", "icons")))
+        }
+        check(SettingsPages.links("悬浮控件") == listOf(link))
         check(upgraded.s("HOME_GLASS_DISPLAY") == "both")
         check(upgraded.with("HOME_GLASS_DISPLAY", "icons").s("HOME_GLASS_DISPLAY") == "icons")
         check(runCatching { upgraded.with("HOME_GLASS_DISPLAY", "invalid") }.isFailure)
         check("search" in BottomBarPolicy.actionKeys() && "search" !in BottomBarPolicy.KEYS)
         check(!FloatingActionStyle.disabled(upgraded.with("HOME_GLASS_ACTION", "search"), "HOME_GLASS_ACTION_COLOR_MODE"))
         val floating = SettingsPages.groups("悬浮控件")
-        check(floating.map { it.title } == listOf("悬浮控件", "外观设置", "主界面底栏"))
+        check(floating.map { it.title } == listOf("悬浮控件", "外观设置"))
         check(floating[1].keys == listOf("HOME_GLASS_COLOR_MODE", "HOME_GLASS_COLOR",
-            "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY, TopBackground.KEY))
-        check(floating[2].keys == listOf("HOME_GLASS_DISPLAY", "HOME_GLASS_ICON_STYLE", "HOME_GLASS_CUSTOM_ITEMS", "HOME_GLASS_ITEMS",
-            "HOME_GLASS_ACTION", "HOME_GLASS_ACTION_COLOR_MODE", "HOME_GLASS_ACTION_COLOR"))
+            "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY))
+        check(SettingsPages.groups("顶栏底栏").take(2).flatMap { it.keys } == listOf(TopBackground.KEY, "HOME_GLASS_DISPLAY"))
         for (position in listOf(0f, .5f, 1f)) {
             check(TopBackground.erase(TopBackground.ALL, position) == 255)
             check(TopBackground.erase(TopBackground.OFF, position) == 0)
@@ -50,7 +72,7 @@ object SettingsPagesTest {
         check(!FloatingActionStyle.disabled(upgraded.with("HOME_GLASS_ACTION_COLOR_MODE", "custom"), "HOME_GLASS_ACTION_COLOR"))
         check(SettingsPages.categories.filter { it.group == "系统" }.map { it.title } == listOf("系统栏", "媒体通知"))
         check(SettingsPages.categories.filter { it.group == "优化" }.map { it.title } == listOf("视频", "直播", "弹幕", "评论区"))
-        check(SettingsPages.categories.single { it.page == "底栏" }.summary == "滑动收起 • 原生底栏")
+        check(SettingsPages.categories.single { it.page == "顶栏底栏" }.summary == "顶栏背景 • 显示模式 • 滑动收起")
         fun depth(page: String): Int = if (page == "home") 1 else SettingsPages.parent(page)?.let { depth(it) + 1 } ?: 2
         check(pages.all { depth(it) <= 3 }) { "Feature parameters must not create fourth-level pages" }
         val controls = pages.flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }
@@ -95,7 +117,7 @@ object SettingsPagesTest {
         }
         check(SettingsPages.path("导航栏适配说明") == "系统 › 系统栏 › 导航栏适配说明")
         for ((page, master, parameter) in listOf(
-            Triple("底栏", "HOME_CUSTOM_BOTTOM_BAR", "HOME_BOTTOM_ITEMS"),
+            Triple("顶栏底栏", "HOME_CUSTOM_BOTTOM_BAR", "HOME_BOTTOM_ITEMS"),
             Triple("视频播放", "FULLSCREEN_GESTURE", "FULLSCREEN_GESTURE_REVERSE")
         )) {
             val card = SettingsPages.groups(page).single { master in it.keys }
