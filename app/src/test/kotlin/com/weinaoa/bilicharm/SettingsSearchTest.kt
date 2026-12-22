@@ -11,10 +11,9 @@ object SettingsSearchTest {
         for (query in listOf("播放器亮度和音量调节", "手机竖屏", "平板亮度和音量手势"))
             check(SettingsSearch.find(query).any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
         check(SettingsSearch.find("右侧音量").any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
-        val chatToggle = "LIVE_HIDE_CHAT_TOGGLE"
-        check(!Config().b(chatToggle))
-        check(Config().with(chatToggle, true).b(chatToggle))
-        check(SettingsSearch.find("右侧箭头").any { it.field.key == chatToggle && it.page == "直播" })
+        check(Config.FIELDS.none { it.key == "LIVE_HIDE_CHAT_TOGGLE" })
+        for (query in listOf("平板弹幕区箭头", "右侧箭头", "隐藏平板弹幕区开关", "LIVE_HIDE_CHAT_TOGGLE"))
+            check(SettingsSearch.find(query).any { it.field.key == LiveComponent.ITEMS && it.page == "直播" })
         val entries = SettingsSearch.entries()
         val controls = SettingsPages.allPages().flatMap { page -> SettingsPages.groups(page).flatMap { it.keys } }
         check(entries.filterNot { it.navigation }.map { it.field.key }.toSet() == controls.toSet())

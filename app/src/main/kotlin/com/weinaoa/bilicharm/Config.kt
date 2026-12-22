@@ -59,9 +59,11 @@ class Config {
     }
 
     val values: Map<String, Any?>
+    internal val liveComponents: Set<LiveComponent>
 
     constructor() {
         values = Collections.unmodifiableMap(FIELDS.associate { it.key to it.value })
+        liveComponents = emptySet()
     }
 
     constructor(overrides: Map<String, Any?>) {
@@ -79,6 +81,7 @@ class Config {
             m["MARK_STYLE"] = if (overrides["DANMU_SUBSCRIPT"] == false) "x" else "subscript"
         }
         values = Collections.unmodifiableMap(m)
+        liveComponents = LiveComponent.parse(s(LiveComponent.ITEMS))
         BottomBarPolicy.validate(this)
         rules(s("FORCELIST"))
         patterns(s("WHITELIST"))

@@ -682,6 +682,7 @@ class InAppSettings {
         if (f.key == SoftGlassParameters.KEY) return android.os.Build.VERSION.SDK_INT < 33 ||
             !config!!.b("HOME_FLOATING_GLASS_EFFECTS")
         if (f.key == "STATUS_BAR_PROTECTION") return !config!!.b("IMMERSIVE_STATUS_BAR")
+        if (f.key == LiveComponent.ITEMS) return !config!!.b(LiveComponent.ENABLED)
         if (SettingsPages.pageFor(f) == SettingsPages.FLOATING_TABS) {
             return Build.VERSION.SDK_INT < 33 || SettingsPages.floatingTabDisabled(config!!, f.key)
         }
@@ -705,6 +706,7 @@ class InAppSettings {
     }
 
     private fun value(f: Config.Field): String {
+        if (f.key == LiveComponent.ITEMS) return "${config!!.liveComponents.size} 项"
         if (f.key in CommentFilterOptions.textKeys) return "${CommentFilterOptions.canonical(config!!.s(f.key)).lineSequence().count { it.isNotEmpty() }} 条"
         if (f.key in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES) && config!!.n(f.key) < 0) return "关闭"
         if (f.key in setOf(CommentFilterOptions.LIKES, CommentFilterOptions.REPLIES)) return "超过 ${config!!.n(f.key)}"
@@ -901,6 +903,10 @@ class InAppSettings {
         if (dependent(f)) {
             return
         }
+        if (f.key == LiveComponent.ITEMS) {
+            liveComponents(f)
+            return
+        }
         if ((f.key.equals("HOME_BOTTOM_ITEMS") || f.key.equals("HOME_GLASS_ITEMS"))) {
             bottomItems(f)
             return
@@ -1020,6 +1026,35 @@ class InAppSettings {
 
     private fun showEditor(editor: AlertDialog) {
         CommentRuleStyle(accent, muted).show(editor)
+    }
+
+    private fun liveComponents(field: Config.Field) {
+        val selected = config!!.liveComponents.toMutableSet()
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        for ((title, items) in LiveComponent.entries.groupBy { it.section }) {
+            list.addView(text(title, 14, accent))
+            for (item in items) {
+                val row = widgets.row()
+                rowLabels(row, item.label, item.help)
+                val choice = CheckBox(context).apply {
+                    contentDescription = tr(item.label)
+                    buttonTintList = choiceTint()
+                    isChecked = item in selected
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selected.add(item) else selected.remove(item)
+                    }
+                }
+                row.addView(choice, LinearLayout.LayoutParams(dp(48), dp(48)))
+                row.setOnClickListener { choice.toggle() }
+                widgets.addCardRow(list, row)
+            }
+        }
+        val editor = SettingsDialogBuilder(context, language).setTitle(field.label)
+            .setView(ScrollView(context).apply { addView(list) })
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ -> save(field.key, LiveComponent.encode(selected)) }
+            .create()
+        showEditor(editor)
     }
 
     private fun bottomItems(field: Config.Field) {

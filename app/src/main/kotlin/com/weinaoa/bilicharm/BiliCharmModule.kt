@@ -101,6 +101,9 @@ class BiliCharmModule : XposedModule() {
 
         // The tablet handle uses host resources only. Observe direct room launches before indexing.
         FeatureAdapter.CHAT.install(observer = true) { application.registerActivityLifecycleCallbacks(LiveChatToggleHook { options.config }) }
+        FeatureAdapter.COMPONENTS.install(observer = true) {
+            application.registerActivityLifecycleCallbacks(LiveComponentHook { options.config })
+        }
 
         // The very first launch can itself be a settings intent.
         runCatching { BiliSettingsHook.installRoute(application) }
@@ -145,6 +148,11 @@ class BiliCharmModule : XposedModule() {
     }
 
     private fun installApplication(application: Application, context: Context, dex: HostDex, earlyHome: HomeGlassHook?) {
+        try {
+            LivePromotionWidth.install(dex) { options.config }
+        } catch (error: Throwable) {
+            log("LIVE_PROMOTION_WIDTH_UNSUPPORTED: $error")
+        }
         HostHome.resolve(dex)
         try {
             FeatureAdapter.CUSTOM.install(observer = true) { CustomBottomBarHook { options.config }.install(application) }
@@ -217,6 +225,16 @@ class BiliCharmModule : XposedModule() {
             FeatureAdapter.MEDAL.install { LiveMedalHook.install(dex) }
         } catch (e: Throwable) {
             log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
+        }
+        try {
+            FeatureAdapter.JOIN.install { LiveJoinMessages.install(dex) { options.config } }
+        } catch (error: Throwable) {
+            log("LIVE_JOIN_UNSUPPORTED: $error")
+        }
+        try {
+            FeatureAdapter.LIKE.install { LiveLikePrompt.install(dex) { options.config } }
+        } catch (error: Throwable) {
+            log("LIVE_LIKE_UNSUPPORTED: $error")
         }
         try {
             FeatureAdapter.ISLAND.install { MediaIslandHook.installVideo(dex) { options.config.b(MediaIslandShare.SETTING) } }

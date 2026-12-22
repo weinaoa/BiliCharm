@@ -12,6 +12,9 @@ internal object SettingsSearch {
 
     // Index static UI choices, never saved configuration values or user rules.
     private val keywords = mapOf(
+        LiveComponent.ENABLED to "直播间净化 隐藏组件 精简直播间",
+        LiveComponent.ITEMS to "来了 进场特效 进场动画 游戏手柄 进入直播间 进场提示 大家正在点赞 点赞+1 连赞 领电池 游戏广告 游戏推广卡片 全部右侧推广 更多陪玩 " +
+            "隐藏平板弹幕区开关 平板直播 右侧箭头 弹幕区按钮 展开 收起 聊天区 侧栏 LIVE_HIDE_CHAT_TOGGLE",
         MinePageStyle.KEY to "我的页面 样式 服务入口 按钮 宫格 网格 列表 哔哩漫游 BiliRoaming",
         "COMMENT_PRECISE_TIME" to "评论时间 精确时间 时间戳 秒 视频评论 动态评论 楼中楼 回复 IP属地",
         CommentFilter.ENABLED to "屏蔽评论 评论过滤 视频评论 动态评论 楼中楼 @ 提及",
@@ -55,7 +58,6 @@ internal object SettingsSearch {
         "LIVE_MEDIA_NOTIFICATION" to "直播媒体通知 媒体卡片 HyperOS 小米 澎湃 通知栏 后台播放 暂停 恢复",
         "LIVE_TABLET_DIRECT_FULLSCREEN" to "平板直播 直接全屏 跳过窗口全屏 自动收起弹幕区 铺满屏幕",
         "LIVE_TABLET_LEVELS" to "手机竖屏 平板直播 分屏 窗口全屏 平板亮度和音量手势 左侧亮度 右侧音量 滑动调节",
-        "LIVE_HIDE_CHAT_TOGGLE" to "平板直播 右侧箭头 弹幕区按钮 展开 收起 聊天区 侧栏",
         "LIVE_DISABLE_MORE_DRAWER" to "禁止左滑 关闭左滑 更多直播 更多界面 直播推荐 侧栏 抽屉",
         "FULLSCREEN_GESTURE_REVERSE" to "反向手势 全屏方向 上下滑",
         "LIVE_MEDAL" to "粉丝勋章 粉丝牌 粉丝灯牌 亮牌 点亮粉丝牌 一键点亮",
@@ -75,6 +77,7 @@ internal object SettingsSearch {
     )
 
     fun choices(key: String): List<String> = when (key) {
+        LiveComponent.ITEMS -> LiveComponent.entries.map { it.label }
         TopBackground.KEY -> TopBackground.labels
         MinePageStyle.KEY -> MinePageStyle.labels
         "HOME_GLASS_DISPLAY" -> listOf("仅显示图标", "同时显示图标和文字")

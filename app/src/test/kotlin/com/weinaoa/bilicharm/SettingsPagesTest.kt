@@ -10,6 +10,86 @@ object SettingsPagesTest {
             check(SettingsPageBottomInsets.resolve(edge, navigation = 0, keyboard = 0) == SettingsPageBottomInsets(0, 0))
         }
         val pages = SettingsPages.allPages()
+        val masterKey = LiveComponent.ENABLED
+        val items = LiveComponent.ITEMS
+        check("直播间组件隐藏" !in pages)
+        check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(masterKey, items))
+        check(SettingsSearch.choices(items) == LiveComponent.entries.map { it.label })
+        check(Config.FIELDS.none { it.key == "LIVE_HIDE_GAME_CARD" })
+        for (query in listOf("游戏推广卡片", "全部右侧推广", "领电池", "右侧推广卡片")) {
+            check(SettingsSearch.find(query).any { it.field.key == items && it.page == "直播" })
+        }
+        for (game in listOf(false, true)) for (all in listOf(false, true)) {
+            val json = """{"LIVE_HIDE_GAME_CARD":$game,"LIVE_HIDE_PROMOTION":$all}"""
+            val imported = SettingsStore.decode(json, Config())
+            check(imported.skipped.isEmpty() && LiveComponent.PROMOTION.hidden(imported.config) == (game || all))
+            val saved = SettingsStore.encode(imported.config.with(masterKey, false))
+            val restored = SettingsStore.decode(saved, Config()).config
+            check("LIVE_HIDE_GAME_CARD" !in saved && !restored.b(masterKey))
+            check(restored.liveComponents == imported.config.liveComponents)
+        }
+        val legacy = SettingsStore.decode("""{"LIVE_HIDE_GAME_CARD":true,"LIVE_HIDE_LIKE":true}""", Config()).config
+        check(legacy.liveComponents == setOf(LiveComponent.PROMOTION, LiveComponent.LIKE))
+        check(legacy.b(masterKey))
+        val arrow = LiveComponent.CHAT_TOGGLE
+        fun migrateArrow(json: String, base: Config = Config()): Config {
+            val result = SettingsStore.decode(json, base)
+            check(result.skipped.isEmpty())
+            val saved = SettingsStore.encode(result.config)
+            check("LIVE_HIDE_CHAT_TOGGLE" !in saved)
+            return SettingsStore.decode(saved, Config()).config
+        }
+        check(arrow.hidden(migrateArrow("""{"LIVE_HIDE_CHAT_TOGGLE":true}""")))
+        check(!migrateArrow("""{"LIVE_HIDE_CHAT_TOGGLE":false}""").b(masterKey))
+        check(arrow.hidden(migrateArrow("""{"$items":"","$masterKey":false,"LIVE_HIDE_CHAT_TOGGLE":true}""")))
+        for (enabled in listOf(false, true)) {
+            val merged = migrateArrow("""{"$items":"MORE","$masterKey":$enabled,"LIVE_HIDE_CHAT_TOGGLE":true}""")
+            check(merged.liveComponents == setOf(arrow, LiveComponent.MORE))
+            check(FeatureProbe.CHAT.enabled(merged) == enabled && LiveComponent.MORE.hidden(merged) == enabled)
+            check(!arrow.hidden(merged.with(masterKey, false)))
+            check(migrateArrow("""{"$items":"MORE","$masterKey":$enabled,"LIVE_HIDE_CHAT_TOGGLE":false}""")
+                .liveComponents == setOf(LiveComponent.MORE))
+        }
+        val parked = Config().with(items, "MORE")
+        check(!migrateArrow("""{"LIVE_HIDE_CHAT_TOGGLE":false}""", parked).b(masterKey))
+        check(runCatching { migrateArrow("""{"$items":"","LIVE_HIDE_CHAT_TOGGLE":"true"}""") }.isFailure)
+        check(runCatching { SettingsStore.decode("""{"LIVE_HIDE_GAME_CARD":"true"}""", Config()) }.isFailure)
+        check(SettingsSearch.find("大家正在点赞").any { it.field.key == items })
+        fun command(type: Int) = """{"cmd":"DM_INTERACTION","data":{"type":$type,"status":4}}"""
+        check(LiveLikePrompt.isLikeCommand(command(106)))
+        for (type in listOf(102, 103, 104, 105, 107)) check(!LiveLikePrompt.isLikeCommand(command(type)))
+        check(!LiveLikePrompt.isLikeCommand("""{"cmd":"OTHER","data":{"type":106,"text":"DM_INTERACTION"}}"""))
+        check(!LiveLikePrompt.isLikeCommand("""{"cmd":"DM_INTERACTION","data":{"type":106.5}}"""))
+        check(!LiveLikePrompt.isLikeCommand("""{"cmd":"DM_INTERACTION","data":"""))
+        val snapshot = """{"data":{"dm_combo":{"type":106},"room_info":{"room_id":123}}}"""
+        val filtered = org.json.JSONObject(checkNotNull(LiveLikePrompt.withoutInitialLike(snapshot))).getJSONObject("data")
+        check(!filtered.has("dm_combo") && filtered.getJSONObject("room_info").getInt("room_id") == 123)
+        check(LiveLikePrompt.withoutInitialLike(snapshot.replace("106", "104")) == null)
+        check(LiveLikePrompt.withoutInitialLike("dm_combo") == null)
+        val old = Config(mapOf("LIVE_MEDAL" to true, "LIVE_DISABLE_MORE_DRAWER" to true))
+        check(!old.b(masterKey) && old.liveComponents.isEmpty())
+        for (item in LiveComponent.entries) {
+            val draft = old.with(items, item.name)
+            check(!item.hidden(draft))
+            val selected = draft.with(masterKey, true)
+            check(LiveComponent.entries.filter { it.hidden(selected) } == listOf(item))
+            check(selected.b("LIVE_MEDAL") && selected.b("LIVE_DISABLE_MORE_DRAWER"))
+            check(FeatureProbe.entries.single { it.component == item }.enabled(selected))
+        }
+        check(SettingsSearch.find("直播间组件隐藏").any { it.field.key == masterKey && it.page == "直播" })
+        check(LiveComponent.header(1, "first-line-online-rank-entry") == LiveComponent.AUDIENCE)
+        check(LiveComponent.header(1, "first-line-follow-button") == null)
+        check(LiveComponent.header(1, "first-line-anchor-card-entry") == null)
+        check(LiveComponent.header(2, "second-line-popular-rank-entry") == LiveComponent.POPULAR)
+        check(LiveComponent.header(2, "second-line-hot-rank-entry") == LiveComponent.HOT)
+        check(LiveComponent.header(2, "second-line-more-live-entry") == LiveComponent.MORE)
+        check(LiveComponent.header(2, "second-line-more-game-together-entry") == LiveComponent.COMPANION)
+        check(LiveComponent.header(2, "second-line-multiview-more-button") == null)
+        check(SettingsSearch.find("更多陪玩").any { it.field.key == items })
+        check(LiveComponent.header(2, "third-line-gift-star-entry") == null)
+        check(LiveComponent.header(3, "third-line-operation-banner-3809") == LiveComponent.BANNER)
+        check(LiveComponent.header(3, "third-line-gift-star-entry") == LiveComponent.PLANET)
+        check(LiveComponent.header(3, null) == null)
         check(pages.distinct() == pages)
         check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))
         check(SettingsPages.categories.filter { it.group == "外观" }.map { it.title } == listOf("悬浮控件", "顶栏底栏", "我的"))

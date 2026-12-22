@@ -95,12 +95,52 @@ class SettingsStore {
             }
         }
 
+        private fun migrateLiveComponents(json: JSONObject, base: Config) {
+            // The tablet arrow used to have its own switch even in builds with a component list.
+            if (json.has(LiveComponent.ITEMS)) {
+                if (!json.has("LIVE_HIDE_CHAT_TOGGLE")) return
+                val arrow = json.remove("LIVE_HIDE_CHAT_TOGGLE")
+                require(arrow is Boolean) { "平板弹幕区箭头必须是布尔值" }
+                if (!arrow) return
+                val items = json.get(LiveComponent.ITEMS)
+                require(items is String) { "直播间组件格式错误" }
+                val existing = LiveComponent.parse(items)
+                json.put(LiveComponent.ITEMS, LiveComponent.encode(existing + LiveComponent.CHAT_TOGGLE))
+                // Never activate other choices that the user parked under a disabled master.
+                if (existing.isEmpty() || !json.has(LiveComponent.ENABLED)) json.put(LiveComponent.ENABLED, true)
+                return
+            }
+            val selected = base.liveComponents.toMutableSet()
+            var found = false
+            for (component in LiveComponent.entries) {
+                val key = "LIVE_HIDE_${component.name}"
+                if (!json.has(key)) continue
+                val checked = json.remove(key)
+                require(checked is Boolean) { "${component.label}必须是布尔值" }
+                if (checked) selected.add(component) else selected.remove(component)
+                found = true
+            }
+            if (json.has("LIVE_HIDE_GAME_CARD")) {
+                val games = json.remove("LIVE_HIDE_GAME_CARD")
+                require(games is Boolean) { "右侧推广卡片设置必须是布尔值" }
+                if (games) selected.add(LiveComponent.PROMOTION)
+                found = true
+            }
+            if (!found) return
+            json.put(LiveComponent.ITEMS, LiveComponent.encode(selected))
+            if (!json.has(LiveComponent.ENABLED)) {
+                val enabled = selected.isNotEmpty() && (base.b(LiveComponent.ENABLED) || base.liveComponents.isEmpty())
+                json.put(LiveComponent.ENABLED, enabled)
+            }
+        }
+
         @JvmStatic @Throws(JSONException::class)
         fun decode(text: String, base: Config): Imported {
             if (text.length > MAX_CONFIG_BYTES || text.toByteArray(UTF_8).size > MAX_CONFIG_BYTES) {
                 throw IllegalArgumentException("配置不能超过 512 KB")
             }
             var json: JSONObject = JSONObject(text)
+            migrateLiveComponents(json, base)
             // Older exports had one explicit choice for all three bottom bars.
             if (json.has("HOME_GLASS_BOTTOM_BAR") && !json.has("VIDEO_GLASS_BOTTOM_BAR") &&
                 !json.has("DYNAMIC_GLASS_BOTTOM_BAR")) {

@@ -61,7 +61,9 @@ class LiveMedalHook {
                     return
                 }
                 try {
-                    enabled = HostSettings.read(activity).b("LIVE_MEDAL")
+                    val config = HostSettings.read(activity)
+                    enabled = config.b("LIVE_MEDAL") && !LiveComponent.MEDAL.hidden(config)
+                    if (config.b("LIVE_MEDAL") && !enabled) LiveComponent.MEDAL.applied()
                     if (enabled) observe() else removeUi()
                 } catch (ignored: Throwable) {
                     if ((button != null)) {
@@ -120,8 +122,9 @@ class LiveMedalHook {
                 return
             }
             // Coordinates belong to the native rank header, never the activity's top layer.
-            entry.translationX = rect.left.toFloat()
-            entry.translationY = rect.top.toFloat()
+            // In landscape the host already lays out the child after the cutout inset.
+            entry.x = rect.left.toFloat()
+            entry.y = rect.top.toFloat()
             entry.visibility = View.VISIBLE
             FeatureProbe.MEDAL.applied()
         }
@@ -377,15 +380,10 @@ class LiveMedalHook {
                 matcher { name("onPostResume"); paramTypes(); returnType("void"); usingStrings("onPostResume(), hashCode = ", "LiveLog") }
             }.getMethodInstance(dex.loader)
             val activity = resume.declaringClass.asSubclass(Activity::class.java)
+            fun attach(a: Activity) = entries.getOrPut(a) { Entry(a) }.resume()
             HookRuntime.hookMethod(resume, object : MethodHook() {
                 override fun afterHookedMethod(p: MethodHookParam) {
-                    var a: Activity = (p.thisObject as Activity)
-                    var entry: Entry? = entries.get(a)
-                    if ((entry == null)) {
-                        entry = Entry(a)
-                        entries.put(a, entry)
-                    }
-                    (entry)!!.resume()
+                    attach(p.thisObject as Activity)
                 }
             })
             for (method in arrayOf("onPause", "onDestroy")) {
@@ -399,6 +397,7 @@ class LiveMedalHook {
                     }
                 })
             }
+            StartupActivities.onAlreadyResumed { if (activity.isInstance(it) && it !in entries) attach(it) }
         }
 
         @JvmStatic @Throws(Exception::class)

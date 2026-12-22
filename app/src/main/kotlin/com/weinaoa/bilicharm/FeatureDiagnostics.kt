@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal enum class FeatureAdapter {
     HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
     MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE,
-    DRAWER, DIRECT, LEVELS, CHAT, MEDAL, MERGE, SEEK, TIME, FILTER;
+    DRAWER, DIRECT, LEVELS, CHAT, COMPONENTS, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
 
     val located = AtomicInteger()
     val attached = AtomicInteger()
@@ -53,7 +53,8 @@ internal enum class CheckState(val title: String, val attention: Boolean = false
     CALLED("已触发"), APPLIED("已执行"), VERIFIED("已验证"), UNSUPPORTED("系统不支持", true)
 }
 
-internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, val scene: String = "") {
+internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, val scene: String = "",
+                                 val component: LiveComponent? = null) {
     HOME_TOP("HOME_GLASS_TOP_BAR", FeatureAdapter.HOME),
     HOME_BOTTOM("HOME_GLASS_BOTTOM_BAR", FeatureAdapter.HOME),
     VIDEO_TOP("VIDEO_GLASS_TOP_BAR", FeatureAdapter.DETAIL),
@@ -79,13 +80,33 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     DRAWER("LIVE_DISABLE_MORE_DRAWER", FeatureAdapter.DRAWER),
     DIRECT("LIVE_TABLET_DIRECT_FULLSCREEN", FeatureAdapter.DIRECT),
     LEVELS("LIVE_TABLET_LEVELS", FeatureAdapter.LEVELS),
-    CHAT("LIVE_HIDE_CHAT_TOGGLE", FeatureAdapter.CHAT),
+    CHAT(LiveComponent.CHAT_TOGGLE, FeatureAdapter.CHAT),
+    HIDE_FANS(LiveComponent.FANS, FeatureAdapter.COMPONENTS),
+    HIDE_VOYAGE(LiveComponent.VOYAGE, FeatureAdapter.COMPONENTS),
+    HIDE_AUDIENCE(LiveComponent.AUDIENCE, FeatureAdapter.COMPONENTS),
+    HIDE_HOT(LiveComponent.HOT, FeatureAdapter.COMPONENTS),
+    HIDE_POPULAR(LiveComponent.POPULAR, FeatureAdapter.COMPONENTS),
+    HIDE_MEDAL(LiveComponent.MEDAL, FeatureAdapter.MEDAL),
+    HIDE_MORE(LiveComponent.MORE, FeatureAdapter.COMPONENTS),
+    HIDE_COMPANION(LiveComponent.COMPANION, FeatureAdapter.COMPONENTS),
+    HIDE_PLANET(LiveComponent.PLANET, FeatureAdapter.COMPONENTS),
+    HIDE_BANNER(LiveComponent.BANNER, FeatureAdapter.COMPONENTS),
+    HIDE_EFFECT(LiveComponent.EFFECT, FeatureAdapter.COMPONENTS),
+    HIDE_JOIN(LiveComponent.JOIN, FeatureAdapter.JOIN),
+    HIDE_LIKE(LiveComponent.LIKE, FeatureAdapter.LIKE),
+    HIDE_PROMOTION(LiveComponent.PROMOTION, FeatureAdapter.COMPONENTS),
+    HIDE_PANEL(LiveComponent.PANEL, FeatureAdapter.COMPONENTS),
+    HIDE_QUICK_GIFT(LiveComponent.QUICK_GIFT, FeatureAdapter.COMPONENTS),
+    HIDE_GIFT(LiveComponent.GIFT, FeatureAdapter.COMPONENTS),
     MEDAL("LIVE_MEDAL", FeatureAdapter.MEDAL),
     REFRESH("LIVE_MEDAL_AUTO_REFRESH", FeatureAdapter.MEDAL),
     MERGE("ENABLED", FeatureAdapter.MERGE),
     SEEK("DANMAKU_AIRBORNE", FeatureAdapter.SEEK),
     TIME("COMMENT_PRECISE_TIME", FeatureAdapter.TIME),
     FILTER(CommentFilter.ENABLED, FeatureAdapter.FILTER);
+
+    constructor(component: LiveComponent, adapter: FeatureAdapter) :
+        this(LiveComponent.ENABLED, adapter, component.label, component)
 
     private val field get() = SettingsPages.fields.first { it.key == key }
     val title get() = field.label + if (scene.isEmpty()) "" else " · $scene"
@@ -98,7 +119,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
         MINE -> config.s(key) != "original"
         BACKDROP -> config.s(key) != TopBackground.OFF
         REFRESH -> config.b(key) && config.b(MEDAL.key)
-        else -> config.b(key)
+        else -> component?.hidden(config) ?: config.b(key)
     }
 
     // A layout pass may run every frame. Its first successful application is sufficient.

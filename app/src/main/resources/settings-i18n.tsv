@@ -103,8 +103,8 @@
 进入全屏时自动收起右侧弹幕区，仍可手动展开	進入全螢幕時自動收合右側彈幕區，仍可手動展開	Collapse live chat when entering fullscreen. You can still reopen it manually.
 播放器亮度和音量调节	播放器亮度與音量調整	Player brightness and volume controls
 在直播画面左侧上下滑调节亮度，右侧上下滑调节音量	在直播畫面左側上下滑調整亮度，右側上下滑調整音量	Swipe up or down on the left of the live video for brightness or on the right for volume
-隐藏平板弹幕区开关	隱藏平板彈幕區開關	Hide the tablet live chat toggle
-全屏直播时隐藏右侧箭头，仍可点击原位置展开或收起弹幕区	全螢幕直播時隱藏右側箭頭，仍可點按原位置展開或收合彈幕區	Hide the arrow on the right in fullscreen live rooms. Tap the same spot to expand or collapse chat.
+平板弹幕区箭头	平板彈幕區箭頭	Tablet chat arrow
+仅平板横屏生效，隐藏后仍可点击原位置展开或收起弹幕区	僅平板橫向顯示時生效，隱藏後仍可點按原位置展開或收合彈幕區	Only in landscape on tablets. Tap the same spot to expand or collapse chat when the arrow is hidden.
 禁止左滑打开更多直播	禁止左滑開啟更多直播	Disable the left-swipe live drawer
 只禁止左滑进入，仍可点击更多直播打开；保留列表滚动与关闭操作	只禁止左滑進入，仍可點選更多直播開啟；保留列表滾動與關閉操作	Disable swiping into More Live; its button, scrolling and close action remain available
 显示点亮勋章入口	顯示點亮勳章入口	Show the medal activation action
@@ -822,3 +822,46 @@ B站	B站	Bilibili
 在画面中部滑动切换全屏	在畫面中部滑動切換全螢幕	Swipe in the center to toggle fullscreen
 进入评论区后刷新检测	進入留言區後重新整理檢測	Refresh after opening comments
 请在平板直播间测试	請在平板直播間測試	Test in a live room on a tablet
+直播交互 • 组件隐藏 • 粉丝勋章	直播互動 • 元件隱藏 • 粉絲勳章	Interactions • Hidden components • Medals
+直播间布局	直播間版面	Live room layout
+直播间组件隐藏	直播間元件隱藏	Hide live room components
+关闭后恢复显示，保留已选组件	關閉後恢復顯示，保留已選元件	Turn off to show components again and keep your selection
+选择隐藏组件	選擇隱藏元件	Choose components to hide
+勾选要隐藏的直播间组件	勾選要隱藏的直播間元件	Select the live room components to hide
+直播间顶部	直播間頂部	Live room header
+更多帮玩入口	更多幫玩入口	More game companions
+隐藏更多帮玩或更多陪玩入口	隱藏更多幫玩或更多陪玩入口	Hide the shortcut to more game companions
+直播聊天区	直播聊天區	Live chat
+直播间底部	直播間底部	Live room footer
+粉丝团入口	粉絲團入口	Fan club
+隐藏主播旁的爱心和等级	隱藏主播旁的愛心和等級	Hide the heart and level beside the streamer
+大航海入口	大航海入口	Guard membership
+隐藏主播旁的船锚	隱藏主播旁的船錨	Hide the anchor beside the streamer
+高能榜	高能榜	Top viewers
+隐藏右上角的观众头像和人数	隱藏右上角的觀眾頭像和人數	Hide viewer avatars and the count at the top right
+热门榜	熱門榜	Trending chart
+隐藏热门榜及排名	隱藏熱門榜及排名	Hide the trending chart and rank
+人气榜	人氣榜	Popularity chart
+隐藏人气榜及分区排名	隱藏人氣榜及分區排名	Hide popularity and category ranks
+点亮勋章入口	點亮勳章入口	Light up medal
+隐藏模块添加的入口，保留粉丝勋章设置	隱藏模組新增的入口，保留粉絲勳章設定	Hide the module shortcut and keep medal settings
+更多直播入口	更多直播入口	More streams
+隐藏文字入口，滑动手势仍由直播交互设置控制	隱藏文字入口，滑動手勢仍由直播互動設定控制	Hide the shortcut. Swipe gestures follow your live interaction settings
+礼物星球	禮物星球	Gift Planet
+隐藏礼物任务进度卡片	隱藏禮物任務進度卡片	Hide the gift progress card
+活动轮播	活動輪播	Event carousel
+隐藏顶部轮播的活动图片	隱藏頂部輪播的活動圖片	Hide rotating event banners at the top
+进场横幅	進場橫幅	Entrance effects
+隐藏聊天区上方的进场动画	隱藏聊天區上方的進場動畫	Hide entrance animations above chat
+进场消息	進場訊息	Join messages
+隐藏“进入直播间”提示，保留普通聊天	隱藏「進入直播間」提示，保留一般聊天	Hide viewer arrival notices and keep regular messages
+点赞提示条	按讚提示列	Like prompt
+隐藏“大家正在点赞”和“点赞 +1”按钮	隱藏「大家正在按讚」和「按讚 +1」按鈕	Hide the live like counter and the Like +1 button
+右侧推广卡片	右側推廣卡片	Side promotions
+隐藏聊天区右侧的游戏、赛事等推广卡片	隱藏聊天區右側的遊戲、賽事等推廣卡片	Hide promotions for games, events and more on the right side of live chat
+互动入口	互動入口	Interaction shortcuts
+隐藏游戏手柄等外置互动按钮	隱藏遊戲手把等外置互動按鈕	Hide the gamepad and other interaction shortcuts
+快捷送礼	快速送禮	Quick gift
+隐藏人气票等快捷礼物按钮	隱藏人氣票等快速禮物按鈕	Hide quick gifts such as popularity tickets
+礼物入口	禮物入口	Gift panel
+隐藏打开礼物面板的按钮	隱藏開啟禮物面板的按鈕	Hide the button that opens the gift panel

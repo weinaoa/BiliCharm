@@ -16,6 +16,17 @@ internal object StartupActivities : HookActivityLifecycle() {
 
     fun begin(app: Application) = app.registerActivityLifecycleCallbacks(this)
 
+    /** Catch up hooks that observe host methods instead of lifecycle callbacks. */
+    fun onAlreadyResumed(action: (Activity) -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) return
+        main.post {
+            for ((activity, phase) in alive.toMap()) {
+                if (phase != Phase.RESUMED || activity.isFinishing || activity.isDestroyed) continue
+                runCatching { action(activity) }.onFailure { DiagnosticLogs.error("HOOK_ACTIVITY_ATTACH", it) }
+            }
+        }
+    }
+
     override fun onActivityCreated(activity: Activity, state: Bundle?) { alive[activity] = Phase.CREATED }
     override fun onActivityStarted(activity: Activity) { alive[activity] = Phase.STARTED }
     override fun onActivityResumed(activity: Activity) { alive[activity] = Phase.RESUMED }

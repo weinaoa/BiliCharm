@@ -14,7 +14,7 @@ internal class LiveChatToggleHook(private val settings: Supplier<Config>) : Hook
 
     override fun onActivityResumed(activity: Activity) {
         if (activity.javaClass.name != "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3") return
-        if (!settings.get().b("LIVE_HIDE_CHAT_TOGGLE")) return
+        if (!LiveComponent.CHAT_TOGGLE.hidden(settings.get())) return
         val root = activity.findViewById<View>(android.R.id.content) ?: return
         fun id(name: String) = root.resources.externalIdentifier(name, "id", activity.packageName)
         val business = id("business_container")
@@ -43,7 +43,7 @@ internal class LiveChatToggleHook(private val settings: Supplier<Config>) : Hook
 
         override fun onGlobalLayout() {
             val config = root.resources.configuration
-            if (!settings.get().b("LIVE_HIDE_CHAT_TOGGLE") || config.smallestScreenWidthDp < 600 ||
+            if (!LiveComponent.CHAT_TOGGLE.hidden(settings.get()) || config.smallestScreenWidthDp < 600 ||
                 config.orientation != Configuration.ORIENTATION_LANDSCAPE) {
                 restore()
                 return
