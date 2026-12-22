@@ -108,6 +108,9 @@ internal class LynxRankBindings(dex: HostDex) {
 
     fun label(node: Any) = label.invoke(node)?.toString()
 
+    fun nativeView(node: Any): View? =
+        if (view.declaringClass.isInstance(node)) view.invoke(node) as? View else null
+
     fun layout(node: Any): Layout? =
         when {
             textLayout != null && textLayout.declaringClass.isInstance(node) -> textLayout.invoke(node) as? Layout

@@ -12,7 +12,7 @@ import android.widget.RelativeLayout
 /** 8.95's rank chips are flattened Lynx nodes, absent from the Android view tree. */
 internal class LiveMedalRankRow private constructor(
     val row: ViewGroup, val host: RelativeLayout, private val lynx: View,
-    private val bounds: () -> Rect,
+    private val bounds: () -> Rect, private val moreHidden: Boolean,
     val paint: TextPaint, val color: Int, val radius: Float, val padding: Int,
     val height: Int
 ) {
@@ -24,7 +24,7 @@ internal class LiveMedalRankRow private constructor(
 
     fun position(width: Int): Rect? {
         if (!lynx.isShown || lynx.width <= 0 || width <= 0) return null
-        val anchor = Rect(bounds())
+        val anchor = bounds()
         val gap = Math.round(4 * row.resources.displayMetrics.density)
         fun Rect.box() = LiveMedalPlacement.Box(left, top, right, bottom)
         val origin = IntArray(2); val parent = IntArray(2)
@@ -32,23 +32,26 @@ internal class LiveMedalRankRow private constructor(
         // Time-limited activity cards can cover the right end of the rank row.
         val top = origin[1] + anchor.top
         val bottom = origin[1] + anchor.bottom
+        var rightLimit = lynx.width
         for (name in listOf("top_operation_right_lynx_container", "top_operation_right_list_view")) {
             val id = row.resources.externalIdentifier(name, "id", row.context.packageName)
             val card = row.rootView.findViewById<View>(id) ?: continue
             val visible = Rect()
-            if (card.isShown && card.getGlobalVisibleRect(visible) && visible.top < bottom && visible.bottom > top) {
-                anchor.left = minOf(anchor.left, visible.left - origin[0])
+            if (card.isShown && card.alpha > 0f && card.getGlobalVisibleRect(visible) &&
+                visible.top < bottom && visible.bottom > top) {
+                rightLimit = minOf(rightLimit, visible.left - origin[0])
             }
         }
-        val result = LiveMedalPlacement.beforeMore(anchor.box(), 0, width, gap) ?: return null
-        if (gap < 0 || anchor.height() != height) return null
+        if (anchor.height() != height) return null
+        val result = LiveMedalPlacement.place(anchor.box(), 0, width, gap, moreHidden, rightLimit) ?: return null
         return Rect(result.left + origin[0] - parent[0], result.top + origin[1] - parent[1],
             result.right + origin[0] - parent[0], result.bottom + origin[1] - parent[1])
     }
 
     companion object {
         private fun call(node: Any, name: String): Any? = node.javaClass.getMethod(name).invoke(node)
-        private var lynxBindings: LynxRankBindings? = null
+        var lynxBindings: LynxRankBindings? = null
+            private set
 
         fun bind(dex: HostDex) {
             lynxBindings = runCatching { LynxRankBindings(dex) }
@@ -65,6 +68,15 @@ internal class LiveMedalRankRow private constructor(
             lynx.nativeBackground(node)?.let { return it }
             return children(node).firstNotNullOfOrNull { nativeBackground(lynx, it) }
         }
+        // In a mixed fullscreen row the top-level chip can be an unmasked layout
+        // wrapper. Check the path to this caption, excluding unrelated siblings.
+        private fun captionHidden(lynx: LynxRankBindings, node: Any, text: Any): Boolean? {
+            if (node !== text) {
+                val hidden = children(node).firstNotNullOfOrNull { captionHidden(lynx, it, text) } ?: return null
+                if (hidden) return true
+            }
+            return lynx.nativeView(node)?.alpha == 0f || runCatching { call(node, "getAlpha") }.getOrNull() == 0f
+        }
         private fun lynx(view: View): View? {
             if (view.javaClass.name == "com.lynx.tasm.LynxView") return view
             return (view as? ViewGroup)?.let { group ->
@@ -75,33 +87,21 @@ internal class LiveMedalRankRow private constructor(
         private val samples = java.util.WeakHashMap<View, Sample>()
         private val pixel by lazy { android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888) }
 
-        // Some Lynx pills are flattened: their fill is painted by the LynxView itself.
-        // Draw the live chip onto transparent ARGB to retain the host's source alpha.
-        private fun surface(root: ViewGroup, row: ViewGroup, chip: View?): Int {
-            val toolbarId = root.resources.externalIdentifier("fl_rank_lynx", "id", root.context.packageName)
-            val toolbar = root.findViewById<View>(toolbarId)?.let { lynx(it) as? ViewGroup }
-            val headerChip = toolbar?.let { bar ->
-                (0 until bar.childCount).map { bar.getChildAt(it) }.filter {
-                    it.isShown && it.left > bar.width / 2 && it.width > it.height && it.height > 0
-                }.maxByOrNull { it.width }
-            }
-            fun sample(parent: ViewGroup, anchor: View): Int? {
-                val time = android.os.SystemClock.uptimeMillis()
-                samples[anchor]?.takeIf { time - it.at < 1000 }?.let { return it.color }
-                val x = anchor.left + (anchor.height / 10).coerceAtLeast(1)
-                val y = anchor.top + anchor.height / 2
-                pixel.eraseColor(android.graphics.Color.TRANSPARENT)
-                val canvas = android.graphics.Canvas(pixel)
-                canvas.translate(-x.toFloat(), -y.toFloat())
-                val color = runCatching { parent.draw(canvas); pixel.getPixel(0, 0) }.getOrNull()
-                if (color == null || android.graphics.Color.alpha(color) == 0) return null
-                samples[anchor] = Sample(color, time)
-                return color
-            }
-            return chip?.let { sample(row, it) }
-                ?: headerChip?.let { sample(toolbar, it) }
-                ?: android.graphics.Color.TRANSPARENT
+        // Draw the chip itself. Its parent applies the visibility mask when compositing
+        // children, so drawing the parent would lose the fill of a hidden shortcut.
+        private fun surface(chip: View): Int {
+            val time = android.os.SystemClock.uptimeMillis()
+            samples[chip]?.takeIf { time - it.at < 1000 }?.let { return it.color }
+            pixel.eraseColor(android.graphics.Color.TRANSPARENT)
+            val canvas = android.graphics.Canvas(pixel)
+            canvas.translate(-(chip.height / 10).coerceAtLeast(1).toFloat(), -(chip.height / 2).toFloat())
+            val color = runCatching { chip.draw(canvas); pixel.getPixel(0, 0) }.getOrNull()
+                ?.takeIf { android.graphics.Color.alpha(it) > 0 } ?: DEFAULT_FILL
+            samples[chip] = Sample(color, time)
+            return color
         }
+
+        private const val DEFAULT_FILL = 0x66000000
 
         fun find(root: ViewGroup): LiveMedalRankRow? {
             fun area(name: String): ViewGroup? {
@@ -134,8 +134,8 @@ internal class LiveMedalRankRow private constructor(
                     textSize = 12f * density
                     color = android.graphics.Color.WHITE
                 }
-                return LiveMedalRankRow(row, host, view, { anchor }, paint,
-                    surface(root, view, chip), anchor.height() / 2f, (7 * density).toInt(), anchor.height())
+                return LiveMedalRankRow(row, host, view, { anchor }, chip?.alpha == 0f, paint,
+                    chip?.let(::surface) ?: DEFAULT_FILL, anchor.height() / 2f, (7 * density).toInt(), anchor.height())
             }
             return findFlattened(row, host, view)
         }
@@ -143,7 +143,8 @@ internal class LiveMedalRankRow private constructor(
         private fun findFlattened(row: ViewGroup, host: RelativeLayout, view: View): LiveMedalRankRow? = runCatching {
             val lynx = lynxBindings ?: return null
             val ui = call(view, "getLynxUIRoot") ?: return null
-            val text = label(lynx, ui, "更多直播") ?: label(lynx, ui, "更多帮玩") ?: return null
+            val text = label(lynx, ui, "更多直播") ?: label(lynx, ui, "更多帮玩")
+                ?: label(lynx, ui, "更多陪玩") ?: return null
             // Anchor the complete right-side chip, including its arrow and background.
             val caption = lynx.label(text) ?: return null
             val chip = children(ui).firstOrNull { label(lynx, it, caption) === text }
@@ -157,8 +158,9 @@ internal class LiveMedalRankRow private constructor(
             val textLeft = lynx.bounds(text).left
             val padding = (if (textLeft >= anchor.left) textLeft - anchor.left else textLeft)
                 .coerceIn(0, anchor.width() / 2)
-            LiveMedalRankRow(row, host, view, { lynx.bounds(chip) },
-                TextPaint(layout.paint), color, outline.radius.takeIf { it > 0F } ?: anchor.height() / 2F,
+            LiveMedalRankRow(row, host, view, { lynx.bounds(chip) }, captionHidden(lynx, chip, text) == true,
+                TextPaint(layout.paint), color.takeIf { android.graphics.Color.alpha(it) > 0 } ?: DEFAULT_FILL,
+                outline.radius.takeIf { it > 0F } ?: anchor.height() / 2F,
                 padding, anchor.height())
         }.getOrNull()
     }
