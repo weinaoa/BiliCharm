@@ -152,7 +152,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
             }
             val selected=pair?.selected?.let { remember(it) { BitmapPainter(it) } } ?: painter
             val unselected=pair?.unselected?.let { remember(it) { BitmapPainter(it) } } ?: painter
-            MiuixFloatingTabItem(key=item.key,label=item.label,showLabel=current.config.s("HOME_GLASS_DISPLAY") != "icons",
+            MiuixFloatingTabItem(key=item.key,label=item.label,showLabel=BottomBarPolicy.showLabels(current.config),
                 selectedIcon=selected,unselectedIcon=unselected,
                 contentColor = if (item.selected) accent else Color.Unspecified,
                 preserveOriginalIconColors = pair != null && style == "bilibili",

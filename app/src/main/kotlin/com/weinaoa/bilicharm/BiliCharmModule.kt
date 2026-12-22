@@ -94,11 +94,6 @@ class BiliCharmModule : XposedModule() {
                 DiagnosticLogs.error("STATS_SYNC", error)
             } }, 2, 2, TimeUnit.SECONDS)
         try {
-            FeatureAdapter.CUSTOM.install(observer = true) { CustomBottomBarHook(lambda@ { options.config }).install(application) }
-        } catch (e: Throwable) {
-            log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
-        }
-        try {
             FeatureAdapter.SCROLL.install(observer = true) { detailScroll.install(application) }
         } catch (e: Throwable) {
             log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
@@ -151,6 +146,11 @@ class BiliCharmModule : XposedModule() {
 
     private fun installApplication(application: Application, context: Context, dex: HostDex, earlyHome: HomeGlassHook?) {
         HostHome.resolve(dex)
+        try {
+            FeatureAdapter.CUSTOM.install(observer = true) { CustomBottomBarHook { options.config }.install(application) }
+        } catch (e: Throwable) {
+            log("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.simpleName)
+        }
         try {
             BiliSettingsHook.install(dex)
             settingsReady = true

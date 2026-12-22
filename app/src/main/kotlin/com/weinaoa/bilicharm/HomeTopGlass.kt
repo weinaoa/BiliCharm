@@ -528,8 +528,8 @@ internal class HomeTopGlass(private val activity: Activity) {
         @Deprecated("Deprecated in Android") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    private inner class SkinCover(val views: Header, val mode: String, val surface: Int, glass: Boolean) {
-        private val feed = HomeHeaderFeed(views.top, views.tabs, views.pager, ::id, glass, surface, mode)
+    private inner class SkinCover(val views: Header, val mode: String, val surface: Int) {
+        private val feed = HomeHeaderFeed(views.top, views.tabs, views.pager, ::id, surface, mode)
         private val status = activity.window.insetsController
         private var originalStatus: Int? = null
         // Keep the original upper artwork even when the toolbar has collapsed.
@@ -755,9 +755,9 @@ internal class HomeTopGlass(private val activity: Activity) {
                     if (!glass) tint(views.strip, ink)
                     tint(views.tools, ink)
                 }
-                if (!glass && dark != lightText && mode != TopBackground.PARTIAL) tintActions(views.actions)
+                if (!glass && dark != lightText) tintActions(views.actions)
                 // OFF keeps the native artwork but still needs the scrolling feed.
-                cover = SkinCover(views, mode, surface, glass)
+                cover = SkinCover(views, mode, surface)
                 cover?.setVisible(true)
                 if (mode != TopBackground.OFF) FeatureProbe.BACKDROP.applied()
                 if (!glass) return

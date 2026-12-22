@@ -21,7 +21,7 @@ import com.weinaoa.bilicharm.hypermodifier.ui.material.glass.ProgressiveTopBarDe
 @RequiresApi(33)
 internal class HomeHeaderFeed(
     private val top: View, private val tabs: View, private val pager: ViewGroup?,
-    private val id: (String) -> Int, private val glass: Boolean, private val surface: Int, private val mode: String
+    private val id: (String) -> Int, private val surface: Int, private val mode: String
 ) {
     private class Page(val swipe: ViewGroup, val list: ViewGroup, val node: RenderNode, val depth: Int, val compose: HomeComposeFeed.Inset? = null) {
         val padding = list.paddingTop
@@ -106,35 +106,27 @@ internal class HomeHeaderFeed(
             return RenderEffect.createShaderEffect(shader)
         }
         val source = RenderEffect.createOffsetEffect(0f, 0f)
-        val transition = if (glass) {
-            // Keep clock contrast on both native skins and the plain theme surface.
-            val rowStart = top.height / end
-            val rowMiddle = rowStart + (1f - rowStart) * .55f
-            leadingEdge.shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.BLACK,
-                Shader.TileMode.CLAMP)
-            val opacity = when (mode) {
-                TopBackground.ALL -> mask(0f to 38, rowStart to 72, rowMiddle to 160, 1f to 255)
-                TopBackground.OFF -> mask(0f to 72, rowStart to 100, rowMiddle to 148, 1f to 255)
-                else -> mask(0f to 28, rowStart to 48, rowMiddle to 135, 1f to 255)
-            }
-            RenderEffect.createBlendModeEffect(source, opacity, BlendMode.DST_IN)
-        } else {
-            // Preserve the standalone skin-removal mode without floating controls.
+        // The skin and the scrolling feed share one fade regardless of the controls above them.
+        val rowStart = top.height / end
+        val rowMiddle = rowStart + (1f - rowStart) * .55f
+        val labelEnd = 1f - rowHeight * .25f / end
+        leadingEdge.shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.BLACK,
+            Shader.TileMode.CLAMP)
+        val opacity = when (mode) {
+            TopBackground.ALL -> mask(0f to 38, rowStart to 72, labelEnd to 96, 1f to 255)
+            TopBackground.OFF -> mask(0f to 72, rowStart to 100, rowMiddle to 148, 1f to 255)
+            else -> mask(0f to 28, rowStart to 48, labelEnd to 80, 1f to 255)
+        }
+        // Suppress competing card text behind the channel names. Bring back the sharp
+        // feed at the bottom of the row so it meets the original list without a seam.
+        val content = if (mode == TopBackground.OFF) source else {
             val radius = Material.BlurRadiusDp * tabs.resources.displayMetrics.density
             val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL)
-            val soft = RenderEffect.createBlendModeEffect(blur,
-                mask(0f to 75, Material.BlurFadeStart to 96, 1f to 0), BlendMode.DST_IN)
-            // Without a glass pill, keep sharp card text below the channel labels.
-            val detail = if (mode == TopBackground.PARTIAL) {
-                val labelEnd = 1f - rowHeight * .25f / end
-                mask(0f to 48, labelEnd to 32, 1f to 255)
-            } else {
-                mask(0f to 63, Material.BlurFadeStart to 45, Material.OverlayEndFraction to 64, 1f to 255)
-            }
+            val detail = mask(0f to 0, labelEnd to 0, 1f to 255)
             val sharp = RenderEffect.createBlendModeEffect(source, detail, BlendMode.DST_IN)
-            RenderEffect.createBlendModeEffect(soft, sharp, BlendMode.SRC_OVER)
+            RenderEffect.createBlendModeEffect(blur, sharp, BlendMode.SRC_OVER)
         }
-        visible.setRenderEffect(transition)
+        visible.setRenderEffect(RenderEffect.createBlendModeEffect(content, opacity, BlendMode.DST_IN))
 
         // Keep the sampling bleed opaque at its edges; retain card color through
         // the middle of the lens without changing the shared glass recipe.
@@ -223,7 +215,7 @@ internal class HomeHeaderFeed(
             // A texture update can restrict window damage to the video bounds, slicing
             // through the blurred row. Refresh the entire retained band in this same
             // traversal, without scheduling another frame or invalidating the list.
-            if (glass && kotlin.math.abs(x) < tabs.width && page.list.isDirty) changed = true
+            if (kotlin.math.abs(x) < tabs.width && page.list.isDirty) changed = true
             // Content above the crop cannot affect the clip. Avoid recording a new
             // display list for every pixel once the first card has passed the edge.
             val start = page.cardStart().coerceAtLeast(-y - rowHeight)
@@ -258,7 +250,7 @@ internal class HomeHeaderFeed(
             // The existing effect layer isolates DST_IN from the skin. Feather
             // the moving edge per page without changing the lenses' source or
             // leaving a gap where the native list starts.
-            if (glass) for (page in pages.values) {
+            for (page in pages.values) {
                 val edge = page.y + page.start
                 if (edge <= -rowHeight || edge >= depth || !page.list.isShown ||
                     page.x <= -tabs.width || page.x >= tabs.width) continue

@@ -40,6 +40,8 @@ object BottomBarPolicy {
         require(rgb.matches(config.s("HOME_GLASS_ACTION_COLOR"))) { "独立按钮背景颜色格式为 #RRGGBB" }
     }
 
+    fun showLabels(config: Config) = config.s("HOME_GLASS_DISPLAY") != "icons"
+
     fun visible(config: Config, glass: Boolean): List<String> =
         parse(config.s(if (glass) "HOME_GLASS_ITEMS" else "HOME_BOTTOM_ITEMS"))
 
