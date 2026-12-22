@@ -19,6 +19,7 @@ class BiliCharmModule : XposedModule() {
     private val callbacks: MutableSet<Method> = HashSet()
 
     @Volatile private var options = Merger.Options(Config())
+    private val detailScroll = DetailBottomBarHook { options.config }
 
     private val settingsError: AtomicBoolean = AtomicBoolean()
 
@@ -98,7 +99,7 @@ class BiliCharmModule : XposedModule() {
             log(("CUSTOM_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            FeatureAdapter.SCROLL.install(observer = true) { DetailBottomBarHook(lambda@ { options.config }).install(application) }
+            FeatureAdapter.SCROLL.install(observer = true) { detailScroll.install(application) }
         } catch (e: Throwable) {
             log(("DETAIL_BOTTOM_BAR_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
@@ -190,7 +191,7 @@ class BiliCharmModule : XposedModule() {
         val detailGlass = if (android.os.Build.VERSION.SDK_INT >= 33)
             DetailFloatingBarHook { options.config } else null
         try {
-            FeatureAdapter.NAV.install(observer = true) { NavigationBarHook(compatibility, opusBottomDock::handlesNavigation, detailGlass).install(application, dex) }
+            FeatureAdapter.NAV.install(observer = true) { NavigationBarHook(compatibility, opusBottomDock::handlesNavigation, detailGlass, detailScroll).install(application, dex) }
         } catch (e: Throwable) {
             log(("NAVIGATION_EDGE_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }

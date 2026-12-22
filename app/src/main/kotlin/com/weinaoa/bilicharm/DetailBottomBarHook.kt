@@ -19,6 +19,7 @@ class DetailBottomBarHook {
     private lateinit var settings: Supplier<Config>
 
     private val states: MutableMap<Activity, State> = WeakHashMap()
+    private val storySheets = IdentityHashMap<View, State>()
 
     constructor(settings: Supplier<Config>) {
         this.settings = settings
@@ -27,6 +28,17 @@ class DetailBottomBarHook {
     @Throws(Exception::class)
     fun install(application: Application) {
         var loader: ClassLoader = application.getClassLoader()
+        // Story comments receive touch in a separate window. Observe only the
+        // verified sheet, leaving the player and the editor's Dialog alone.
+        runCatching {
+            Reflector.findAndHookMethod(Dialog::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) {
+                    if (storySheets.isEmpty()) return
+                    val root = (p.thisObject as Dialog).window?.peekDecorView() ?: return
+                    storySheets[root]?.touch(p.args[0] as MotionEvent)
+                }
+            })
+        }.onFailure { HookRuntime.log("STORY_COMMENT_TOUCH_UNAVAILABLE: $it") }
         Reflector.findAndHookMethod(Activity::class.java, "dispatchTouchEvent", MotionEvent::class.java, object : MethodHook() {
             override fun beforeHookedMethod(p: MethodHookParam) {
                 var s: State? = states.get(p.thisObject)
@@ -110,23 +122,44 @@ class DetailBottomBarHook {
         })
     }
 
+    internal fun attachStory(activity: Activity, decor: View) {
+        storySheets.getOrPut(decor) {
+            State(activity, decor, DetailFloatingBarHook.CommentInputs(activity, decor, story = true))
+                .apply { resumed = true }
+        }
+    }
+
+    internal fun updateStory(decor: View) {
+        storySheets[decor]?.update(false)
+    }
+
+    internal fun detachStory(decor: View) {
+        storySheets.remove(decor)?.restore()
+    }
+
     private fun scrolled(view: View, dy: Int) {
         if (((dy == 0) || !(settings.get())!!.b("HOME_HIDE_BOTTOM_BAR"))) {
             return
         }
+        val root = view.rootView
+        storySheets[root]?.let {
+            it.scrolled(view, dy)
+            return
+        }
         for (s in states.values) {
 
-            if ((view.getRootView() == (s)!!.decor)) {
+            if (root === s.decor) {
                 (s)!!.scrolled(view, dy)
                 break
             }
         }
     }
 
-    private inner class State {
-        lateinit var activity: Activity
-
-        lateinit var decor: View
+    private inner class State(
+        val activity: Activity,
+        val decor: View = activity.window.decorView,
+        private val storyInputs: DetailFloatingBarHook.CommentInputs? = null,
+    ) {
 
         @JvmField val handler: Handler = Handler(Looper.getMainLooper())
 
@@ -161,14 +194,13 @@ class DetailBottomBarHook {
 
         @JvmField var originalTranslation: Float = 0F
         @JvmField var lastTranslation: Float = 0F
+        private var storyOverflow = 0
         @JvmField var originalAlpha: Float = 0F
         @JvmField var lastAlpha: Float = 0F
 
         @JvmField var originalAccessibility: Int = 0
 
-        constructor(activity: Activity) {
-            this.activity = activity
-            decor = activity.getWindow().getDecorView()
+        init {
             opusId = id("opus_nested_scroll")
             commentsId = id("cmt3_recycler")
         }
@@ -228,13 +260,15 @@ class DetailBottomBarHook {
                 return
             }
             var now: Long = SystemClock.uptimeMillis()
-            if ((!force && ((now - checked) < 100))) {
+            // The viewport extension can relayout the sheet in the next frame.
+            if (!force && now - checked < 100 && (!applied || storyOverflow == nativeOverflow())) {
                 return
             }
             changing = true
             checked = now
             try {
-                var next: ViewGroup? = DetailFloatingBarHook.findBar(activity, decor)
+                val next = if (storyInputs != null) storyInputs.current()
+                    else DetailFloatingBarHook.findBar(activity, decor)
                 if ((next !== bar)) {
                     restore()
                     bar = next
@@ -243,7 +277,8 @@ class DetailBottomBarHook {
                     return
                 }
                 var video: Boolean = ((bar)!!.getId() == id("cmt3_fake_input_bar_container"))
-                var nextSurface: View? = visibleContent(decor, (if (video) commentsId else opusId))
+                var nextSurface = if (storyInputs != null) storyInputs.list?.takeIf { it.isShown }
+                    else visibleContent(decor, if (video) commentsId else opusId)
                 if (((nextSurface == null) && !video)) {
                     nextSurface = visibleContent(decor, commentsId)
                 }
@@ -274,8 +309,8 @@ class DetailBottomBarHook {
             if (((surface == null) || !eligible() || !decor.hasWindowFocus())) {
                 return
             }
-            var bounds: Rect = Rect()
-            if (((surface)!!.getGlobalVisibleRect(bounds) && bounds.contains((event.getRawX()).toInt(), (event.getRawY()).toInt()))) {
+            val bounds = Rect()
+            if (surface!!.getGlobalVisibleRect(bounds) && bounds.contains(event.x.toInt(), event.y.toInt())) {
                 scroll.touch(SystemClock.uptimeMillis())
             }
         }
@@ -305,6 +340,13 @@ class DetailBottomBarHook {
             apply()
         }
 
+        private fun nativeOverflow(): Int {
+            if (storyInputs == null) return 0
+            val input = bar ?: return 0
+            val parent = input.parent as? ViewGroup ?: return 0
+            return storyInputOverflow(input.bottom, input.height, parent.height - parent.paddingBottom)
+        }
+
         fun apply() {
             if ((bar == null)) {
                 return
@@ -328,7 +370,10 @@ class DetailBottomBarHook {
                     }
                 }
                 var distance: Float = (fraction * (bar)!!.getHeight())
-                lastTranslation = (originalTranslation + distance)
+                // Keep the uncollapsed input inside the extended comment page.
+                // Only the scroll distance is subtracted when reserving the last row.
+                storyOverflow = nativeOverflow()
+                lastTranslation = originalTranslation - storyOverflow + distance
                 lastAlpha = (originalAlpha * HomeBarSync.opacity(fraction))
                 if ((Math.abs(((bar)!!.getTranslationY() - lastTranslation)) > .01F)) {
                     (bar)!!.setTranslationY(lastTranslation)

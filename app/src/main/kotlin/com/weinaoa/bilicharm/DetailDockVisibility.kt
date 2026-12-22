@@ -22,6 +22,15 @@ internal class DetailDockVisibility {
 internal fun storyDockOffset(pagerTop: Int, windowHeight: Int, dockHeight: Int): Float =
     (pagerTop - (windowHeight - dockHeight)).coerceIn(0, dockHeight).toFloat()
 
+// Both motions move the same surface towards the window edge. The sheet
+// sets a lower bound without overwriting a partially collapsed list dock.
+internal fun dockTranslation(sheetOffset: Float, height: Int, density: Float, fraction: Float): Float =
+    maxOf(sheetOffset, (height + 4f * density) * fraction)
+
+/** Ignore unmeasured or entirely off-page inputs during sheet transitions. */
+internal fun storyInputOverflow(bottom: Int, height: Int, pageBottom: Int): Int =
+    (bottom - pageBottom).takeIf { pageBottom > 0 && it in 1 until height } ?: 0
+
 /** Bound a missing-input transition so an unsupported page falls back to native controls. */
 internal class CommentDockTransition {
     private var since: Long? = null

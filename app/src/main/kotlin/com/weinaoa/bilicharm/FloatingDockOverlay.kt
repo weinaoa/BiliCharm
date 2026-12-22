@@ -12,6 +12,7 @@ class FloatingDockOverlay(
     private val decor: ViewGroup = activity.window.decorView as ViewGroup
 ) {
     private var fraction = 0f
+    private var sheetOffset = 0f
     private var requestedVisible = true
     private var requestedInteractive = true
     private val root = object : FrameLayout(activity) {
@@ -47,6 +48,11 @@ class FloatingDockOverlay(
         overlayHeight = height
         sync()
     }
+    fun sheetOffset(value: Float) {
+        if (sheetOffset == value) return
+        sheetOffset = value
+        sync()
+    }
     fun collapse(value: Float) {
         val next = value.coerceIn(0f, 1f)
         if (fraction == next) return
@@ -68,7 +74,7 @@ class FloatingDockOverlay(
         val shown = requestedVisible && fraction < .999f
         root.alpha = HomeBarSync.opacity(fraction)
         root.visibility = if (shown) View.VISIBLE else View.INVISIBLE
-        root.translationY = (overlayHeight + 4f*activity.resources.displayMetrics.density)*fraction
+        root.translationY = dockTranslation(sheetOffset, overlayHeight, activity.resources.displayMetrics.density, fraction)
         root.importantForAccessibility = if (shown && requestedInteractive) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
     fun release() {

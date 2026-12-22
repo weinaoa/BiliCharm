@@ -22,6 +22,7 @@ internal class NavigationBarHook(
     private val settings: Supplier<Config>,
     private val composeDockOwnsInsets: (Activity) -> Boolean,
     private val detailGlass: DetailFloatingBarHook?,
+    private val detailScroll: DetailBottomBarHook,
 ) {
 
     private val activities: MutableMap<Activity, State> = WeakHashMap()
@@ -251,6 +252,7 @@ internal class NavigationBarHook(
 
         private val preDraw = ViewTreeObserver.OnPreDrawListener {
             val changed = update()
+            if (storySheet && visibility.started) detailScroll.updateStory(decor)
             val ready = Build.VERSION.SDK_INT < 33 || !visibility.started || storyDock?.beforeDraw() != false
             if (!ready) false
             else if (!changed) true
@@ -372,6 +374,7 @@ internal class NavigationBarHook(
 
         fun show(poll: Boolean = false) {
             visibility.started = true
+            if (storySheet) detailScroll.attachStory(activity, decor)
             update()
             if (poll) setPolling(true)
         }
@@ -385,6 +388,7 @@ internal class NavigationBarHook(
         fun hide() {
             setPolling(false)
             visibility.started = false
+            if (storySheet) detailScroll.detachStory(decor)
             if (Build.VERSION.SDK_INT >= 33) storyDock?.restore()
             if (!keepExitAppearance) restore()
         }

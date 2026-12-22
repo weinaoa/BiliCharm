@@ -158,7 +158,7 @@ class DetailFloatingBarHook {
                     val top = position[1]
                     decor.getLocationInWindow(position)
                     val surface = overlay!!.surface()
-                    surface.translationY = storyDockOffset(top - position[1], decor.height, surface.height)
+                    overlay!!.sheetOffset(storyDockOffset(top - position[1], decor.height, surface.height))
                 }
                 // Measure a new overlay once. Page changes reuse the existing surface.
                 if (video != null && overlay !== previous && !overlay!!.surface().isLaidOut) return false
@@ -363,7 +363,7 @@ class DetailFloatingBarHook {
 
     /** The two comment pages can coexist. Resolve the foreground input before
      * drawing, even while it is still sliding into the window. */
-    private class CommentInputs(private val activity: Activity, private val root: View, private val story: Boolean) {
+    internal class CommentInputs(private val activity: Activity, private val root: View, private val story: Boolean) {
         private fun id(name: String) = activity.resources.externalIdentifier(name, "id", activity.packageName)
         private val primaryId = id(if (story) "story_comment_container" else "pager")
         private val secondaryId = id(if (story) "story_secondary_comment_container" else "fl_tab_pager_container")
@@ -377,6 +377,8 @@ class DetailFloatingBarHook {
         private var primary: View? = null
         private var secondary: View? = null
         var hasPage = false
+            private set
+        var list: View? = null
             private set
 
         private fun container(view: View?, id: Int): View? =
@@ -393,7 +395,8 @@ class DetailFloatingBarHook {
             // the window. Do not hold the dock over the introduction tab.
             hasPage = page?.isShown == true && (story || inReply || page.getGlobalVisibleRect(bounds))
             if (!story && !inReply && page == null) return findBar(activity, root)
-            if (!hasPage || page == null || page.findViewById<View>(listId) == null) return null
+            list = if (hasPage && listId > 0) page?.findViewById(listId) else null
+            if (page == null || list == null) return null
             return verifiedInput(page, barId, inputId, emotionId)
         }
     }
