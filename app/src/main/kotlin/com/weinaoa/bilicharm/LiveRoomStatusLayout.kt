@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.view.children
+import androidx.core.view.isVisible
 
 /** Keep the host's player, controls and operation rows in one layout coordinate space. */
 internal class LiveRoomStatusLayout(
@@ -100,14 +101,18 @@ internal class LiveRoomStatusLayout(
                 layers.add(renderer)
                 chronosLayout?.place(renderer, layerTop)
             }
+            // Portrait video is a separate, fixed-height sibling of the controls. The
+            // host already sizes it to the whole page, including the status strip.
+            val video = if (extension > 0) fullPageVideo() else null
+            if (video != null) layers.add(video)
             val removed = backdrops.keys.filterNot(layers::contains)
             for (layer in removed) changed = backdrops.remove(layer)!!.restore() || changed
             for (layer in layers) {
                 val margin = backdrops.getOrPut(layer) { Margin(layer) }
-                changed = if (keepViewport && layer === viewport) {
-                    margin.place(0, -overlap)
-                } else {
-                    margin.place(layerTop, layerBottom)
+                changed = when {
+                    layer === video -> margin.place(extension, 0)
+                    keepViewport && layer === viewport -> margin.place(0, -overlap)
+                    else -> margin.place(layerTop, layerBottom)
                 } || changed
             }
             val clip = nativeClip && (extension == 0 || layers.isEmpty())
@@ -117,6 +122,17 @@ internal class LiveRoomStatusLayout(
             }
             return changed
         }
+
+        private fun fullPageVideo(): FrameLayout? =
+            view.children.filterIsInstance<FrameLayout>().singleOrNull { layer ->
+                val layout = layer.layoutParams as? FrameLayout.LayoutParams ?: return@singleOrNull false
+                layer.id != foregroundId && layer.isVisible && layer.width == view.width &&
+                    layout.height > 0 && (layout.height == view.height || layout.height == decor.height) &&
+                    layer.children.any { child ->
+                        child.javaClass.name.startsWith("com.bilibili.bililive.playercore.") &&
+                            child.width == layer.width && child.height == layer.height
+                    }
+            }
 
         private fun fillsParent(layer: View): Boolean {
             val layout = layer.layoutParams as? FrameLayout.LayoutParams ?: return false
