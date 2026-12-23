@@ -23,10 +23,11 @@ internal object PlayerTipGeometry {
         val origin = maxOf(window.top, player.top)
         var top = origin.toLong() + remainingTopInset(statusBottom - window.top, origin - window.top) + gap
         while (top <= lastTop) {
-            // Jump below the first cutout hit by this exact bubble rectangle.
+            // Include the gap above the tip. A camera can extend past the status
+            // bar into this gap even when it does not cover the text itself.
             val collision = cutouts.asSequence().filter {
                 it.left < centerLeft + width && centerLeft < it.right &&
-                    it.top < top + height && top < it.bottom
+                    it.top < top + height && top - gap < it.bottom
             }.minByOrNull { it.top } ?: return Position(centerLeft.toInt(), top.toInt())
             top = collision.bottom.toLong() + gap
         }

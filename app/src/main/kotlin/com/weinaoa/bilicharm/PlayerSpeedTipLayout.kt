@@ -19,8 +19,9 @@ internal object PlayerSpeedTipLayout {
     private val published = WeakHashMap<View, PositionSample>()
 
     fun install(dex: HostDex, enabled: Supplier<Boolean>) {
+        val composeOwner = SpeedWidgets.composeTipOwner(dex)
         val count = SpeedWidgets.onViewCreated(SpeedWidgets.types(dex)) { owner, root ->
-            val bubble = if (owner.name == SpeedWidgets.COMPOSE_WIDGET &&
+            val bubble = if (owner.name == composeOwner &&
                 root.javaClass.name == "androidx.compose.ui.platform.ComposeView") root else {
                 val label = SpeedWidgets.caption(root) { PlayerSpeedPolicy.isPlaybackTip(it) || it.toString() in lockLabels }
                     ?: return@onViewCreated

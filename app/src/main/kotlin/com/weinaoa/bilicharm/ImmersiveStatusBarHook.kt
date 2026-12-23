@@ -38,7 +38,7 @@ class ImmersiveStatusBarHook {
 
     @Throws(Exception::class)
     internal fun install(application: Application, dex: HostDex) {
-        PlayerSpeedTipLayout.install(dex, Supplier { true })
+        PlayerSpeedTipLayout.install(dex) { settings.get().b("IMMERSIVE_STATUS_BAR") }
         storyInsets.install(dex)
         runCatching {
             val trigger = dex.method("video collapsing toolbar scrim trigger") {

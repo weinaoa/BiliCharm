@@ -8,12 +8,26 @@ import androidx.core.view.allViews
 
 internal object SpeedWidgets {
     private const val PACKAGE = "com.bilibili.playerbizcommonv2.widget.speed."
-    const val COMPOSE_WIDGET = PACKAGE + "TripleSpeedFunctionWidgetV2"
+    private const val FUNCTION_WIDGET = "tv.danmaku.biliplayerv2.widget.AbsFunctionWidget"
+
+    // The widget tag survives obfuscation on 9.x. The speed menu shares its package
+    // and base class, so neither of those alone identifies the temporary-speed tip.
+    fun composeTipOwner(dex: HostDex): String? = runCatching {
+        dex.method("temporary speed widget tag") {
+            searchPackages(PACKAGE.removeSuffix("."))
+            matcher {
+                declaredClass { superClass(FUNCTION_WIDGET) }
+                paramCount(0)
+                returnType("java.lang.String")
+                usingStrings("TripleSpeedFunctionWidgetV2")
+            }
+        }.className
+    }.onFailure { HookRuntime.log("PLAYER_COMPOSE_TIP_UNAVAILABLE: $it") }.getOrNull()
 
     fun types(dex: HostDex): List<Class<*>> {
         val types = mutableListOf<Class<*>>()
         dex.each { bridge ->
-            for (base in listOf("androidx.recyclerview.widget.RecyclerView\$Adapter", "tv.danmaku.biliplayerv2.widget.AbsFunctionWidget")) {
+            for (base in listOf("androidx.recyclerview.widget.RecyclerView\$Adapter", FUNCTION_WIDGET)) {
                 val candidates = bridge.findClass("speed $base") {
                     searchPackages(PACKAGE.removeSuffix("."))
                     matcher { superClass(base) }
@@ -28,7 +42,7 @@ internal object SpeedWidgets {
     fun onViewCreated(types: List<Class<*>>, receive: (Class<*>, View) -> Unit): Int {
         var registered = 0
         for (owner in types) {
-            if (owner.superclass?.name != "tv.danmaku.biliplayerv2.widget.AbsFunctionWidget") continue
+            if (owner.superclass?.name != FUNCTION_WIDGET) continue
             val callback = object : MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     (param.result as? View)?.let { receive(owner, it) }

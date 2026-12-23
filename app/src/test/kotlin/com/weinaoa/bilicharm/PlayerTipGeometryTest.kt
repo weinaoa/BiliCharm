@@ -33,6 +33,20 @@ object PlayerTipGeometryTest {
         check(obstructed == Position(210, statusBottom + gap))
         check(covered == obstructed)
 
+        // Native Compose tip on 9.10.0, including a hidden bar above a centered camera.
+        val portrait = Bounds(0, 0, 1080, 2340)
+        val video = portrait.copy(bottom = 608)
+        val camera = Bounds(490, 0, 590, 106)
+        val tip = Position(419, 118)
+        check(PlayerTipGeometry.place(video, portrait, 90, listOf(Bounds(0, 0, 177, 90)),
+            241, 95, 28) == tip)
+        check(PlayerTipGeometry.place(video.copy(top = 90), portrait, 90, emptyList(),
+            241, 95, 28) == tip)
+        for (bar in listOf(0, 90)) {
+            check(PlayerTipGeometry.place(video, portrait, bar, listOf(camera),
+                241, 95, 28) == Position(419, 134))
+        }
+
         val rotated = Bounds(0, 0, 1600, 720)
         val leftCutout = Bounds(0, 250, 55, 470)
         check(PlayerTipGeometry.place(rotated, rotated, 0, listOf(leftCutout), 300, 56, gap) == Position(650, gap))

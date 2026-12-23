@@ -17,17 +17,16 @@
 </div>
 
 ## Feature Overview
-|    Feature     |                                                                                                                       Description                                                                                                                        |
-| :------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|     System     |                                                                                        Immersive status/navigation bars; drag-and-share via Xiaomi "Super Island"                                                                                        |
-|   Appearance   |                                                                                           Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                                           |
-|   "My" Page    |                                                                                                            Button / list style customization                                                                                                             |
-|     Video      | Custom playback speeds, swipe to lock speed, disable the Story long-press menu, full-screen gestures |
-|  Live Stream   | Hide header shortcuts, entrance notices, like prompts, promotions, the tablet chat arrow and bottom buttons. Other options include Xiaomi media notifications, fan badge activation, gesture blocking, brightness and volume controls. |
-|    Danmaku     |                                                                                               Danmaku navigation (jumping to specific points) and merging                                                                                                |
-|    Comments    |                                                                                                       Precise timestamp display; comment filtering                                                                                                       |
-| Diagnostics | Open Feature checks under Runtime diagnostics to inspect hook registration, callbacks and execution in the current process, filter issues and copy a report. |
-| Other Features |                                                                                                                   Under development...                                                                                                                   |
+|    Feature     |                                                                                            Description                                                                                            |
+| :------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|     System     |                                                            Immersive status/navigation bars; drag-and-share via Xiaomi "Super Island"                                                             |
+|   Appearance   |                                                               Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                |
+|   "My" Page    |                                                                                 Button / list style customization                                                                                 |
+|     Video      |                                               Custom playback speeds; swipe to lock speed; disable the Story long-press menu; full-screen gestures                                                |
+|  Live Stream   | Hiding of live stream interface components; media notifications (for Xiaomi devices); activation of fan badges; disabling of gesture interactions; and adjustment of player brightness and volume |
+|    Danmaku     |                                                                    Danmaku navigation (jumping to specific points) and merging                                                                    |
+|    Comments    |                                                                           Precise timestamp display; comment filtering                                                                            |
+| Other Features |                                                                                       Under development...                                                                                        |
 
 **TIPs**:
 > 1. Features are developed based on personal needs and specific requirements; I do not aim to replicate the feature sets of other similar modules.
@@ -40,7 +39,7 @@
 | Item      | Requirements                                                           |
 | --------- | ---------------------------------------------------------------------- |
 | Client    | Official Bilibili app v9.10.0                                          |
-| Android   | Android 8.0+ (Android 13 or later for floating controls)        |
+| Android   | Android 8.0+ (Android 13 or later for floating controls)               |
 | Framework | LSPosed (root) or NPatch (no root, Android 9+), with libxposed API 102 |
 | Scope     | Bilibili (`tv.danmaku.bili`)                                           |
 
