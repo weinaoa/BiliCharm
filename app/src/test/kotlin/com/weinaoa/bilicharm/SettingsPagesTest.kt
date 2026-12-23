@@ -66,6 +66,19 @@ object SettingsPagesTest {
         check(!filtered.has("dm_combo") && filtered.getJSONObject("room_info").getInt("room_id") == 123)
         check(LiveLikePrompt.withoutInitialLike(snapshot.replace("106", "104")) == null)
         check(LiveLikePrompt.withoutInitialLike("dm_combo") == null)
+        val guard = """{"item":{"dynamicStickerEnum":1,"tickerName":"任意文案"}}"""
+        val gift = """{"item":{"dynamicStickerEnum":3,"giftID":456}}"""
+        fun stickers(list: String) = """{"DYNAMIC_STICKERS":{"dynamic_stickers":[$list],"gift_menu":{"id":42}}}"""
+        val mixed = org.json.JSONObject(checkNotNull(LiveGuardSticker.filter(stickers("$guard,$gift,$guard"))))
+            .getJSONObject("DYNAMIC_STICKERS")
+        check(mixed.getJSONObject("gift_menu").getInt("id") == 42)
+        check(mixed.getJSONArray("dynamic_stickers").length() == 1)
+        check(mixed.getJSONArray("dynamic_stickers").getJSONObject(0).getJSONObject("item").getInt("giftID") == 456)
+        check(LiveGuardSticker.filter(stickers(guard))?.contains("\"dynamic_stickers\":[]") == true)
+        check(LiveGuardSticker.filter(stickers("$gift,{},null")) == null)
+        check(LiveGuardSticker.filter("invalid") == null)
+        for (query in listOf("朋友圈", "全站第", "颜值人气", "大航海贴纸", "心愿单"))
+            check(SettingsSearch.find(query).any { it.field.key == items })
         val old = Config(mapOf("LIVE_MEDAL" to true, "LIVE_DISABLE_MORE_DRAWER" to true))
         check(!old.b(masterKey) && old.liveComponents.isEmpty())
         for (item in LiveComponent.entries) {
@@ -89,6 +102,9 @@ object SettingsPagesTest {
         check(LiveComponent.header(2, "third-line-gift-star-entry") == null)
         check(LiveComponent.header(3, "third-line-operation-banner-3809") == LiveComponent.BANNER)
         check(LiveComponent.header(3, "third-line-gift-star-entry") == LiveComponent.PLANET)
+        check(LiveComponent.header(3, "third-line-wishlist-entry") == LiveComponent.WISHLIST)
+        check(LiveComponent.header(2, "third-line-wishlist-entry") == null)
+        check(LiveComponent.header(3, "third-line-wishlist-entry-other") == null)
         check(LiveComponent.header(3, null) == null)
         check(pages.distinct() == pages)
         check(SettingsPages.categories.map { it.group }.distinct() == listOf("外观", "系统", "优化", "模块"))

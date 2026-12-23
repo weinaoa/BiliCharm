@@ -149,6 +149,11 @@ class BiliCharmModule : XposedModule() {
 
     private fun installApplication(application: Application, context: Context, dex: HostDex, earlyHome: HomeGlassHook?) {
         try {
+            FeatureAdapter.GUARD_STICKER.install { LiveGuardSticker.install(dex) { options.config } }
+        } catch (error: Throwable) {
+            log("LIVE_GUARD_STICKER_UNSUPPORTED: $error")
+        }
+        try {
             LivePromotionWidth.install(dex) { options.config }
         } catch (error: Throwable) {
             log("LIVE_PROMOTION_WIDTH_UNSUPPORTED: $error")

@@ -5,13 +5,15 @@ internal enum class LiveComponent(val section: String, val label: String, val he
     FANS("直播间顶部", "粉丝团入口", "隐藏主播旁的爱心和等级"),
     VOYAGE("直播间顶部", "大航海入口", "隐藏主播旁的船锚"),
     AUDIENCE("直播间顶部", "高能榜", "隐藏右上角的观众头像和人数"),
-    HOT("直播间顶部", "热门榜", "隐藏热门榜及排名"),
+    HOT("直播间顶部", "热门榜", "隐藏热门榜及全站排名"),
     POPULAR("直播间顶部", "人气榜", "隐藏人气榜及分区排名"),
     MEDAL("直播间顶部", "点亮勋章入口", "隐藏模块添加的入口，保留粉丝勋章设置"),
     MORE("直播间顶部", "更多直播入口", "隐藏文字入口，滑动手势仍由直播交互设置控制"),
     COMPANION("直播间顶部", "更多帮玩入口", "隐藏更多帮玩或更多陪玩入口"),
     PLANET("直播间顶部", "礼物星球", "隐藏礼物任务进度卡片"),
+    WISHLIST("直播间顶部", "心愿单", "隐藏右上角与礼物星球轮播的心愿进度卡片"),
     BANNER("直播间顶部", "活动轮播", "隐藏顶部轮播的活动图片"),
+    GUARD_STICKER("直播聊天区", "大航海贴纸", "隐藏画面中的“朋友圈”等大航海贴纸，保留主播旁的船锚"),
     EFFECT("直播聊天区", "进场横幅", "隐藏聊天区上方的进场动画"),
     JOIN("直播聊天区", "进场消息", "隐藏“进入直播间”提示，保留普通聊天"),
     LIKE("直播聊天区", "点赞提示条", "隐藏“大家正在点赞”和“点赞 +1”按钮"),
@@ -50,6 +52,7 @@ internal enum class LiveComponent(val section: String, val label: String, val he
             }
             3 -> when {
                 label == "third-line-gift-star-entry" -> PLANET
+                label == "third-line-wishlist-entry" -> WISHLIST
                 label?.startsWith("third-line-operation-banner-") == true -> BANNER
                 else -> null
             }

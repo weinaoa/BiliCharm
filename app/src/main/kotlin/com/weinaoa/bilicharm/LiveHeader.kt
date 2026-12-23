@@ -66,7 +66,7 @@ internal class LiveHeader {
             }
             if (FANS.hidden(config) || VOYAGE.hidden(config) || AUDIENCE.hidden(config)) scan(top, 1)
             if (HOT.hidden(config) || POPULAR.hidden(config) || MORE.hidden(config) || COMPANION.hidden(config)) scan(ranks, 2)
-            if (PLANET.hidden(config) || BANNER.hidden(config)) scan(cards, 3)
+            if (PLANET.hidden(config) || WISHLIST.hidden(config) || BANNER.hidden(config)) scan(cards, 3)
 
         } catch (error: Exception) {
             failed = true

@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal enum class FeatureAdapter {
     HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
     MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE,
-    DRAWER, DIRECT, LEVELS, CHAT, COMPONENTS, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
+    DRAWER, DIRECT, LEVELS, CHAT, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
 
     val located = AtomicInteger()
     val attached = AtomicInteger()
@@ -90,7 +90,9 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     HIDE_MORE(LiveComponent.MORE, FeatureAdapter.COMPONENTS),
     HIDE_COMPANION(LiveComponent.COMPANION, FeatureAdapter.COMPONENTS),
     HIDE_PLANET(LiveComponent.PLANET, FeatureAdapter.COMPONENTS),
+    HIDE_WISHLIST(LiveComponent.WISHLIST, FeatureAdapter.COMPONENTS),
     HIDE_BANNER(LiveComponent.BANNER, FeatureAdapter.COMPONENTS),
+    HIDE_GUARD_STICKER(LiveComponent.GUARD_STICKER, FeatureAdapter.GUARD_STICKER),
     HIDE_EFFECT(LiveComponent.EFFECT, FeatureAdapter.COMPONENTS),
     HIDE_JOIN(LiveComponent.JOIN, FeatureAdapter.JOIN),
     HIDE_LIKE(LiveComponent.LIKE, FeatureAdapter.LIKE),

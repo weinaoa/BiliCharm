@@ -840,7 +840,7 @@ B站	B站	Bilibili
 高能榜	高能榜	Top viewers
 隐藏右上角的观众头像和人数	隱藏右上角的觀眾頭像和人數	Hide viewer avatars and the count at the top right
 热门榜	熱門榜	Trending chart
-隐藏热门榜及排名	隱藏熱門榜及排名	Hide the trending chart and rank
+隐藏热门榜及全站排名	隱藏熱門榜及全站排名	Hide the trending chart and sitewide rank
 人气榜	人氣榜	Popularity chart
 隐藏人气榜及分区排名	隱藏人氣榜及分區排名	Hide popularity and category ranks
 点亮勋章入口	點亮勳章入口	Light up medal
@@ -849,8 +849,12 @@ B站	B站	Bilibili
 隐藏文字入口，滑动手势仍由直播交互设置控制	隱藏文字入口，滑動手勢仍由直播互動設定控制	Hide the shortcut. Swipe gestures follow your live interaction settings
 礼物星球	禮物星球	Gift Planet
 隐藏礼物任务进度卡片	隱藏禮物任務進度卡片	Hide the gift progress card
+心愿单	心願單	Wishlist
+隐藏右上角与礼物星球轮播的心愿进度卡片	隱藏右上角與禮物星球輪播的心願進度卡片	Hide the wishlist progress card that alternates with Gift Planet at the top right
 活动轮播	活動輪播	Event carousel
 隐藏顶部轮播的活动图片	隱藏頂部輪播的活動圖片	Hide rotating event banners at the top
+大航海贴纸	大航海貼紙	Guard stickers
+隐藏画面中的“朋友圈”等大航海贴纸，保留主播旁的船锚	隱藏畫面中的「朋友圈」等大航海貼紙，保留主播旁的船錨	Hide Guard stickers such as “Moments” on the stream. Keep the anchor icon beside the streamer.
 进场横幅	進場橫幅	Entrance effects
 隐藏聊天区上方的进场动画	隱藏聊天區上方的進場動畫	Hide entrance animations above chat
 进场消息	進場訊息	Join messages
