@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.weinaoa.bilicharm
 
+import android.view.MotionEvent
+
 object PlayerSpeedTest {
     @JvmStatic fun main(args: Array<String>) {
         for (text in listOf("倍速播放中", "2倍速播放中", "2.5 倍速播放中", "3.0\t倍速播放中")) {
@@ -63,6 +65,25 @@ object PlayerSpeedTest {
         check(SettingsSearch.find("上半屏").any { it.field.key == menu && it.page == "视频播放" })
         check(SettingsSearch.find("锁定倍速").any { it.field.key == "PLAYER_LONG_PRESS_SPEED_LOCK" })
         val lock = PlayerSpeedLockState()
+        for (index in 0..1) {
+            check(storyHoldAction(MotionEvent.ACTION_POINTER_DOWN, index, 1 - index) == StoryHoldAction.PASS)
+            check(storyHoldAction(MotionEvent.ACTION_MOVE, index, 0) == StoryHoldAction.MOVE)
+            check(storyHoldAction(MotionEvent.ACTION_POINTER_UP, index, 1 - index) == StoryHoldAction.PASS)
+            check(storyHoldAction(MotionEvent.ACTION_POINTER_UP, index, index) == StoryHoldAction.RELEASE)
+        }
+        check(storyHoldAction(MotionEvent.ACTION_UP, 0, 0) == StoryHoldAction.RELEASE)
+        check(storyHoldAction(MotionEvent.ACTION_MOVE, -1, 0) == StoryHoldAction.PASS)
+        check(storyHoldAction(MotionEvent.ACTION_CANCEL, -1, 0) == StoryHoldAction.CANCEL)
+        // Pointer IDs need not start at zero or match the current index.
+        for (owner in listOf(0, 7)) {
+            val other = 1
+            check(!endsPlayerPress(MotionEvent.ACTION_POINTER_DOWN, owner, other))
+            check(!endsPlayerPress(MotionEvent.ACTION_MOVE, owner, owner))
+            check(!endsPlayerPress(MotionEvent.ACTION_POINTER_UP, owner, other))
+            check(endsPlayerPress(MotionEvent.ACTION_POINTER_UP, owner, owner))
+            check(endsPlayerPress(MotionEvent.ACTION_UP, owner, owner))
+            check(endsPlayerPress(MotionEvent.ACTION_CANCEL, owner, other))
+        }
         lock.move(100f, 0f)
         check(lock.target() == null) // movement without an accepted native hold
         lock.start(100f, 200f, 2f, 2.5f)

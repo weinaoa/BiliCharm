@@ -2,6 +2,7 @@
 package com.weinaoa.bilicharm
 
 import android.app.Activity
+import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -107,25 +108,15 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
                 if (!settings.get().b("PLAYER_LONG_PRESS_SPEED_LOCK")) { session.close(); return }
                 val event = param.args[0] as? MotionEvent ?: return
                 if (!session.state.holding || event.downTime != session.downTime) return
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_MOVE -> {
-                        if (event.pointerCount == 1) {
-                            session.move(event)
-                            param.setResult(true)
-                        } else session.release(false)
-                    }
-                    MotionEvent.ACTION_UP -> { session.move(event); session.release(true) }
-                    MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> session.release(false)
-                }
+                if (session.handleTouch(event)) param.setResult(true)
             }
         })
-        // Some parents intercept multi-touch before forwarding a final UP to Story.
+        // A second pointer may belong to another view in this window.
         HookRuntime.hookMethod(Activity::class.java.getMethod("dispatchTouchEvent", MotionEvent::class.java), object : MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
+            override fun afterHookedMethod(param: MethodHookParam) {
                 val session = current ?: return
                 val event = param.args[0] as MotionEvent
-                if (session.state.holding && event.downTime == session.downTime &&
-                    (event.pointerCount > 1 || event.actionMasked == MotionEvent.ACTION_CANCEL) &&
+                if (session.state.holding && session.endedAtWindow(event) &&
                     (param.thisObject as Activity).window.decorView === session.root.get()?.rootView) session.release(false)
             }
         })
@@ -186,7 +177,6 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
             changeMode.invoke(callback, false)
         }
 
-        var downTime = 0L
         private var original = 1f
         private var beforeHold = 1f
         private var applied: Float? = null
@@ -208,7 +198,7 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
             if (!ownsSpeed()) state.reset()
             if (state.lockedSpeed == null) original = beforeHold
             state.start(event.rawX, event.rawY, parent.resources.displayMetrics.density, speed)
-            downTime = event.downTime
+            trackPress(event)
             setSpeed.invoke(player, state.speed)
             applied = state.speed
             parent.requestDisallowInterceptTouchEvent(true)
@@ -216,9 +206,28 @@ internal class StorySpeedLock private constructor(private val dex: HostDex, priv
             parent.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
 
-        fun move(event: MotionEvent) {
-            state.move(event.rawX, event.rawY)
-            show(state.hint())
+        fun handleTouch(event: MotionEvent): Boolean {
+            // Story can receive both pointers in one stream. Indices may change
+            // when a finger lifts, so resolve the original long press on every sample.
+            val index = event.findPointerIndex(pointerId)
+            val action = storyHoldAction(event.actionMasked, index, event.actionIndex)
+            when (action) {
+                StoryHoldAction.PASS -> return false
+                StoryHoldAction.CANCEL -> { release(false); return false }
+                StoryHoldAction.MOVE, StoryHoldAction.RELEASE -> {
+                    val x = if (Build.VERSION.SDK_INT >= 29) event.getRawX(index)
+                        else event.rawX + (event.getX(index) - event.x)
+                    val y = if (Build.VERSION.SDK_INT >= 29) event.getRawY(index)
+                        else event.rawY + (event.getY(index) - event.y)
+                    state.move(x, y)
+                    if (action == StoryHoldAction.RELEASE) {
+                        release(true)
+                        return false
+                    }
+                    show(state.hint())
+                    return true
+                }
+            }
         }
 
         fun release(commit: Boolean) {

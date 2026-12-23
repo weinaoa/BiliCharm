@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -15,6 +16,20 @@ import java.lang.ref.WeakReference
 internal open class PlayerSpeedLockFeedback {
     val state = PlayerSpeedLockState()
     var root = WeakReference<ViewGroup>(null)
+    var downTime = 0L
+        private set
+    protected var pointerId = -1
+        private set
+
+    fun trackPress(event: MotionEvent) {
+        downTime = event.downTime
+        pointerId = event.getPointerId(0)
+    }
+
+    // Android can split a window gesture between the player and the comments.
+    // Check after dispatch so a normal player UP gets to commit the drag first.
+    fun endedAtWindow(event: MotionEvent): Boolean =
+        event.downTime == downTime && endsPlayerPress(event.actionMasked, pointerId, event.getPointerId(event.actionIndex))
 
     protected open val story = false
 

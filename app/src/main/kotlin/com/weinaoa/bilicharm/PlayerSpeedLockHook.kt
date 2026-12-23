@@ -42,7 +42,7 @@ internal class PlayerSpeedLockHook(loader: ClassLoader, manager: Class<*>, priva
                     current.state.finish(false)
                     current.hide()
                     current.downX = event.x; current.downY = event.y
-                    current.downTime = event.downTime
+                    current.trackPress(event)
                     current.touching = event.pointerCount == 1
                     return
                 }
@@ -81,15 +81,16 @@ internal class PlayerSpeedLockHook(loader: ClassLoader, manager: Class<*>, priva
                 }
             }
         })
-        // Native pinch/resize layers can intercept POINTER_DOWN before the
-        // gesture service sees it, then forward the final UP to that service.
-        // Observe cancellation at the window entry as well; match the touch
-        // stream so another window cannot invalidate an unrelated player.
+        // Only clean up a release intercepted by a parent. The player service
+        // handles its own pinch gestures; a second target can scroll independently.
         HookRuntime.hookMethod(android.app.Activity::class.java.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java), object : MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
+            override fun afterHookedMethod(param: MethodHookParam) {
                 val event = param.args[0] as MotionEvent
-                if (event.pointerCount == 1 && event.actionMasked != MotionEvent.ACTION_CANCEL) return
-                sessions.values.filter { it.touching && it.downTime == event.downTime }.forEach {
+                if (event.actionMasked != MotionEvent.ACTION_CANCEL && event.actionMasked != MotionEvent.ACTION_UP &&
+                    event.actionMasked != MotionEvent.ACTION_POINTER_UP) return
+                val window = (param.thisObject as android.app.Activity).window
+                sessions.values.filter { it.touching && it.endedAtWindow(event) &&
+                    it.root.get()?.rootView === window.decorView }.forEach {
                     it.touching = false
                     it.state.finish(false)
                     it.hide()
@@ -206,7 +207,6 @@ internal class PlayerSpeedLockHook(loader: ClassLoader, manager: Class<*>, priva
         var baseBeforeLock = 1f
         var downX = 0f
         var downY = 0f
-        var downTime = 0L
         var touching = false
         override fun onTipDetached() { state.finish(false); touching = false }
         fun close() { hide(); state.reset() }

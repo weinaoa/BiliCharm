@@ -1,7 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.weinaoa.bilicharm
 
+import android.view.MotionEvent
 import kotlin.math.abs
+
+internal enum class StoryHoldAction { PASS, MOVE, RELEASE, CANCEL }
+
+internal fun storyHoldAction(action: Int, ownerIndex: Int, changedIndex: Int): StoryHoldAction = when {
+    action == MotionEvent.ACTION_CANCEL -> StoryHoldAction.CANCEL
+    ownerIndex < 0 -> StoryHoldAction.PASS
+    action == MotionEvent.ACTION_MOVE -> StoryHoldAction.MOVE
+    ownerIndex == changedIndex && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) ->
+        StoryHoldAction.RELEASE
+    else -> StoryHoldAction.PASS
+}
+
+internal fun endsPlayerPress(action: Int, ownerId: Int, changedId: Int): Boolean =
+    when (action) {
+        MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> true
+        MotionEvent.ACTION_POINTER_UP -> changedId == ownerId
+        else -> false
+    }
 
 /** A native hold must be accepted before any drag can change the base speed. */
 internal class PlayerSpeedLockState {
