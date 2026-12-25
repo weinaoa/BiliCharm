@@ -125,6 +125,7 @@ internal object SettingsPages {
                 toggle("LIVE_TABLET_DIRECT_FULLSCREEN", "平板直播直接全屏", "进入全屏时自动收起右侧弹幕区，仍可手动展开"),
                 toggle("LIVE_TABLET_LEVELS", "播放器亮度和音量调节", "在直播画面左侧上下滑调节亮度，右侧上下滑调节音量")),
             section("直播间布局",
+                toggle("LIVE_FULLSCREEN_BUTTON_SYNC", "全屏按钮随弹幕按钮显隐", "点击直播画面时两个按钮一起显示或隐藏，控制栏自动收起时也一起隐藏"),
                 toggle("LIVE_DANMAKU_BUTTON_FIX", "修复弹幕按钮错位", "退出全屏后，让直播播放器的弹幕按钮紧挨全屏按钮"),
                 toggle(LiveComponent.ENABLED, "直播间组件隐藏", "关闭后恢复显示，保留已选组件"),
                 text(LiveComponent.ITEMS, "选择隐藏组件", "", "勾选要隐藏的直播间组件")),

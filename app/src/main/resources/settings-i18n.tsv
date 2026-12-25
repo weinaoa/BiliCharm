@@ -826,6 +826,9 @@ B站	B站	Bilibili
 直播间布局	直播間版面	Live room layout
 直播间组件隐藏	直播間元件隱藏	Hide live room components
 修复弹幕按钮错位	修復彈幕按鈕錯位	Fix misplaced danmaku button
+全屏按钮随弹幕按钮显隐	全螢幕按鈕隨彈幕按鈕顯示或隱藏	Show and hide the fullscreen button with the danmaku button
+点击直播画面时两个按钮一起显示或隐藏，控制栏自动收起时也一起隐藏	點擊直播畫面時兩個按鈕一起顯示或隱藏，控制列自動收起時也一起隱藏	Tap the stream to show or hide both buttons. Both disappear when the controls hide automatically.
+点击直播画面收起控制栏	點擊直播畫面收起控制列	Tap the stream to hide the controls
 退出全屏后，让直播播放器的弹幕按钮紧挨全屏按钮	退出全螢幕後，讓直播播放器的彈幕按鈕緊挨全螢幕按鈕	Keep the live player's danmaku button next to the fullscreen button after leaving fullscreen
 退出直播全屏后，出现错位时自动修复	退出直播全螢幕後，出現錯位時自動修復	Corrects the button position if it shifts after leaving fullscreen
 关闭后恢复显示，保留已选组件	關閉後恢復顯示，保留已選元件	Turn off to show components again and keep your selection

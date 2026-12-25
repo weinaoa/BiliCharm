@@ -82,6 +82,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     LEVELS("LIVE_TABLET_LEVELS", FeatureAdapter.LEVELS),
     CHAT(LiveComponent.CHAT_TOGGLE, FeatureAdapter.CHAT),
     DANMAKU_BUTTON("LIVE_DANMAKU_BUTTON_FIX", FeatureAdapter.DANMAKU_BUTTON),
+    FULLSCREEN_BUTTON("LIVE_FULLSCREEN_BUTTON_SYNC", FeatureAdapter.DANMAKU_BUTTON),
     HIDE_FANS(LiveComponent.FANS, FeatureAdapter.COMPONENTS),
     HIDE_VOYAGE(LiveComponent.VOYAGE, FeatureAdapter.COMPONENTS),
     HIDE_AUDIENCE(LiveComponent.AUDIENCE, FeatureAdapter.COMPONENTS),
@@ -175,6 +176,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
                     STORY, LOCK -> add("长按上滑锁定，下滑恢复")
                     LIVE_GESTURE, VIDEO_GESTURE -> add("在画面中部滑动切换全屏")
                     DANMAKU_BUTTON -> add("退出直播全屏后，出现错位时自动修复")
+                    FULLSCREEN_BUTTON -> add("点击直播画面收起控制栏")
                     TIME, FILTER -> add("进入评论区后刷新检测")
                     DIRECT, CHAT, LEVELS -> add("请在平板直播间测试")
                     else -> Unit

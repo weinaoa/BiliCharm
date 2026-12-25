@@ -10,17 +10,19 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.children
+import androidx.core.view.isInvisible
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import java.util.WeakHashMap
 
-/** A landscape inset sometimes survives on ll_bottom after the resident layer has reset. */
+/** The portrait player puts fullscreen on a resident layer and danmaku on its transient controls. */
 internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookActivityLifecycle() {
     private val rooms = mutableMapOf<Activity, Room>()
 
     override fun onActivityResumed(activity: Activity) {
-        if (activity.javaClass.name != "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" ||
-            !FeatureProbe.DANMAKU_BUTTON.enabled(settings())) return
+        if (activity.javaClass.name != "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3") return
+        val config = settings()
+        if (!FeatureProbe.DANMAKU_BUTTON.enabled(config) && !FeatureProbe.FULLSCREEN_BUTTON.enabled(config)) return
         val root = activity.findViewById<View>(android.R.id.content) ?: return
         rooms.getOrPut(activity) { Room(root) }
     }
@@ -31,6 +33,8 @@ internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookA
     private inner class Room(val root: View) : ViewTreeObserver.OnGlobalLayoutListener {
         private val observer = root.viewTreeObserver
         private val shifted = WeakHashMap<View, Float>()
+        private val hidden = mutableSetOf<View>()
+        private val hideThisPass = mutableSetOf<View>()
         private fun id(name: String) = root.resources.externalIdentifier(name, "id", root.context.packageName)
         private val pagerId = id("rv_room_list")
         private val parentId = id("player_controller_parent")
@@ -53,34 +57,40 @@ internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookA
 
         override fun onGlobalLayout() {
             try {
-                if (!FeatureProbe.DANMAKU_BUTTON.enabled(settings()) ||
+                val config = settings()
+                val align = FeatureProbe.DANMAKU_BUTTON.enabled(config)
+                val follow = FeatureProbe.FULLSCREEN_BUTTON.enabled(config)
+                if ((!align && !follow) ||
                     root.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
                     restore()
                     return
                 }
-                val pager = root.findViewById<ViewGroup>(pagerId) ?: return
-                val list = pager.children.filterIsInstance<ViewGroup>().singleOrNull() ?: return
-                for (page in list.children) {
-                    val player = page.findViewById<ViewGroup>(parentId) ?: continue
-                    if (player.isShown && player.width > 0) inspect(player)
+                if (!align) restoreOffsets()
+                val pager = root.findViewById<ViewGroup>(pagerId)
+                val list = pager?.children?.filterIsInstance<ViewGroup>()?.singleOrNull()
+                hideThisPass.clear()
+                if (list != null) {
+                    for (page in list.children) {
+                        val player = page.findViewById<ViewGroup>(parentId) ?: continue
+                        if (player.isShown && player.width > 0) inspect(player, align, follow)
+                    }
                 }
+                syncVisibility()
             } catch (e: Exception) {
                 close()
                 unsupported(e.javaClass.simpleName)
             }
         }
 
-        private fun inspect(player: ViewGroup) {
+        private fun inspect(player: ViewGroup, align: Boolean, follow: Boolean) {
             val controls = player.children.singleOrNull { it.id == controllerId } ?: return
             val bottom = controls.findViewById<View>(bottomId) as? LinearLayout ?: return
             val row = bottom.children.singleOrNull { it.id == rowId } as? LinearLayout ?: return
-            if (!row.isShown || row.childCount < 2 || row.findViewById<View>(inputId) != null) return
+            if (row.childCount < 2 || row.findViewById<View>(inputId) != null) return
             val button = row.getChildAt(row.childCount - 2)
             val gap = bottom.width - row.width
-            if (gap <= 0) {
-                restore(button)
-                return
-            }
+            if (gap <= 0) restore(button)
+            if (!follow && (gap <= 0 || !row.isShown)) return
 
             // The last slot is empty to make room for the separate fullscreen button.
             // Both clickable frames get new generated IDs on each rotation.
@@ -88,21 +98,23 @@ internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookA
             val fixed = resident.findViewById<View>(fixedId) as? LinearLayout ?: return
             if (!fixed.isShown || bottom.width != player.width || fixed.width != player.width ||
                 bottom.left != 0 || fixed.left != 0 || row.left != 0 || bottom.top + row.top != fixed.top) return
-            val full = fixed.children.singleOrNull { it.isVisible } ?: return
+            val full = fixed.children.singleOrNull { it.isVisible || (it.isInvisible && it in hidden) } ?: return
             val slot = row.getChildAt(row.childCount - 1)
             if (slot !is LinearLayout || slot.isNotEmpty() || slot.isClickable || !slot.isVisible ||
-                !imageButton(full) || !imageButton(button)) {
+                !imageButton(full) || !imageButton(button) || !button.isVisible) {
                 unsupported("unexpected portrait controls")
                 return
             }
 
-            // Layout bounds exclude translation. Never accumulate offsets or overwrite a host animation.
-            if (button.translationX != (shifted[button] ?: 0f)) return
             if (slot.right != row.width || slot.left != button.right || full.right != fixed.width ||
-                !LiveButtonLayout.matches(gap, full.left - button.right, button.width, slot.width, full.width)) {
+                !LiveButtonLayout.paired(gap, full.left - button.right, button.width, slot.width, full.width)) {
                 restore(button)
                 return
             }
+            if (follow && !button.isShown) hideThisPass.add(full)
+            if (!align || gap <= 0 || !button.isShown) return
+            // Layout bounds exclude translation. Never accumulate offsets or overwrite a host animation.
+            if (button.translationX != (shifted[button] ?: 0f)) return
             if (button.translationX != gap.toFloat()) {
                 shifted[button] = gap.toFloat()
                 button.translationX = gap.toFloat()
@@ -111,15 +123,37 @@ internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookA
         }
 
         private fun imageButton(view: View) = view is FrameLayout && view.isClickable &&
-            view.isVisible && view.childCount == 1 && view.getChildAt(0) is ImageView
+            view.childCount == 1 && view.getChildAt(0) is ImageView
+
+        private fun syncVisibility() {
+            // INVISIBLE keeps the slot measured but removes its touch target. Release recycled
+            // buttons and never undo a GONE state set by the host during rotation.
+            hidden.removeAll { view ->
+                if (view in hideThisPass) return@removeAll false
+                if (view.isInvisible) view.isVisible = true
+                true
+            }
+            for (view in hideThisPass) {
+                if (!view.isVisible) continue
+                hidden.add(view)
+                view.isInvisible = true
+                FeatureProbe.FULLSCREEN_BUTTON.applied()
+            }
+        }
 
         private fun restore(button: View) {
             val offset = shifted.remove(button) ?: return
             if (button.translationX == offset) button.translationX = 0f
         }
 
-        private fun restore() {
+        private fun restoreOffsets() {
             if (shifted.isNotEmpty()) shifted.keys.toList().forEach(::restore)
+        }
+
+        private fun restore() {
+            restoreOffsets()
+            hideThisPass.clear()
+            syncVisibility()
         }
 
         private fun unsupported(reason: String) {
@@ -136,6 +170,6 @@ internal class LiveDanmakuButtonHook(private val settings: () -> Config) : HookA
 
 internal object LiveButtonLayout {
     // The button must stay inside its row for hit testing and clipping.
-    fun matches(shortfall: Int, gap: Int, button: Int, slot: Int, fullscreen: Int): Boolean =
-        gap in 1..button && shortfall == gap && button == slot && button == fullscreen
+    fun paired(shortfall: Int, gap: Int, button: Int, slot: Int, fullscreen: Int): Boolean =
+        button > 0 && gap in 0..button && shortfall == gap && button == slot && button == fullscreen
 }

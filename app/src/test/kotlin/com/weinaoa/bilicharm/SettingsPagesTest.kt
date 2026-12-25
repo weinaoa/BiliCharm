@@ -14,13 +14,24 @@ object SettingsPagesTest {
         val items = LiveComponent.ITEMS
         check("直播间组件隐藏" !in pages)
         val fix = "LIVE_DANMAKU_BUTTON_FIX"
-        check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(fix, masterKey, items))
+        val sync = "LIVE_FULLSCREEN_BUTTON_SYNC"
+        check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(sync, fix, masterKey, items))
+        check(!Config().b(sync))
+        check(SettingsSearch.find("隐藏全屏按钮").any { it.field.key == sync && it.page == "直播" })
         check(!Config().b(fix))
         check(SettingsSearch.find("弹幕按钮错位").any { it.field.key == fix && it.page == "直播" })
         val legacyLive = SettingsStore.decode("""{"LIVE_DISABLE_MORE_DRAWER":true}""", Config()).config
         check(!legacyLive.b(fix) && legacyLive.b("LIVE_DISABLE_MORE_DRAWER"))
         val fixed = SettingsStore.decode(SettingsStore.encode(legacyLive.with(fix, true)), Config()).config
         check(FeatureProbe.DANMAKU_BUTTON.enabled(fixed) && !fixed.b(masterKey))
+        check(!FeatureProbe.FULLSCREEN_BUTTON.enabled(fixed))
+        for (align in listOf(false, true)) for (follow in listOf(false, true)) {
+            val live = legacyLive.with(fix, align).with(sync, follow)
+            val saved = SettingsStore.decode(SettingsStore.encode(live), Config()).config
+            check(FeatureProbe.FULLSCREEN_BUTTON.enabled(saved) == follow)
+            check(FeatureProbe.DANMAKU_BUTTON.enabled(saved) == align)
+            check(!saved.b(masterKey) && saved.b("LIVE_DISABLE_MORE_DRAWER"))
+        }
         check(SettingsSearch.choices(items) == LiveComponent.entries.map { it.label })
         check(Config.FIELDS.none { it.key == "LIVE_HIDE_GAME_CARD" })
         for (query in listOf("游戏推广卡片", "全部右侧推广", "领电池", "右侧推广卡片")) {
