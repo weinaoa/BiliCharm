@@ -122,6 +122,7 @@ internal object SettingsPages {
             section("直播交互",
                 toggle("LIVE_DISABLE_VERTICAL_SWIPE", "禁止上下滑切换直播间", "关闭滑动切房，保留弹幕列表滚动"),
                 toggle("LIVE_DISABLE_MORE_DRAWER", "禁止左滑打开更多直播", "禁止左滑入口，仍可点击打开更多直播"),
+                toggle("LIVE_FULLSCREEN_PINCH", "直播全屏双指缩放", "双指缩放直播画面，松手后保持大小。轻点画面，选择「还原屏幕」恢复原大小和位置"),
                 toggle("LIVE_TABLET_DIRECT_FULLSCREEN", "平板直播直接全屏", "进入全屏时自动收起右侧弹幕区，仍可手动展开"),
                 toggle("LIVE_TABLET_LEVELS", "播放器亮度和音量调节", "在直播画面左侧上下滑调节亮度，右侧上下滑调节音量")),
             section("直播间布局",

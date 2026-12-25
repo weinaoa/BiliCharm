@@ -18,6 +18,19 @@ object SettingsPagesTest {
         check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(sync, fix, masterKey, items))
         check(!Config().b(sync))
         check(SettingsSearch.find("隐藏全屏按钮").any { it.field.key == sync && it.page == "直播" })
+        check(SettingsSearch.find("隐藏全屏按钮").any { it.field.key == items && it.page == "直播" })
+        val previous = SettingsStore.decode("""{"$masterKey":true,"$items":"FANS","$sync":true}""", Config()).config
+        check(!LiveComponent.FULLSCREEN.hidden(previous) && FeatureProbe.FULLSCREEN_BUTTON.enabled(previous))
+        for (follow in listOf(false, true)) {
+            val chosen = previous.with(sync, follow).with(items, "FANS,FULLSCREEN")
+            val restored = SettingsStore.decode(SettingsStore.encode(chosen), Config()).config
+            check(restored.b(sync) == follow && LiveComponent.FANS.hidden(restored))
+            check(FeatureProbe.HIDE_FULLSCREEN.enabled(restored) && !FeatureProbe.FULLSCREEN_BUTTON.enabled(restored))
+            for (released in listOf(restored.with(masterKey, false), restored.with(items, "FANS"))) {
+                check(!FeatureProbe.HIDE_FULLSCREEN.enabled(released))
+                check(FeatureProbe.FULLSCREEN_BUTTON.enabled(released) == follow)
+            }
+        }
         check(!Config().b(fix))
         check(SettingsSearch.find("弹幕按钮错位").any { it.field.key == fix && it.page == "直播" })
         val legacyLive = SettingsStore.decode("""{"LIVE_DISABLE_MORE_DRAWER":true}""", Config()).config

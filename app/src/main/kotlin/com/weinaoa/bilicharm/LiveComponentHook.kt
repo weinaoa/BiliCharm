@@ -17,7 +17,7 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
         if (activity.javaClass.name != "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3") return
         val config = settings()
         if (!config.b(LiveComponent.ENABLED) || config.liveComponents.none {
-                it != JOIN && it != LIKE && it != CHAT_TOGGLE && it != MEDAL && it != GUARD_STICKER
+                it != JOIN && it != LIKE && it != CHAT_TOGGLE && it != MEDAL && it != GUARD_STICKER && it != FULLSCREEN
             }) return
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         rooms.getOrPut(activity) { Room(content) }.refresh()

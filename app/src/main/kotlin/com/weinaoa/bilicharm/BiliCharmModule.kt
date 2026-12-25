@@ -151,6 +151,9 @@ class BiliCharmModule : XposedModule() {
     }
 
     private fun installApplication(application: Application, context: Context, dex: HostDex, earlyHome: HomeGlassHook?) {
+        // A room deep link can initialize its scale limits before the first full dex scan finishes.
+        val earlyPinch = FeatureProbe.LIVE_PINCH.enabled(options.config)
+        if (earlyPinch) installLivePinch(dex)
         try {
             FeatureAdapter.GUARD_STICKER.install { LiveGuardSticker.install(dex) { options.config } }
         } catch (error: Throwable) {
@@ -304,11 +307,17 @@ class BiliCharmModule : XposedModule() {
             .onFailure { log("LIVE_DIRECT_FULLSCREEN_UNSUPPORTED: $it") }
         runCatching { FeatureAdapter.LEVELS.install { LivePlayerLevelHook.install(dex) { options.config } } }
             .onFailure { log("LIVE_PLAYER_LEVEL_UNSUPPORTED: $it") }
+        if (!earlyPinch) installLivePinch(dex)
         try {
             FeatureAdapter.LIVE_GESTURE.install { LiveFullscreenGestureHook(java.util.function.Supplier { options.config }).install(dex) }
         } catch (e: Throwable) {
             log("LIVE_GESTURE_UNSUPPORTED: $e")
         }
+    }
+
+    private fun installLivePinch(dex: HostDex) {
+        runCatching { FeatureAdapter.LIVE_PINCH.install { LivePinchHook.install(dex) { options.config } } }
+            .onFailure { log("LIVE_PINCH_UNSUPPORTED: $it") }
     }
 
     private fun reportRuntime(context: Context) {

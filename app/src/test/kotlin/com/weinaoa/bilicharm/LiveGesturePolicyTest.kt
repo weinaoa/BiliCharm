@@ -8,6 +8,11 @@ object LiveGesturePolicyTest {
             checks++
             kotlin.check(value)
         }
+        check(LiveGesturePolicy.pinchReset("LANDSCAPE", true, true) == true)
+        check(LiveGesturePolicy.pinchReset("LANDSCAPE", false, true) == false)
+        check(LiveGesturePolicy.pinchReset("LANDSCAPE", true, false) == false)
+        for (mode in listOf("PLAYER_CARD", "VERTICAL_FULLSCREEN", "HD_HALF_LAND", null))
+            check(LiveGesturePolicy.pinchReset(mode, true, true) == null)
         for (kind in 5..6) {
             check(LiveGesturePolicy.restoreTabletLevel(kind, 854, true, "HD_HALF_LAND"))
             check(LiveGesturePolicy.restoreTabletLevel(kind, 854, true, "LANDSCAPE"))

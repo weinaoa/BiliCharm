@@ -101,6 +101,8 @@
 直播后台播放使用系统媒体卡片，支持暂停和恢复	直播後臺播放使用系統媒體卡片，支援暫停和恢復	Use a system media card for background live playback, with pause and resume
 平板直播直接全屏	平板直播直接全螢幕	Go straight to fullscreen on tablets
 进入全屏时自动收起右侧弹幕区，仍可手动展开	進入全螢幕時自動收合右側彈幕區，仍可手動展開	Collapse live chat when entering fullscreen. You can still reopen it manually.
+直播全屏双指缩放	直播全螢幕雙指縮放	Pinch to zoom in fullscreen live streams
+双指缩放直播画面，松手后保持大小。轻点画面，选择「还原屏幕」恢复原大小和位置	雙指縮放直播畫面，放開後保持大小。輕點畫面，選擇「還原螢幕」恢復原始大小和位置	Pinch to resize the live stream and keep the new size. Tap the picture and choose “Reset screen” to restore its size and position
 播放器亮度和音量调节	播放器亮度與音量調整	Player brightness and volume controls
 在直播画面左侧上下滑调节亮度，右侧上下滑调节音量	在直播畫面左側上下滑調整亮度，右側上下滑調整音量	Swipe up or down on the left of the live video for brightness or on the right for volume
 平板弹幕区箭头	平板彈幕區箭頭	Tablet chat arrow
@@ -835,6 +837,9 @@ B站	B站	Bilibili
 选择隐藏组件	選擇隱藏元件	Choose components to hide
 勾选要隐藏的直播间组件	勾選要隱藏的直播間元件	Select the live room components to hide
 直播间顶部	直播間頂部	Live room header
+直播播放器	直播播放器	Live player
+全屏按钮	全螢幕按鈕	Fullscreen button
+始终隐藏右下角的图标，仍可点击原位置全屏。优先于随弹幕显隐设置	一律隱藏右下角的圖示，仍可點擊原位置進入全螢幕。優先於跟隨彈幕按鈕的顯示設定	Always hide the bottom-right icon. Tap its usual spot to enter fullscreen. This overrides syncing with the danmaku button.
 更多帮玩入口	更多幫玩入口	More game companions
 隐藏更多帮玩或更多陪玩入口	隱藏更多幫玩或更多陪玩入口	Hide the shortcut to more game companions
 直播聊天区	直播聊天區	Live chat

@@ -8,6 +8,13 @@ object SettingsSearchTest {
         check(SettingsSearch.find("渐变保护").any { it.field.key == "STATUS_BAR_PROTECTION" })
         check(SettingsSearch.find("跳过窗口全屏").any { it.field.key == "LIVE_TABLET_DIRECT_FULLSCREEN" && it.page == "直播" })
         check(!Config().b("LIVE_TABLET_LEVELS"))
+        val pinch = FeatureProbe.LIVE_PINCH
+        val legacy = Config(mutableMapOf("FULLSCREEN_GESTURE" to true))
+        check(!pinch.enabled(Config()) && !pinch.enabled(legacy))
+        check(pinch.enabled(legacy.with(pinch.key, true)))
+        check(!FeatureProbe.LIVE_GESTURE.enabled(Config().with(pinch.key, true)))
+        for (query in listOf("双指缩放", "恢复屏幕", "还原屏幕"))
+            check(SettingsSearch.find(query).any { it.field.key == pinch.key && it.page == "直播" })
         for (query in listOf("播放器亮度和音量调节", "手机竖屏", "平板亮度和音量手势"))
             check(SettingsSearch.find(query).any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })
         check(SettingsSearch.find("右侧音量").any { it.field.key == "LIVE_TABLET_LEVELS" && it.page == "直播" })

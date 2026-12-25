@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** One set of installation evidence per adapter. Shared adapters do not share execution results. */
 internal enum class FeatureAdapter {
     HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
-    MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE,
+    MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE, LIVE_PINCH,
     DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
 
     val located = AtomicInteger()
@@ -76,6 +76,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     TIP("PLAYER_SPEED_TIP", FeatureAdapter.TIP),
     VIDEO_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.VIDEO_GESTURE, "视频"),
     LIVE_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.LIVE_GESTURE, "直播"),
+    LIVE_PINCH("LIVE_FULLSCREEN_PINCH", FeatureAdapter.LIVE_PINCH),
     SWIPE("LIVE_DISABLE_VERTICAL_SWIPE", FeatureAdapter.LIVE_GESTURE),
     DRAWER("LIVE_DISABLE_MORE_DRAWER", FeatureAdapter.DRAWER),
     DIRECT("LIVE_TABLET_DIRECT_FULLSCREEN", FeatureAdapter.DIRECT),
@@ -83,6 +84,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     CHAT(LiveComponent.CHAT_TOGGLE, FeatureAdapter.CHAT),
     DANMAKU_BUTTON("LIVE_DANMAKU_BUTTON_FIX", FeatureAdapter.DANMAKU_BUTTON),
     FULLSCREEN_BUTTON("LIVE_FULLSCREEN_BUTTON_SYNC", FeatureAdapter.DANMAKU_BUTTON),
+    HIDE_FULLSCREEN(LiveComponent.FULLSCREEN, FeatureAdapter.DANMAKU_BUTTON),
     HIDE_FANS(LiveComponent.FANS, FeatureAdapter.COMPONENTS),
     HIDE_VOYAGE(LiveComponent.VOYAGE, FeatureAdapter.COMPONENTS),
     HIDE_AUDIENCE(LiveComponent.AUDIENCE, FeatureAdapter.COMPONENTS),
@@ -123,6 +125,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
         MINE -> config.s(key) != "original"
         BACKDROP -> config.s(key) != TopBackground.OFF
         REFRESH -> config.b(key) && config.b(MEDAL.key)
+        FULLSCREEN_BUTTON -> config.b(key) && !LiveComponent.FULLSCREEN.hidden(config)
         else -> component?.hidden(config) ?: config.b(key)
     }
 
@@ -175,6 +178,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
                 when (this@FeatureProbe) {
                     STORY, LOCK -> add("长按上滑锁定，下滑恢复")
                     LIVE_GESTURE, VIDEO_GESTURE -> add("在画面中部滑动切换全屏")
+                    LIVE_PINCH -> add("在全屏直播画面上双指缩放")
                     DANMAKU_BUTTON -> add("退出直播全屏后，出现错位时自动修复")
                     FULLSCREEN_BUTTON -> add("点击直播画面收起控制栏")
                     TIME, FILTER -> add("进入评论区后刷新检测")

@@ -2,6 +2,9 @@
 package com.weinaoa.bilicharm
 
 internal object LiveGesturePolicy {
+    fun pinchReset(mode: String?, controlsShown: Boolean, resized: Boolean): Boolean? =
+        if (mode == "LANDSCAPE") controlsShown && resized else null
+
     fun directFullscreen(config: Config, requested: String?, entering: Boolean) =
         entering && requested == "HD_HALF_LAND" && config.b("LIVE_TABLET_DIRECT_FULLSCREEN")
 
