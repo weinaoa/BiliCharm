@@ -56,6 +56,7 @@ internal object SettingsSearch {
         "IGNORED_UPDATE" to "忽略 更新 版本 update ignore version",
         "FULLSCREEN_GESTURE" to "视频全屏 直播全屏 直播间全屏 上下滑 横屏 竖屏 横屏直播 播放器",
         "LIVE_DISABLE_VERTICAL_SWIPE" to "禁止上下滑切换直播间 禁止切房 关闭切房 禁用切房 滑动切房",
+        "LIVE_DANMAKU_BUTTON_FIX" to "直播弹幕按钮 弹幕开关 弹幕按钮错位 退出全屏 位置偏移 间距",
         "LIVE_MEDIA_NOTIFICATION" to "直播媒体通知 媒体卡片 HyperOS 小米 澎湃 通知栏 后台播放 暂停 恢复",
         "LIVE_TABLET_DIRECT_FULLSCREEN" to "平板直播 直接全屏 跳过窗口全屏 自动收起弹幕区 铺满屏幕",
         "LIVE_TABLET_LEVELS" to "手机竖屏 平板直播 分屏 窗口全屏 平板亮度和音量手势 左侧亮度 右侧音量 滑动调节",

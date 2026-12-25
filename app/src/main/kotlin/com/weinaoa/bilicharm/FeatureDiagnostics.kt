@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal enum class FeatureAdapter {
     HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
     MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE,
-    DRAWER, DIRECT, LEVELS, CHAT, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
+    DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
 
     val located = AtomicInteger()
     val attached = AtomicInteger()
@@ -81,6 +81,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     DIRECT("LIVE_TABLET_DIRECT_FULLSCREEN", FeatureAdapter.DIRECT),
     LEVELS("LIVE_TABLET_LEVELS", FeatureAdapter.LEVELS),
     CHAT(LiveComponent.CHAT_TOGGLE, FeatureAdapter.CHAT),
+    DANMAKU_BUTTON("LIVE_DANMAKU_BUTTON_FIX", FeatureAdapter.DANMAKU_BUTTON),
     HIDE_FANS(LiveComponent.FANS, FeatureAdapter.COMPONENTS),
     HIDE_VOYAGE(LiveComponent.VOYAGE, FeatureAdapter.COMPONENTS),
     HIDE_AUDIENCE(LiveComponent.AUDIENCE, FeatureAdapter.COMPONENTS),
@@ -173,6 +174,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
                 when (this@FeatureProbe) {
                     STORY, LOCK -> add("长按上滑锁定，下滑恢复")
                     LIVE_GESTURE, VIDEO_GESTURE -> add("在画面中部滑动切换全屏")
+                    DANMAKU_BUTTON -> add("退出直播全屏后，出现错位时自动修复")
                     TIME, FILTER -> add("进入评论区后刷新检测")
                     DIRECT, CHAT, LEVELS -> add("请在平板直播间测试")
                     else -> Unit

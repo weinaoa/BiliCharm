@@ -825,6 +825,9 @@ B站	B站	Bilibili
 直播交互 • 组件隐藏 • 粉丝勋章	直播互動 • 元件隱藏 • 粉絲勳章	Interactions • Hidden components • Medals
 直播间布局	直播間版面	Live room layout
 直播间组件隐藏	直播間元件隱藏	Hide live room components
+修复弹幕按钮错位	修復彈幕按鈕錯位	Fix misplaced danmaku button
+退出全屏后，让直播播放器的弹幕按钮紧挨全屏按钮	退出全螢幕後，讓直播播放器的彈幕按鈕緊挨全螢幕按鈕	Keep the live player's danmaku button next to the fullscreen button after leaving fullscreen
+退出直播全屏后，出现错位时自动修复	退出直播全螢幕後，出現錯位時自動修復	Corrects the button position if it shifts after leaving fullscreen
 关闭后恢复显示，保留已选组件	關閉後恢復顯示，保留已選元件	Turn off to show components again and keep your selection
 选择隐藏组件	選擇隱藏元件	Choose components to hide
 勾选要隐藏的直播间组件	勾選要隱藏的直播間元件	Select the live room components to hide

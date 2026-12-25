@@ -101,6 +101,9 @@ class BiliCharmModule : XposedModule() {
 
         // The tablet handle uses host resources only. Observe direct room launches before indexing.
         FeatureAdapter.CHAT.install(observer = true) { application.registerActivityLifecycleCallbacks(LiveChatToggleHook { options.config }) }
+        FeatureAdapter.DANMAKU_BUTTON.install(observer = true) {
+            application.registerActivityLifecycleCallbacks(LiveDanmakuButtonHook { options.config })
+        }
         FeatureAdapter.COMPONENTS.install(observer = true) {
             application.registerActivityLifecycleCallbacks(LiveComponentHook { options.config })
         }

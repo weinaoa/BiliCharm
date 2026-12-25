@@ -23,7 +23,7 @@
 |   Appearance   |                                                               Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                |
 |   "My" Page    |                                                                                 Button / list style customization                                                                                 |
 |     Video      |                                               Custom playback speeds; swipe to lock speed; disable the Story long-press menu; full-screen gestures                                                |
-|  Live Stream   | Hiding of live stream interface components; media notifications (for Xiaomi devices); activation of fan badges; disabling of gesture interactions; and adjustment of player brightness and volume |
+|  Live Stream   | Hide live room components, fix the danmaku button position after leaving fullscreen, enable media notifications on Xiaomi devices, activate fan badges, disable gestures and adjust player brightness and volume |
 |    Danmaku     |                                                                    Danmaku navigation (jumping to specific points) and merging                                                                    |
 |    Comments    |                                                                           Precise timestamp display; comment filtering                                                                            |
 | Other Features |                                                                                       Under development...                                                                                        |
