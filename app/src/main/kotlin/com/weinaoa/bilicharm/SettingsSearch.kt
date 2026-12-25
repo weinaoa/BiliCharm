@@ -15,6 +15,7 @@ internal object SettingsSearch {
         LiveComponent.ENABLED to "直播间净化 隐藏组件 精简直播间",
         LiveComponent.ITEMS to "来了 进场特效 进场动画 游戏手柄 进入直播间 进场提示 大家正在点赞 点赞+1 连赞 领电池 游戏广告 游戏推广卡片 全部右侧推广 更多陪玩 " +
             "全站排名 全站第 颜值人气 分区排名 朋友圈 大航海挂件 隐藏全屏按钮 全屏键 全屏图标 原位置点击 " +
+            "全站播报 全站礼物播报 礼物广播 跨房送礼 全服公告 跑马灯 点击前往TA的房间 " +
             "隐藏平板弹幕区开关 平板直播 右侧箭头 弹幕区按钮 展开 收起 聊天区 侧栏 LIVE_HIDE_CHAT_TOGGLE",
         MinePageStyle.KEY to "我的页面 样式 服务入口 按钮 宫格 网格 列表 哔哩漫游 BiliRoaming",
         "COMMENT_PRECISE_TIME" to "评论时间 精确时间 时间戳 秒 视频评论 动态评论 楼中楼 回复 IP属地",

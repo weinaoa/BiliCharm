@@ -96,6 +96,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     HIDE_PLANET(LiveComponent.PLANET, FeatureAdapter.COMPONENTS),
     HIDE_WISHLIST(LiveComponent.WISHLIST, FeatureAdapter.COMPONENTS),
     HIDE_BANNER(LiveComponent.BANNER, FeatureAdapter.COMPONENTS),
+    HIDE_GIFT_BROADCAST(LiveComponent.GIFT_BROADCAST, FeatureAdapter.COMPONENTS),
     HIDE_GUARD_STICKER(LiveComponent.GUARD_STICKER, FeatureAdapter.GUARD_STICKER),
     HIDE_EFFECT(LiveComponent.EFFECT, FeatureAdapter.COMPONENTS),
     HIDE_JOIN(LiveComponent.JOIN, FeatureAdapter.JOIN),

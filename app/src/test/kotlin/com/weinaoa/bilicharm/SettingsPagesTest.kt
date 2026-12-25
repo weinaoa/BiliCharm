@@ -108,8 +108,15 @@ object SettingsPagesTest {
         check(LiveGuardSticker.filter(stickers(guard))?.contains("\"dynamic_stickers\":[]") == true)
         check(LiveGuardSticker.filter(stickers("$gift,{},null")) == null)
         check(LiveGuardSticker.filter("invalid") == null)
-        for (query in listOf("朋友圈", "全站第", "颜值人气", "大航海贴纸", "心愿单"))
+        for (query in listOf("朋友圈", "全站第", "颜值人气", "大航海贴纸", "心愿单", "全站播报", "跨房送礼", "跑马灯"))
             check(SettingsSearch.find(query).any { it.field.key == items })
+        val broadcast = LiveComponent.GIFT_BROADCAST
+        check(!broadcast.hidden(previous))
+        val banners = previous.with(items, "BANNER,GIFT_BROADCAST")
+        val savedBanners = SettingsStore.decode(SettingsStore.encode(banners), Config()).config
+        check(broadcast.hidden(savedBanners) && LiveComponent.BANNER.hidden(savedBanners))
+        check(!broadcast.hidden(savedBanners.with(masterKey, false)))
+        check(!LiveComponent.EFFECT.hidden(savedBanners) && !LiveComponent.GIFT.hidden(savedBanners))
         val old = Config(mapOf("LIVE_MEDAL" to true, "LIVE_DISABLE_MORE_DRAWER" to true))
         check(!old.b(masterKey) && old.liveComponents.isEmpty())
         for (item in LiveComponent.entries) {

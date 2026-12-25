@@ -6,6 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.core.view.isGone
+import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import com.weinaoa.bilicharm.LiveComponent.*
 import java.util.WeakHashMap
 
@@ -30,6 +32,8 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
         private val ids = mutableMapOf<String, Int>()
         private val hidden = WeakHashMap<View, Int>()
         private val header = LiveHeader()
+        private var broadcast: LiveGiftBroadcast? = null
+        private var broadcastUnsupported = false
         private val observer = root.viewTreeObserver
         private var failed = false
         private var previous: Config? = null
@@ -94,6 +98,8 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
                 if (QUICK_GIFT.hidden(config)) hide(bar.child("fr_speedy_send_gift"), QUICK_GIFT)
                 if (GIFT.hidden(config)) hide(bar.child("send_gift_layout"), GIFT)
             }
+            if (GIFT_BROADCAST.hidden(config) && !broadcastUnsupported)
+                room.child("notice_layout")?.let(::hideGiftBroadcast)
             if (PROMOTION.hidden(config)) hide(room.child("live_operation_banner_container"), PROMOTION)
             if (EFFECT.hidden(config)) {
                 val stream = room.child("live_prop_stream")
@@ -105,6 +111,22 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
             if (AUDIENCE.hidden(config)) hide(room.child("fl_rank"), AUDIENCE)
             header.apply(config, room.child("fl_rank_lynx"), room.child("ll_lynx_top_left_second_line"),
                 room.child("top_operation_right_lynx_container"))
+        }
+
+        private fun hideGiftBroadcast(view: View) {
+            if (!view.isVisible) return
+            try {
+                val matcher = broadcast ?: LiveGiftBroadcast(view.javaClass).also { broadcast = it }
+                if (!matcher.matches(view)) return
+                // The host reuses this view. Keep its animator and end callback running so
+                // the next notice can bind normally, without restoring an expired banner.
+                view.isInvisible = true
+                GIFT_BROADCAST.applied()
+            } catch (error: Exception) {
+                broadcastUnsupported = true
+                FeatureProbe.HIDE_GIFT_BROADCAST.failed("无法识别全站礼物播报")
+                HookRuntime.log("LIVE_GIFT_BROADCAST_UNSUPPORTED: ${error.javaClass.simpleName}")
+            }
         }
 
         private fun restore() {
