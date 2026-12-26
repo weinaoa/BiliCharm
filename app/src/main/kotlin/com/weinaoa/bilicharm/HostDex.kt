@@ -28,7 +28,8 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
     private val index = DexIndex(File(context.cacheDir, "bilicharm-dex-${process.hashCode()}"), identity)
     // An opt-in feature can be enabled after the snapshot was built without its queries.
     fun ready(config: Config) = index.restored && backToTopReady(config) && (process != context.packageName ||
-        ((!config.b("PLAYER_LONG_PRESS_SPEED_LOCK") || index.contains("0:method:story slide lock UI")) &&
+        ((!config.b(RecommendationHistory.KEY) || index.contains("0:method:${RecommendationHook.QUERY}")) &&
+            (!config.b("PLAYER_LONG_PRESS_SPEED_LOCK") || index.contains("0:method:story slide lock UI")) &&
             (!config.b("STORY_DISABLE_LONG_PRESS_MENU") || index.contains("0:method:story menu dispatch"))))
     private fun backToTopReady(config: Config) = Build.VERSION.SDK_INT < 33 || !config.b(BackToTop.KEY) ||
         BackToTop.lazyTypes.all { name ->

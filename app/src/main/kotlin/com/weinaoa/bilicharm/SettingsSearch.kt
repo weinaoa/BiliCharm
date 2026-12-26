@@ -34,6 +34,7 @@ internal object SettingsSearch {
         "HOME_GLASS_ICON_STYLE" to "图标 样式 B站 原图标 HyperModifier Miuix 发布 加号",
         "PLAYER_TRIPLE_SPEED_MENU" to "播放器三倍速 3.0 3倍 视频倍速菜单",
         "PLAYER_LONG_PRESS_SPEED_LOCK" to "长按锁定倍速 上滑锁定 下滑取消 松手恢复1.0 解锁 加速",
+        RecommendationHistory.KEY to "首页推荐 刷新 找回 回看 上一次 历史回溯 下滑 旧视频",
         "STORY_DISABLE_LONG_PRESS_MENU" to "Story 竖屏视频 上半屏 长按设置 长按面板 更多菜单 三个点 锁速",
         "PLAYER_LONG_PRESS_SPEED_VALUE" to "长按倍速 自定义长按倍速 长按播放倍速 临时加速 松手恢复",
         "PLAYER_SPEED_TIP" to "倍速播放中 长按倍速提示 具体倍数",

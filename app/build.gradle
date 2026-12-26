@@ -161,6 +161,7 @@ android.sourceSets.main.kotlin.directories.add(rootProject.file("third_party/miu
 
 def checkClasses = ['com.weinaoa.bilicharm.MainContentSafeAreaTest', 'com.weinaoa.bilicharm.DetailInsetStateTest', 'com.weinaoa.bilicharm.LiveGesturePolicyTest', 'com.weinaoa.bilicharm.HookRuntimeTest', 'com.weinaoa.bilicharm.LiveMedalPlacementTest', 'com.weinaoa.bilicharm.SettingsSearchTest', 'com.weinaoa.bilicharm.NavigationTransitionTest', 'com.weinaoa.bilicharm.FloatingBarMetricsTest', 'com.weinaoa.bilicharm.BottomBarTest', 'com.weinaoa.bilicharm.SoftGlassTest', 'com.weinaoa.bilicharm.MainTabBarScrollTest', 'com.weinaoa.bilicharm.DetailBarScrollTest', 'com.weinaoa.bilicharm.ModernHookTest', 'SettingsDraftTest', 'CoreTest', 'ParityTest', 'GestureTest', 'PageSwipeTest', 'AirborneTest', 'HomeBarTest']
 checkClasses.add('com.weinaoa.bilicharm.FeatureDiagnosticsTest')
+checkClasses.add('com.weinaoa.bilicharm.RecommendationHistoryTest')
 checkClasses.add('com.weinaoa.bilicharm.FloatingActionStyleTest')
 checkClasses.add('com.weinaoa.bilicharm.DetailDockVisibilityTest')
 checkClasses.add('com.weinaoa.bilicharm.BottomSheetInsetStateTest')

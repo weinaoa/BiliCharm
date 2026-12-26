@@ -15,7 +15,7 @@ internal object SettingsPages {
         Category("我的", "我的", "页面样式", "mine", "外观"),
         Category("系统栏", "系统栏", "状态栏沉浸 • 导航栏沉浸", "appearance", "系统"),
         Category("媒体通知", "媒体通知", "系统媒体通知 • 超级岛拖拽分享", "live", "系统"),
-        Category("视频播放", "视频", "倍速 • 视频交互", "playback", "优化"),
+        Category("视频播放", "视频", "首页推荐 • 倍速 • 视频交互", "playback", "优化"),
         Category("直播", "直播", "直播交互 • 组件隐藏 • 粉丝勋章", "live", "优化"),
         Category("弹幕合并", "弹幕", "弹幕合并 • 弹幕时间跳转", "danmaku", "优化"),
         Category("评论区", "评论区", "时间显示 • 评论过滤", "comment", "优化"),
@@ -111,6 +111,8 @@ internal object SettingsPages {
                 toggle(MediaIslandShare.SETTING, "超级岛拖拽分享", "从媒体岛拖出视频或直播间链接；直播需开启系统媒体通知；需HyperOS 4"))
         ),
         "视频播放" to listOf(
+            section("首页推荐",
+                toggle(RecommendationHistory.KEY, "刷新后保留旧推荐", "连续刷新后，往下翻过「刚刚看到这里」即可继续浏览之前的推荐")),
             section("倍速",
                 toggle("PLAYER_TRIPLE_SPEED_MENU", "倍速菜单增加 3.0 倍", "仅在原菜单缺少 3.0 倍时补充，关闭后保留原有档位"),
                 // The speed picker updates this switch together with the selected value.

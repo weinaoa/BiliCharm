@@ -165,6 +165,11 @@ class BiliCharmModule : XposedModule() {
             log("LIVE_PROMOTION_WIDTH_UNSUPPORTED: $error")
         }
         HostHome.resolve(dex)
+        if (HostSettings.isMainProcess() && options.config.b(RecommendationHistory.KEY)) {
+            runCatching {
+                FeatureAdapter.HISTORY.install { RecommendationHook.install(dex) { options.config } }
+            }.onFailure { log("RECOMMENDATION_HISTORY_UNSUPPORTED: $it") }
+        }
         try {
             FeatureAdapter.CUSTOM.install(observer = true) { CustomBottomBarHook { options.config }.install(application) }
         } catch (e: Throwable) {

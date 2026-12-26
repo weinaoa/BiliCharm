@@ -196,6 +196,10 @@
 顶栏底栏	頂欄底欄	Top and bottom bars
 顶栏背景 • 显示模式 • 滑动收起	頂欄背景 • 顯示模式 • 滑動收起	Background • Labels • Scroll to hide
 页面样式	頁面樣式	Page style
+首页推荐 • 倍速 • 视频交互	首頁推薦 • 倍速 • 影片互動	Home feed • Playback speed • Video gestures
+首页推荐	首頁推薦	Home feed
+刷新后保留旧推荐	重新整理後保留舊推薦	Keep previous recommendations
+连续刷新后，往下翻过「刚刚看到这里」即可继续浏览之前的推荐	連續重新整理後，往下捲過「剛剛看到這裡」即可繼續瀏覽之前的推薦	After refreshing several times, scroll past the divider to see earlier recommendations.
 视频播放	影片播放	Video playback
 视频	影片	Video
 倍速 • 视频交互	倍速 • 影片互動	Playback speed • Video interactions
