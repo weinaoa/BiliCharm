@@ -33,7 +33,7 @@
 
 - **Video** · Keep recommendations after refresh, customize playback speed, swipe up to lock speed, fullscreen gestures, disable the Story long-press menu
 - **Live** · Gesture controls, zoom, hide live room components, activate fan badges
-- **Danmaku** · Merging, timestamp jumps
+- **Danmaku** · Merging, timestamp jumps, frame rate
 - **Comments** · Precise timestamps, comment filters
 
 **TIPs**:

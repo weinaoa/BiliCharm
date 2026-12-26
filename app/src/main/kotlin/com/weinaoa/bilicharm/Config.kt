@@ -23,6 +23,18 @@ internal object TopBackground {
     val labels = listOf("关闭", "全部去除", "去除一部分")
 }
 
+internal object DanmakuFps {
+    const val KEY = "DANMAKU_FPS"
+    const val DEFAULT = "default"
+    val options = mapOf(DEFAULT to "默认", "30" to "30", "60" to "60")
+
+    fun target(config: Config): Float? = when (config.s(KEY)) {
+        "30" -> 30f
+        "60" -> 60f
+        else -> null
+    }
+}
+
 /** Shared schema used by the engine, validation, persistence and settings UI. */
 class Config {
     enum class Visibility { NORMAL, ADVANCED, INTERNAL }
@@ -76,6 +88,7 @@ class Config {
         require((m["IGNORED_UPDATE"] as String).length <= 80) { "版本号过长" }
         require(m[TopBackground.KEY] in TopBackground.modes) { "顶栏背景模式无效" }
         require(m[MinePageStyle.KEY] in MinePageStyle.modes) { "我的页面样式无效" }
+        require(m[DanmakuFps.KEY] in DanmakuFps.options.keys) { "弹幕帧率无效" }
         require(m["MARK_STYLE"] in listOf("auto", "x", "multiply", "square", "round", "subscript")) { "标记样式无效" }
         if (m["MARK_STYLE"] == "auto" || ("MARK_STYLE" !in overrides && "DANMU_SUBSCRIPT" in overrides)) {
             m["MARK_STYLE"] = if (overrides["DANMU_SUBSCRIPT"] == false) "x" else "subscript"

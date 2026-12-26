@@ -17,7 +17,7 @@ internal object SettingsPages {
         Category("媒体通知", "媒体通知", "系统媒体通知 • 超级岛拖拽分享", "live", "系统"),
         Category("视频播放", "视频", "首页推荐 • 倍速 • 视频交互", "playback", "优化"),
         Category("直播", "直播", "直播交互 • 组件隐藏 • 粉丝勋章", "live", "优化"),
-        Category("弹幕合并", "弹幕", "弹幕合并 • 弹幕时间跳转", "danmaku", "优化"),
+        Category("弹幕合并", "弹幕", "弹幕合并 • 时间跳转 • 帧率", "danmaku", "优化"),
         Category("评论区", "评论区", "时间显示 • 评论过滤", "comment", "优化"),
         Category("配置备份", "配置备份", "导入 • 导出", "backup", "模块"),
         Category("运行诊断", "运行诊断", "运行状态 • 日志", "diagnostics", "模块"),
@@ -146,6 +146,8 @@ internal object SettingsPages {
                 toggle("LIVE_MEDAL_AUTO_REFRESH", "点赞后刷新直播间", "点赞成功后重进直播间，更新勋章"))
         ),
         "弹幕合并" to listOf(
+            section("弹幕显示",
+                text(DanmakuFps.KEY, "弹幕帧率（实验）", DanmakuFps.DEFAULT, "适用于视频和直播")),
             feature("弹幕合并", "弹幕合并设置", "匹配规则、显示样式与处理统计",
                 toggle("ENABLED", "弹幕合并总开关", "合并重复弹幕")),
             section("弹幕时间跳转",

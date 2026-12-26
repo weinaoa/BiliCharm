@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal enum class FeatureAdapter {
     HOME, HISTORY, DETAIL, SCROLL, TOP, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
     MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE, LIVE_PINCH,
-    DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
+    DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, FPS, TIME, FILTER;
 
     val located = AtomicInteger()
     val attached = AtomicInteger()
@@ -111,6 +111,8 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     REFRESH("LIVE_MEDAL_AUTO_REFRESH", FeatureAdapter.MEDAL),
     MERGE("ENABLED", FeatureAdapter.MERGE),
     SEEK("DANMAKU_AIRBORNE", FeatureAdapter.SEEK),
+    VIDEO_FPS(DanmakuFps.KEY, FeatureAdapter.FPS, "视频"),
+    LIVE_FPS(DanmakuFps.KEY, FeatureAdapter.FPS, "直播"),
     TIME("COMMENT_PRECISE_TIME", FeatureAdapter.TIME),
     FILTER(CommentFilter.ENABLED, FeatureAdapter.FILTER);
 
@@ -125,6 +127,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     }
 
     fun enabled(config: Config) = when (this) {
+        VIDEO_FPS, LIVE_FPS -> DanmakuFps.target(config) != null
         MINE -> config.s(key) != "original"
         BACKDROP -> config.s(key) != TopBackground.OFF
         REFRESH -> config.b(key) && config.b(MEDAL.key)

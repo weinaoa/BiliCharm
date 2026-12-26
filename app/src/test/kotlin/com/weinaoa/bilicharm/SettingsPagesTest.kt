@@ -10,6 +10,20 @@ object SettingsPagesTest {
             check(SettingsPageBottomInsets.resolve(edge, navigation = 0, keyboard = 0) == SettingsPageBottomInsets(0, 0))
         }
         val pages = SettingsPages.allPages()
+        val fpsKey = DanmakuFps.KEY
+        val legacyFps = SettingsStore.decode("""{"ENABLED":true}""", Config()).config
+        check(legacyFps.b("ENABLED") && legacyFps.s(fpsKey) == "default")
+        check(Config().s(fpsKey) == "default" && !FeatureProbe.VIDEO_FPS.enabled(legacyFps))
+        check(SettingsSearch.find("弹幕帧率").any { it.field.key == fpsKey && it.page == "弹幕合并" })
+        check(SettingsSearch.choices(fpsKey) == listOf("默认", "30", "60"))
+        for (mode in DanmakuFps.options.keys) {
+            val config = SettingsStore.decode(SettingsStore.encode(Config().with(fpsKey, mode)), Config()).config
+            check(DanmakuFps.target(config) == mode.toFloatOrNull())
+            check(!config.b("ENABLED") && config.s(fpsKey) == mode)
+            check(FeatureProbe.LIVE_FPS.enabled(config) == (mode != "default"))
+            check(FeatureProbe.VIDEO_FPS.enabled(config) == (mode != "default"))
+        }
+        check(runCatching { Config().with(fpsKey, "90") }.isFailure)
         val masterKey = LiveComponent.ENABLED
         val items = LiveComponent.ITEMS
         check("直播间组件隐藏" !in pages)

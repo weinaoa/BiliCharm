@@ -715,6 +715,7 @@ class InAppSettings {
         var value: String = ((config)!!.values.get(f.key))!!.toString()
         return when (f.key) {
             TopBackground.KEY -> TopBackground.labels[TopBackground.modes.indexOf(value)]
+            DanmakuFps.KEY -> DanmakuFps.options.getValue(value)
             MinePageStyle.KEY -> MinePageStyle.label(value)
             SoftGlassParameters.KEY -> "调节与预览"
             "DANMU_MARK" -> when (value) {
@@ -887,6 +888,10 @@ class InAppSettings {
         }
         if (f.key == "IGNORED_UPDATE") { editIgnoredUpdate(); return }
         if (disabled(f)) return
+        if (f.key == DanmakuFps.KEY) {
+            choices(f, DanmakuFps.options.keys.toTypedArray(), DanmakuFps.options.values.toTypedArray())
+            return
+        }
         if (f.key == CommentFilterOptions.LEVEL) {
             showEditor(SettingsDialogBuilder(context, language).setTitle("最低保留等级")
                 .setSingleChoiceItems((0..6).map { if (it == 0) "不限等级" else "Lv$it 及以上" }.toTypedArray(), config!!.n(f.key)) { d, i -> save(f.key, i); d.dismiss() }

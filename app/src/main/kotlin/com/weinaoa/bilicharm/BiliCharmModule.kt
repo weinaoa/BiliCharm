@@ -165,6 +165,11 @@ class BiliCharmModule : XposedModule() {
             log("LIVE_PROMOTION_WIDTH_UNSUPPORTED: $error")
         }
         HostHome.resolve(dex)
+        if (HostSettings.isMainProcess()) DanmakuFps.target(options.config)?.let { rate ->
+            runCatching {
+                FeatureAdapter.FPS.install { DanmakuFpsHook.install(dex, rate) }
+            }.onFailure { log("DANMAKU_FPS_UNSUPPORTED: $it") }
+        }
         if (HostSettings.isMainProcess() && options.config.b(RecommendationHistory.KEY)) {
             runCatching {
                 FeatureAdapter.HISTORY.install { RecommendationHook.install(dex) { options.config } }

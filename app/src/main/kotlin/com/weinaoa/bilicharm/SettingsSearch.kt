@@ -70,6 +70,7 @@ internal object SettingsSearch {
         "LIVE_MEDAL_COUNT" to "粉丝勋章 粉丝牌 点亮 点赞次数 点赞数量",
         "LIVE_MEDAL_AUTO_REFRESH" to "粉丝勋章 粉丝牌 点亮后刷新",
         "DANMAKU_AIRBORNE" to "空降 时间戳 跳转进度 弹幕跳转",
+        DanmakuFps.KEY to "视频 直播 弹幕刷新率 帧数 FPS",
         "ENABLED" to "弹幕去重 重复弹幕 合并弹幕",
         "MAX_DIST" to "模糊匹配 字符差异 相似弹幕",
         "MAX_COSINE" to "模糊匹配 相似弹幕 相似度",
@@ -83,6 +84,7 @@ internal object SettingsSearch {
     )
 
     fun choices(key: String): List<String> = when (key) {
+        DanmakuFps.KEY -> DanmakuFps.options.values.toList()
         LiveComponent.ITEMS -> LiveComponent.entries.map { it.label }
         TopBackground.KEY -> TopBackground.labels
         MinePageStyle.KEY -> MinePageStyle.labels

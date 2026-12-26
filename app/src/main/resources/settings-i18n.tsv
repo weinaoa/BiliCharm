@@ -207,7 +207,13 @@
 直播交互 • 粉丝勋章	直播互動 • 粉絲勳章	Live interaction • Fan medals
 弹幕合并	彈幕合併	Danmaku merging
 弹幕	彈幕	Danmaku
-弹幕合并 • 弹幕时间跳转	彈幕合併 • 彈幕時間跳轉	Danmaku merging • Timestamp jump
+弹幕合并 • 时间跳转 • 帧率	彈幕合併 • 時間跳轉 • 幀率	Merging • Timestamp jump • Frame rate
+弹幕显示	彈幕顯示	Danmaku display
+弹幕帧率（实验）	彈幕幀率（實驗）	Danmaku frame rate (Experimental)
+默认	預設	Default
+适用于视频和直播	適用於影片和直播	Applies to videos and live streams
+弹幕帧率无效	彈幕幀率無效	Invalid danmaku frame rate
+弹幕帧率设置失败	彈幕幀率設定失敗	Failed to set the danmaku frame rate
 评论区	評論區	Comments
 时间显示 • 评论过滤	時間顯示 • 評論過濾	Timestamps • Comment filtering
 配置备份	配置備份	Configuration backup
