@@ -12,6 +12,7 @@ internal object SettingsSearch {
 
     // Index static UI choices, never saved configuration values or user rules.
     private val keywords = mapOf(
+        BackToTop.KEY to "回顶 返回顶部 滚动到顶部 一键回到顶部 back to top",
         LiveComponent.ENABLED to "直播间净化 隐藏组件 精简直播间",
         LiveComponent.ITEMS to "来了 进场特效 进场动画 游戏手柄 进入直播间 进场提示 大家正在点赞 点赞+1 连赞 领电池 游戏广告 游戏推广卡片 全部右侧推广 更多陪玩 " +
             "全站排名 全站第 颜值人气 分区排名 朋友圈 大航海挂件 隐藏全屏按钮 全屏键 全屏图标 原位置点击 " +

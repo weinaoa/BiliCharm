@@ -32,13 +32,14 @@ internal object SettingsPages {
 
     private fun advanced(field: Config.Field) = field.copy(visibility = Config.Visibility.ADVANCED)
 
-    private fun section(title: String, vararg fields: Config.Field, link: Link? = null) =
-        Section(title, fields.toList(), listOfNotNull(link))
+    private fun section(title: String, vararg fields: Config.Field, links: List<Link> = emptyList()) =
+        Section(title, fields.toList(), links)
 
     private fun feature(title: String, page: String, summary: String, master: Config.Field) =
-        section(title, master, link = Link(page, "${title}具体设置", summary, master.key))
+        section(title, master, links = listOf(Link(page, "${title}具体设置", summary, master.key)))
 
     const val FLOATING_TABS = "主界面底栏高级设置"
+    const val BACK_TO_TOP = "回顶按钮高级设置"
 
     fun floatingTabDisabled(config: Config, key: String): Boolean =
         !config.b("HOME_GLASS_BOTTOM_BAR") || (key == "HOME_GLASS_ITEMS" && !config.b("HOME_GLASS_CUSTOM_ITEMS"))
@@ -56,13 +57,22 @@ internal object SettingsPages {
                 toggle("VIDEO_GLASS_TOP_BAR", "视频详情顶栏", "简介与评论、弹幕控件分为两个悬浮胶囊"),
                 toggle("VIDEO_GLASS_BOTTOM_BAR", "视频评论底栏", "视频评论、回复及 Story 评论"),
                 toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复"),
-                link = Link(FLOATING_TABS, FLOATING_TABS, "图标、入口顺序与独立按钮", "HOME_GLASS_BOTTOM_BAR")),
+                toggle(BackToTop.KEY, "回顶按钮", "向下浏览时显示，点击平滑返回顶部，停止滚动后自动隐藏"),
+                links = listOf(
+                    Link(FLOATING_TABS, FLOATING_TABS, "图标、入口顺序与独立按钮", "HOME_GLASS_BOTTOM_BAR"),
+                    Link(BACK_TO_TOP, BACK_TO_TOP, "调整水平和垂直位置", BackToTop.KEY)
+                )),
             section("外观设置",
                 text("HOME_GLASS_COLOR_MODE", "强调颜色", "pink", "用于悬浮控件的选中状态、独立按钮背景和消息角标"),
                 text("HOME_GLASS_COLOR", "自定义颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色")
                     .copy(visibility = Config.Visibility.INTERNAL),
                 toggle("HOME_FLOATING_GLASS_EFFECTS", "柔光玻璃材质", "需 Android 13+"),
                 text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览"))
+        ),
+        BACK_TO_TOP to listOf(
+            section("按钮位置",
+                number(BackToTop.X, "水平位置", 50, 0, 100, "从左到右"),
+                number(BackToTop.Y, "垂直位置", 0, 0, 100, "从底栏上方向上移动"))
         ),
         FLOATING_TABS to listOf(
             section("图标与入口",
@@ -93,7 +103,7 @@ internal object SettingsPages {
                 toggle("STATUS_BAR_PROTECTION", "状态栏渐变保护", "提高状态栏图标对比度，关闭后透明")),
             section("导航栏",
                 toggle("NAVIGATION_EDGE_TO_EDGE", "沉浸导航栏", "背景延伸至小白条后，按钮保留安全距离"),
-                link = Link("导航栏适配说明", "适配说明", "支持的页面与底部安全距离"))
+                links = listOf(Link("导航栏适配说明", "适配说明", "支持的页面与底部安全距离")))
         ),
         "媒体通知" to listOf(
             section("媒体通知",

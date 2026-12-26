@@ -52,6 +52,40 @@ internal class SettingsWidgets(val context: Context, val dark: Boolean, val lang
 
     fun divider() = View(context).apply { setBackgroundColor(rule) }
 
+    class SliderRow(val view: LinearLayout, val bar: SeekBar, val amount: TextView)
+
+    fun sliderRow(title: String, limit: Int, hint: String? = null, change: SliderRow.(Int) -> Unit): SliderRow {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(16), dp(12), dp(16), dp(4))
+        }
+        val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        line.addView(label(title), LinearLayout.LayoutParams(0, -2, 1f))
+        val amount = label("", 13, accent)
+        line.addView(amount)
+        box.addView(line)
+        if (hint != null) box.addView(label(hint, 13, muted).apply { setPadding(0, dp(4), 0, 0) })
+        val bar = SeekBar(context).apply {
+            contentDescription = SettingsText.text(title, language)
+            max = limit
+            progressTintList = ColorStateList.valueOf(accent)
+            thumbTintList = progressTintList
+            progressBackgroundTintList = ColorStateList.valueOf(rule)
+            (background as? android.graphics.drawable.RippleDrawable)?.setColor(ripple)
+            minimumHeight = dp(48)
+        }
+        val row = SliderRow(box, bar, amount)
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) row.change(progress)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        box.addView(bar, LinearLayout.LayoutParams(-1, dp(48)))
+        return row
+    }
+
     fun switch(label: String, checked: Boolean) = Switch(context).apply {
         contentDescription = SettingsText.text(label, language); isChecked = checked
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())

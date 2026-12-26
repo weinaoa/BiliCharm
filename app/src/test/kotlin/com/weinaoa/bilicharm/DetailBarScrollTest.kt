@@ -15,6 +15,18 @@ class DetailBarScrollTest {
         }
 
         @JvmStatic fun main(args: Array<String>) {
+            val button = BackToTop(96)
+            val feed = Any()
+            val reply = Any()
+            check(!button.moved(feed, 95.5f, false), "ignore small moves")
+            check(button.moved(feed, .5f, false), "threshold includes fractional movement")
+            check(!button.moved(feed, -1f, false), "reversing hides immediately")
+            check(button.moved(feed, 12f, false), "resuming down shows again")
+            check(!button.moved(reply, 1f, false), "new page is independent")
+            check(!button.moved(reply, 101f, true), "at top overrides distance")
+            check(!button.moved(reply, 1f, false), "return to top clears distance")
+            check(BackToTop.position(20, 180, 50) == 100, "center on safe width")
+            check(BackToTop.position(800, 50, 100) == 50, "upper limit clears system bar")
             val fine = DetailBarScroll()
             fine.bind(Any())
             fine.touch(100)

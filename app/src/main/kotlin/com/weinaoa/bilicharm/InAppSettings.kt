@@ -666,7 +666,8 @@ class InAppSettings {
         val current = config!!
         return when (f.key) {
             TopBackground.KEY -> Build.VERSION.SDK_INT < 33 && current.s(f.key) == TopBackground.OFF
-            "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", "HOME_FLOATING_GLASS_EFFECTS" ->
+            BackToTop.X, BackToTop.Y -> Build.VERSION.SDK_INT < 33
+            BackToTop.KEY, "HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR", "VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", "HOME_FLOATING_GLASS_EFFECTS" ->
                 Build.VERSION.SDK_INT < 33 && !current.b(f.key)
             "LIVE_MEDAL_COUNT", "LIVE_MEDAL_AUTO_REFRESH" -> !current.b("LIVE_MEDAL")
             "FULLSCREEN_GESTURE_REVERSE" -> !current.b("FULLSCREEN_GESTURE")
@@ -743,6 +744,7 @@ class InAppSettings {
         else SettingsText.option(value(f), language)
 
     private fun field(f: Config.Field) {
+        if (f.key == BackToTop.X || f.key == BackToTop.Y) return positionSlider(f)
         var box: LinearLayout = rowLayout()
         rowLabels(box, f.label, fieldSummary(f))
         var description: TextView = (((box.getChildAt(0) as LinearLayout)).getChildAt(1) as TextView)
@@ -787,6 +789,29 @@ class InAppSettings {
         }
     }
 
+    private fun positionSlider(f: Config.Field) {
+        val format = java.text.NumberFormat.getPercentInstance(Locale.forLanguageTag(language))
+        val slider = widgets.sliderRow(f.label, f.max, f.help) { value ->
+            if (!bindingUpdates) save(f.key, value)
+        }
+        addRow(slider.view)
+        fieldRows[f.key] = slider.view
+        val reset = if (f.key == BackToTop.Y) widgets.action("恢复默认位置") {
+            val defaults = Config()
+            save(BackToTop.X, defaults.n(BackToTop.X))
+            save(BackToTop.Y, defaults.n(BackToTop.Y))
+        }.also(::addRow) else null
+        bindings[f.key] = Runnable {
+            slider.bar.isEnabled = !disabled(f)
+            slider.view.alpha = if (slider.bar.isEnabled) 1f else .4f
+            slider.bar.progress = config!!.n(f.key)
+            slider.amount.text = format.format(slider.bar.progress / 100.0)
+            reset?.isEnabled = slider.bar.isEnabled
+            reset?.alpha = slider.view.alpha
+        }
+        bindings.getValue(f.key).run()
+    }
+
     private fun refreshBindings() {
         bindingUpdates = true
         try {
@@ -810,14 +835,15 @@ class InAppSettings {
         val entry = row(link.title, link.summary, Runnable { open(link.page) })
         entry.contentDescription = tr(link.title)
         bindings["page_${link.page}"] = Runnable {
-            val blocked = link.enabledBy?.let { !config!!.b(it) } == true ||
-                (link.page == SettingsPages.FLOATING_TABS && Build.VERSION.SDK_INT < 33)
+            val unsupported = section == "悬浮控件" && Build.VERSION.SDK_INT < 33
+            val blocked = unsupported || link.enabledBy?.let { !config!!.b(it) } == true
             entry.isEnabled = !blocked
             entry.alpha = if (blocked) .4f else 1f
             ((entry.getChildAt(0) as LinearLayout).getChildAt(1) as TextView).text =
                 tr(when {
                     !blocked -> link.summary
-                    link.page == SettingsPages.FLOATING_TABS && Build.VERSION.SDK_INT < 33 -> "需要 Android 13 或更高版本"
+                    unsupported -> "需要 Android 13 或更高版本"
+                    link.page == SettingsPages.BACK_TO_TOP -> "开启回顶按钮后可设置"
                     link.page == SettingsPages.FLOATING_TABS -> "开启主界面底栏后可设置"
                     else -> "开启$feature 后可设置"
                 })

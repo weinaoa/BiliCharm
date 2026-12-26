@@ -155,9 +155,9 @@ object SettingsPagesTest {
         val options = listOf("HOME_GLASS_ICON_STYLE", "HOME_GLASS_CUSTOM_ITEMS", "HOME_GLASS_ITEMS", "HOME_GLASS_ACTION")
         check(SettingsPages.groups("悬浮控件").first().keys ==
             listOf("HOME_GLASS_TOP_BAR", "HOME_GLASS_BOTTOM_BAR") +
-            listOf("VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR"))
+            listOf("VIDEO_GLASS_TOP_BAR", "VIDEO_GLASS_BOTTOM_BAR", "DYNAMIC_GLASS_BOTTOM_BAR", BackToTop.KEY))
         val advancedPage = "主界面底栏高级设置"
-        val link = SettingsPages.groups("悬浮控件").first().links.single()
+        val (link, topLink) = SettingsPages.groups("悬浮控件").first().links
         check(link.page == advancedPage && link.title == advancedPage && link.enabledBy == "HOME_GLASS_BOTTOM_BAR")
         check(SettingsPages.requiredMaster(advancedPage) == link.enabledBy)
         check(SettingsPages.groups(advancedPage).flatMap { it.keys } == options)
@@ -174,13 +174,27 @@ object SettingsPagesTest {
             check(BottomBarPolicy.showLabels(config))
             check(!BottomBarPolicy.showLabels(config.with("HOME_GLASS_DISPLAY", "icons")))
         }
-        check(SettingsPages.links("悬浮控件") == listOf(link))
+        check(SettingsPages.links("悬浮控件") == listOf(link, topLink))
         check(upgraded.s("HOME_GLASS_DISPLAY") == "both")
         check(upgraded.with("HOME_GLASS_DISPLAY", "icons").s("HOME_GLASS_DISPLAY") == "icons")
         check(runCatching { upgraded.with("HOME_GLASS_DISPLAY", "invalid") }.isFailure)
         check("search" in BottomBarPolicy.actionKeys() && "search" !in BottomBarPolicy.KEYS)
         val floating = SettingsPages.groups("悬浮控件")
         check(floating.map { it.title } == listOf("悬浮控件", "外观设置"))
+        check(floating.first().visibleFields.last().label == "回顶按钮")
+        check(topLink.title == "回顶按钮高级设置" && topLink.page == topLink.title && topLink.enabledBy == BackToTop.KEY)
+        check(SettingsPages.path(topLink.page) == "外观 › 悬浮控件 › 回顶按钮高级设置")
+        check(SettingsPages.requiredMaster(topLink.page) == BackToTop.KEY)
+        check(SettingsPages.groups(topLink.page).single().keys == listOf(BackToTop.X, BackToTop.Y))
+        check(SettingsSearch.find("水平位置").first().page == topLink.page)
+        check(SettingsSearch.find("垂直位置").first().page == topLink.page)
+        check(!upgraded.b(BackToTop.KEY) && !Config().b(BackToTop.KEY))
+        check(upgraded.n(BackToTop.X) == 50 && upgraded.n(BackToTop.Y) == 0)
+        val top = Config().with(BackToTop.KEY, true).with(BackToTop.X, 0).with(BackToTop.Y, 100)
+        check(!top.b("HOME_GLASS_BOTTOM_BAR") && SettingsStore.decode(SettingsStore.encode(top), Config()).config.values == top.values)
+        check(SettingsSearch.find("返回顶部").any { it.field.key == BackToTop.KEY })
+        check(runCatching { top.with(BackToTop.X, 101) }.isFailure)
+        check(runCatching { top.with(BackToTop.Y, -1) }.isFailure)
         check(floating[1].visibleFields.first().label == "强调颜色")
         check(floating[1].keys == listOf("HOME_GLASS_COLOR_MODE",
             "HOME_FLOATING_GLASS_EFFECTS", SoftGlassParameters.KEY))

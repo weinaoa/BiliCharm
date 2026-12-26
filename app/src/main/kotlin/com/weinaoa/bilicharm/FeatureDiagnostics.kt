@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** One set of installation evidence per adapter. Shared adapters do not share execution results. */
 internal enum class FeatureAdapter {
-    HOME, DETAIL, SCROLL, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
+    HOME, DETAIL, SCROLL, TOP, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
     MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE, LIVE_PINCH,
     DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, TIME, FILTER;
 
@@ -60,6 +60,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     VIDEO_TOP("VIDEO_GLASS_TOP_BAR", FeatureAdapter.DETAIL),
     VIDEO_BOTTOM("VIDEO_GLASS_BOTTOM_BAR", FeatureAdapter.DETAIL),
     DYNAMIC("DYNAMIC_GLASS_BOTTOM_BAR", FeatureAdapter.DETAIL),
+    TOP(BackToTop.KEY, FeatureAdapter.TOP),
     BACKDROP(TopBackground.KEY, FeatureAdapter.HOME),
     SCROLL("HOME_HIDE_BOTTOM_BAR", FeatureAdapter.SCROLL),
     CUSTOM("HOME_CUSTOM_BOTTOM_BAR", FeatureAdapter.CUSTOM),

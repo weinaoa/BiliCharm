@@ -128,34 +128,15 @@ internal class SoftGlassSettingsPage(private val context: Context, initial: Soft
         ui.addCardRow(group!!, row)
     }
     private fun slider(title: String, min: Float, max: Float, value: Float, unit: String = "", change: (Float) -> Unit) {
-        val box = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4))
-        }
-        val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        line.addView(ui.label(title), LinearLayout.LayoutParams(0, -2, 1f))
         fun format(number: Float) = String.format(Locale.ROOT, if (max > 10f) "%.0f%s" else "%.2f%s", number, unit)
-        val amount = ui.label(format(value), 13, ui.accent)
-        line.addView(amount); box.addView(line)
-        val slider = SeekBar(context).apply {
-            contentDescription = SettingsText.text(title, language)
-            this.max = 1000
-            progress = ((value - min) / (max - min) * 1000).roundToInt().coerceIn(0, 1000)
-            progressTintList = android.content.res.ColorStateList.valueOf(ui.accent)
-            thumbTintList = android.content.res.ColorStateList.valueOf(ui.accent)
-            minimumHeight = ui.dp(48)
+        val row = ui.sliderRow(title, 1000) { progress ->
+            val next = min + (max - min) * progress / 1000f
+            amount.text = format(next)
+            change(next)
         }
-        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                val next = min + (max - min) * progress / 1000f
-                amount.text = format(next); change(next)
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {}
-        })
-        box.addView(slider, LinearLayout.LayoutParams(-1, ui.dp(48)))
-        ui.addCardRow(group!!, box)
+        row.amount.text = format(value)
+        row.bar.progress = ((value - min) / (max - min) * 1000).roundToInt().coerceIn(0, 1000)
+        ui.addCardRow(group!!, row.view)
     }
     private fun fine(title: String, min: Float, max: Float, value: Float, unit: String = "",
         update: (AdvancedMaterialFineTuning, Float) -> AdvancedMaterialFineTuning) =
