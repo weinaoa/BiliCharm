@@ -8,6 +8,7 @@ import android.app.Activity
 import android.graphics.Rect
 import android.view.*
 import android.widget.FrameLayout
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -35,7 +36,6 @@ import com.weinaoa.bilicharm.hypermodifier.ui.material.glass.SoftGlassFloatingAc
 import com.weinaoa.bilicharm.hypermodifier.ui.navigation.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 @androidx.annotation.RequiresApi(33)
@@ -128,7 +128,9 @@ internal class HyperHomeOverlay(private val activity: Activity) {
         }
         val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
         val selected=current.items.firstOrNull { it.selected }?.key.orEmpty()
-        val accent = Color(FloatingBarColors.selected(activity, current.config))
+        val palette = FloatingBarColors.accent(activity, current.config, current.dark)
+        val accent = Color(palette.primary)
+        val onAccent = Color(palette.onPrimary)
         val style=current.config.s("HOME_GLASS_ICON_STYLE")
         val items=current.items.map { item ->
             val painter=rememberVectorPainter(icon(item.key))
@@ -146,7 +148,7 @@ internal class HyperHomeOverlay(private val activity: Activity) {
                 preserveOriginalIconColors = pair != null && style == "bilibili",
                 iconScale=if(pair==null && item.key=="home") .95f else 1f,
                 iconContent=if(pair!=null) { isSelected,tint -> BilibiliTabIcon(isSelected,selected,unselected,tint) } else null,
-                badge=if(item.badge?.visibility==View.VISIBLE) "" else null,enabled=item.enabled)
+                badge=item.badge,badgeColor=accent,badgeContentColor=onAccent,enabled=item.enabled)
         }
         HyperModifierNavigationHost(current.dark,current.config.b("HOME_FLOATING_GLASS_EFFECTS"),
             NavigationBarGeometryTargets.HOME,NavigationHostInsets(bottom=safe),scene,
@@ -166,31 +168,33 @@ internal class HyperHomeOverlay(private val activity: Activity) {
                     MiuixFloatingTabBar(items,selected,choose,modifier=Modifier.weight(1f).captureRegion("tabs",startInset,rtl,maximumWidth),
                         layout=MiuixFloatingTabLayout.Stacked,selectionVisible=items.any { it.key==selected },
                         backdrop=backdrop,height=height,geometryKey=NavigationBarGeometryTargets.HOME)
-                    SoftGlassFloatingActionButton(onClick={ state.action?.click?.invoke() },
-                        modifier=Modifier.captureRegion("action"),enabled=action.enabled,
-                        containerColor=actionColor(current.config),contentColor=MiuixTheme.colorScheme.onPrimary,
-                        size=height,backdrop=backdrop) {
-                        val pair=when {
-                            action.key=="publish" || action.key=="search" -> null
-                            style=="bilibili_default" -> defaultPair(action)
-                            style=="bilibili" -> action.nativeSource?.let { nativeIcons.snapshot(it,action.nativeIcon,action.selected) }
-                            else -> null
+                    Box(Modifier.captureRegion("action")) {
+                        SoftGlassFloatingActionButton(onClick={ state.action?.click?.invoke() },
+                            enabled=action.enabled, containerColor=accent, contentColor=onAccent,
+                            size=height,backdrop=backdrop) {
+                            val pair=when {
+                                action.key=="publish" || action.key=="search" -> null
+                                style=="bilibili_default" -> defaultPair(action)
+                                style=="bilibili" -> action.nativeSource?.let { nativeIcons.snapshot(it,action.nativeIcon,action.selected) }
+                                else -> null
+                            }
+                            if(pair!=null) BilibiliTabIcon(action.selected,
+                                remember(pair.selected) { BitmapPainter(pair.selected) },
+                                remember(pair.unselected) { BitmapPainter(pair.unselected) },
+                                if (style == "bilibili") Color.Unspecified else LocalContentColor.current,
+                                Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),action.label)
+                            else Icon(icon(action.key),action.label,Modifier.size(
+                                if(action.key=="publish") MiuixFloatingTabBarDefaults.TabIconSize else MiuixFloatingTabBarDefaults.DetachedIconSize))
                         }
-                        if(pair!=null) BilibiliTabIcon(action.selected,
-                            remember(pair.selected) { BitmapPainter(pair.selected) },
-                            remember(pair.unselected) { BitmapPainter(pair.unselected) },
-                            if (style == "bilibili") Color.Unspecified else LocalContentColor.current,
-                            Modifier.size(MiuixFloatingTabBarDefaults.DetachedIconSize),action.label)
-                        else Icon(icon(action.key),action.label,Modifier.size(
-                            if(action.key=="publish") MiuixFloatingTabBarDefaults.TabIconSize else MiuixFloatingTabBarDefaults.DetachedIconSize))
+                        action.badge?.let { label ->
+                            FloatingTabBadge(label, accent, onAccent, Modifier.align(Alignment.TopEnd)
+                                .offset(x = (-3).dp, y = 3.dp)
+                                .border(1.dp, onAccent, MiuixFloatingTabBarDefaults.IndicatorShape))
+                        }
                     }
                 }
             }
         }
-    }
-    private fun actionColor(config: Config): Color = when(config.s("HOME_GLASS_ACTION_COLOR_MODE")) {
-        "custom","theme","pink" -> Color(FloatingBarColors.actionBackground(activity,config) ?: 0xffff6698.toInt())
-        else -> Color(0xffff6698)
     }
     private fun icon(key: String): ImageVector = when(key) {
         "dynamic","following" -> MiuixIcons.Messages

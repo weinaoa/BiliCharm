@@ -40,7 +40,7 @@ object SettingsSearchTest {
         }
         val floatingColors = SettingsSearch.find(" 悬浮\t颜色 ")
         check(floatingColors.all { it.page == "悬浮控件" || it.page == SettingsPages.FLOATING_TABS })
-        check(floatingColors.any { it.field.key == "HOME_GLASS_ACTION_COLOR" && it.page == SettingsPages.FLOATING_TABS })
+        check(floatingColors.none { it.page == SettingsPages.FLOATING_TABS })
         check(SettingsSearch.find("悬浮底栏图标").first().category == "外观 › 悬浮控件 › 主界面底栏高级设置")
         check(floatingColors.any { it.field.key == "HOME_GLASS_COLOR_MODE" && it.page == "悬浮控件" })
         check(SettingsSearch.find("选中颜色").first().field.key == "HOME_GLASS_COLOR_MODE")

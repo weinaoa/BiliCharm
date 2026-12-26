@@ -134,6 +134,24 @@ class SettingsStore {
             }
         }
 
+        // A non-default selection wins conflicts. Recover a separately configured button
+        // when selection was left at its original pink, including partial legacy backups.
+        private fun migrateAccent(json: JSONObject) {
+            val oldMode = json.remove("HOME_GLASS_ACTION_COLOR_MODE")
+            val oldColor = json.remove("HOME_GLASS_ACTION_COLOR")
+            if (oldMode == null && oldColor == null) return
+            val mode = "HOME_GLASS_COLOR_MODE"
+            val color = "HOME_GLASS_COLOR"
+            if (oldMode is String && oldMode in FloatingAccent.options &&
+                (!json.has(mode) || json.opt(mode) == "pink")) {
+                json.put(mode, oldMode)
+                if (oldMode == "custom" && oldColor != null) json.put(color, oldColor)
+            } else if (!json.has(mode) && !json.has(color)) {
+                if (oldColor != null) json.put(color, oldColor)
+                if (oldMode == "default") json.put(mode, "pink")
+            }
+        }
+
         @JvmStatic @Throws(JSONException::class)
         fun decode(text: String, base: Config): Imported {
             if (text.length > MAX_CONFIG_BYTES || text.toByteArray(UTF_8).size > MAX_CONFIG_BYTES) {
@@ -141,6 +159,7 @@ class SettingsStore {
             }
             var json: JSONObject = JSONObject(text)
             migrateLiveComponents(json, base)
+            migrateAccent(json)
             // Older exports had one explicit choice for all three bottom bars.
             if (json.has("HOME_GLASS_BOTTOM_BAR") && !json.has("VIDEO_GLASS_BOTTOM_BAR") &&
                 !json.has("DYNAMIC_GLASS_BOTTOM_BAR")) {

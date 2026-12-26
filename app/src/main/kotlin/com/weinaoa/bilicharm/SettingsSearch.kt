@@ -28,7 +28,8 @@ internal object SettingsSearch {
         CommentFilterOptions.ONLY_AT to "@ 提及 艾特 只有召唤 纯at",
         CommentFilterOptions.ANY_AT to "@ 提及 艾特 包含召唤",
         CommentFilterOptions.LIKES to "高赞 点赞数 赞数阈值 免过滤 白名单",
-        "HOME_GLASS_COLOR_MODE" to "悬浮底栏配色 详情选中颜色 频道 视频简介 评论标签 图标颜色",
+        "HOME_GLASS_COLOR_MODE" to "悬浮底栏配色 详情选中颜色 自定义选中颜色 频道 视频简介 评论标签 图标颜色 Monet 系统取色 动态配色 " +
+            "自定义独立按钮背景颜色 独立按钮颜色 发布加号 调色盘 色号 游戏 消息角标 关注 红点 未读",
         "HOME_GLASS_ICON_STYLE" to "图标 样式 B站 原图标 HyperModifier Miuix 发布 加号",
         "PLAYER_TRIPLE_SPEED_MENU" to "播放器三倍速 3.0 3倍 视频倍速菜单",
         "PLAYER_LONG_PRESS_SPEED_LOCK" to "长按锁定倍速 上滑锁定 下滑取消 松手恢复1.0 解锁 加速",
@@ -46,8 +47,6 @@ internal object SettingsSearch {
         "HOME_FLOATING_GLASS_EFFECTS" to "背景材质 毛玻璃 磨砂 透明 模糊背景 高斯模糊 纯色 总开关",
         "HOME_GLASS_CUSTOM_ITEMS" to "自定义底栏入口",
         "HOME_GLASS_ACTION" to "发布加号 右侧按钮 独立按钮",
-        "HOME_GLASS_ACTION_COLOR_MODE" to "右侧 独立按钮 独立按钮颜色 发布加号 背景颜色 白色图标",
-        "HOME_GLASS_ACTION_COLOR" to "右侧 独立按钮 背景颜色 调色盘 色号",
         "NAVIGATION_EDGE_TO_EDGE" to "小白条 手势条 底部黑边 全面屏 沉浸式导航栏",
         "IMMERSIVE_STATUS_BAR" to "顶部黑边 顶栏 刘海 时间 电量 沉浸式状态栏",
         "STATUS_BAR_PROTECTION" to "渐变保护 白底视频 状态栏图标 对比度 透明 顶部阴影",
@@ -90,8 +89,7 @@ internal object SettingsSearch {
         "APP_THEME" -> listOf("跟随系统", "浅色", "深色")
         "APP_LANGUAGE" -> listOf("简体中文", "繁體中文", "English")
         "PLAYER_LONG_PRESS_SPEED_VALUE" -> PlayerSpeedPolicy.longPressChoices(null).map(PlayerSpeedPolicy::longPressLabel)
-        "HOME_GLASS_COLOR_MODE" -> listOf("跟随装扮", "Bilibili 粉 · #FB7299", "自定义颜色")
-        "HOME_GLASS_ACTION_COLOR_MODE" -> FloatingActionStyle.labels
+        "HOME_GLASS_COLOR_MODE" -> FloatingAccent.options.values.toList()
         "HOME_GLASS_ACTION" -> BottomBarPolicy.actionKeys().map { if (it == "none") "关闭独立按钮" else BottomBarPolicy.name(it) }
         "HOME_BOTTOM_ITEMS", "HOME_GLASS_ITEMS" -> BottomBarPolicy.editableKeys().map(BottomBarPolicy::name)
         "DANMU_MARK" -> listOf("前缀", "后缀", "关闭")
@@ -99,7 +97,7 @@ internal object SettingsSearch {
         else -> emptyList()
     }
 
-    // The stored switch is edited through the speed picker and has no separate UI row.
+    // Internal fields are edited through their visible pickers.
     fun entries(): List<Entry> = SettingsPages.visibleFields.map { field ->
         val page = SettingsPages.pageFor(field)
         Entry(field, page, SettingsPages.path(page), choices(field.key), keywords[field.key].orEmpty().split(' ').filter(String::isNotEmpty))

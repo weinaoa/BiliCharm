@@ -41,11 +41,7 @@ internal object SettingsPages {
     const val FLOATING_TABS = "主界面底栏高级设置"
 
     fun floatingTabDisabled(config: Config, key: String): Boolean =
-        !config.b("HOME_GLASS_BOTTOM_BAR") || when (key) {
-            "HOME_GLASS_ITEMS" -> !config.b("HOME_GLASS_CUSTOM_ITEMS")
-            "HOME_GLASS_ACTION_COLOR_MODE", "HOME_GLASS_ACTION_COLOR" -> FloatingActionStyle.disabled(config, key)
-            else -> false
-        }
+        !config.b("HOME_GLASS_BOTTOM_BAR") || (key == "HOME_GLASS_ITEMS" && !config.b("HOME_GLASS_CUSTOM_ITEMS"))
 
     private val sections = linkedMapOf(
         "home" to listOf(
@@ -62,8 +58,9 @@ internal object SettingsPages {
                 toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复"),
                 link = Link(FLOATING_TABS, FLOATING_TABS, "图标、入口顺序与独立按钮", "HOME_GLASS_BOTTOM_BAR")),
             section("外观设置",
-                text("HOME_GLASS_COLOR_MODE", "选中颜色", "pink", "用于首页频道胶囊、视频详情顶栏和主界面、动态详情底栏。使用 B 站当前图标时，主界面底栏仅文字跟随选中颜色"),
-                text("HOME_GLASS_COLOR", "自定义选中颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色"),
+                text("HOME_GLASS_COLOR_MODE", "强调颜色", "pink", "用于悬浮控件的选中状态、独立按钮背景和消息角标"),
+                text("HOME_GLASS_COLOR", "自定义颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色")
+                    .copy(visibility = Config.Visibility.INTERNAL),
                 toggle("HOME_FLOATING_GLASS_EFFECTS", "柔光玻璃材质", "需 Android 13+"),
                 text(SoftGlassParameters.KEY, "柔光玻璃参数", "", "调节与预览"))
         ),
@@ -73,9 +70,7 @@ internal object SettingsPages {
                 toggle("HOME_GLASS_CUSTOM_ITEMS", "自定义悬浮底栏入口", "单独配置悬浮入口与顺序"),
                 text("HOME_GLASS_ITEMS", "悬浮入口与顺序", BottomBarPolicy.DEFAULT, "至少保留两个页面，独立按钮不重复显示")),
             section("独立按钮",
-                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "在右侧单独显示搜索或已有入口"),
-                text("HOME_GLASS_ACTION_COLOR_MODE", "独立按钮背景颜色", "default", "默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮"),
-                text("HOME_GLASS_ACTION_COLOR", "自定义独立按钮背景颜色", "#FB7299", "用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮"))
+                text("HOME_GLASS_ACTION", "右侧独立按钮", "publish", "在右侧单独显示搜索或已有入口"))
         ),
         "顶栏底栏" to listOf(
             section("首页顶栏",

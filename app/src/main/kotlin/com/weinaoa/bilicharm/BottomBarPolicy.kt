@@ -34,10 +34,8 @@ object BottomBarPolicy {
         require(config.s("HOME_GLASS_ICON_STYLE") in setOf("bilibili_default", "bilibili", "hypermodifier")) { "悬浮图标样式无效" }
         require(config.s("HOME_GLASS_DISPLAY") in setOf("icons", "both")) { "底栏显示模式无效" }
         require(config.s("HOME_GLASS_ACTION") in setOf("none", "search") || config.s("HOME_GLASS_ACTION") in names) { "独立按钮无效" }
-        require(config.s("HOME_GLASS_COLOR_MODE") in setOf("theme", "pink", "custom")) { "图标颜色模式无效" }
+        require(config.s("HOME_GLASS_COLOR_MODE") in FloatingAccent.options) { "强调颜色模式无效" }
         require(rgb.matches(config.s("HOME_GLASS_COLOR"))) { "颜色格式为 #RRGGBB" }
-        require(config.s("HOME_GLASS_ACTION_COLOR_MODE") in FloatingActionStyle.modes) { "独立按钮背景颜色模式无效" }
-        require(rgb.matches(config.s("HOME_GLASS_ACTION_COLOR"))) { "独立按钮背景颜色格式为 #RRGGBB" }
     }
 
     fun showLabels(config: Config) = config.s("HOME_GLASS_DISPLAY") != "icons"

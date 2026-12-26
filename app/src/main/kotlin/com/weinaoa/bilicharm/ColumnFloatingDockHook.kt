@@ -188,7 +188,7 @@ internal class ColumnFloatingDockHook(private val settings: Supplier<Config>) : 
             layer.visible(!obscured)
             layer.interactive(visible)
             dock?.layout(sides?.left ?: 0, sides?.right ?: 0, safe, parameters)
-            dock?.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
+            dock?.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config, dark),
                 config.s("HOME_GLASS_COLOR_MODE") == "theme")
             layer.layout(safe, parameters.lift, height)
             dock?.sampling(visible && collapse < .999f)

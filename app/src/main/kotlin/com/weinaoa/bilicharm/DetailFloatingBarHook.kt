@@ -275,8 +275,8 @@ class DetailFloatingBarHook {
 
                 }
                 effects = config.b("HOME_FLOATING_GLASS_EFFECTS")
-                var selectedColor: Int = FloatingBarColors.selected(activity, config)
                 if ((compact != null)) {
+                    val selectedColor = FloatingBarColors.selected(activity, config, dark)
                     (compact)!!.appearance(dark, effects, selectedColor,config.s("HOME_GLASS_COLOR_MODE")=="theme")
                     (compact)!!.sync()
                 } else {

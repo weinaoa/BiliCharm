@@ -131,7 +131,7 @@ internal class ComposeOpusFloatingDock(
         surface.layout(sides?.left ?: 0, sides?.right ?: 0, safe, parameters)
         val dark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES
-        surface.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config),
+        surface.appearance(dark, config.b("HOME_FLOATING_GLASS_EFFECTS"), FloatingBarColors.selected(activity, config, dark),
             config.s("HOME_GLASS_COLOR_MODE") == "theme")
         host.layout(safe, parameters.lift, height)
         surface.sampling(session.collapse < .999f)

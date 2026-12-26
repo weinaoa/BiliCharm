@@ -175,6 +175,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     private var toolbarSurfaces: HomeGlassSurfaces? = null
     private var channelSurfaces: HomeGlassSurfaces? = null
     private val buttons = mutableListOf<Binding>()
+    private val badges by lazy { HomeBadges(id("bili_badge_view")) }
     private var channels: Channels? = null
 
     /** A bold selection changes the widths of the native wrap-content tabs. Keep labels
@@ -203,8 +204,7 @@ internal class HomeTopGlass(private val activity: Activity) {
                 if (foreground != null && cell.foreground == null) cell.foreground = foreground
             }
 
-            // Preserve the native ColorStateList and its animation. Only filter the
-            // label, so the channel badges retain their original colors.
+            // Filter the label separately from the badge and preserve its ColorStateList.
             fun color(value: Int?) {
                 if (value == tint) return
                 if (tint == null && title.layerType != View.LAYER_TYPE_NONE) return
@@ -648,6 +648,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     }
 
     private fun clearActions() {
+        badges.clear()
         actionButtons.forEach { it.restore() }
         actionButtons.clear()
         for ((image, original, applied) in resizedArtwork) {
@@ -786,7 +787,11 @@ internal class HomeTopGlass(private val activity: Activity) {
                 }
                 channels = Channels(views, lower)
             }
-            if (glass) channelAccent = FloatingBarColors.selected(activity, config)
+            if (glass) {
+                val accent = FloatingBarColors.accent(activity, config, dark)
+                channelAccent = accent.primary
+                badges.update(views.actions, views.strip, accent)
+            }
             channels?.alignToolbar()
             if (glass) FeatureProbe.HOME_TOP.applied()
         } catch (e: Exception) {

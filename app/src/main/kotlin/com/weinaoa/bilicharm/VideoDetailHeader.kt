@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -170,7 +171,8 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         private var scene: RenderNode? = null
         private var sampleAt: ((Int) -> Unit)? = null
         private var sampledTop = -1
-        private var items by mutableStateOf(emptyList<MiuixFloatingTabItem>())
+        private var introLabel by mutableStateOf("")
+        private var commentsLabel by mutableStateOf("")
         private var pageOffset by mutableStateOf<Float?>(null)
         private var selected by mutableStateOf("0")
         private var inputWidth by mutableIntStateOf(0)
@@ -182,8 +184,7 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         private val intro = first.findViewById<TextView>(titleId)
         private val comments = second.findViewById<TextView>(titleId)
         private val count = if (countId > 0) second.findViewById<TextView>(countId) else null
-        private val accent = ComposeColor(FloatingBarColors.selected(activity, config))
-        private var previousCount = ""
+        private var previousCount: String? = null
 
         fun ready(): Boolean {
             if (!board.isShown || (!tabs.isShown && !(hidden && tabs.visibility == View.INVISIBLE)) || !input.isShown || !board.isAttachedToWindow ||
@@ -251,12 +252,11 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
             pageOffset = pager.scrollX.takeIf { it > 0 && it < pager.width }?.toFloat()?.div(pager.width)
             val active = if (second.isSelected) "1" else "0"
             val current = count?.takeIf { it.isVisible }?.text?.toString().orEmpty()
-            if (items.isEmpty() || current != previousCount || active != selected) {
+            if (current != previousCount || active != selected) {
                 selected = active
                 previousCount = current
-                fun tab(key: String, label: String) = MiuixFloatingTabItem(key, label,
-                    contentColor = if (key == active) accent else ComposeColor.Unspecified)
-                items = listOf(tab("0", intro.text.toString()), tab("1", "${comments.text} $current".trimEnd()))
+                introLabel = intro.text.toString()
+                commentsLabel = "${comments.text} $current".trimEnd()
             }
             inputWidth = maxOf(barHeight, input.width)
             margin = width - input.right
@@ -270,6 +270,14 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
 
         @Composable
         private fun Controls(backdrop: LayerBackdrop?, dark: Boolean) {
+            val accent = remember(LocalConfiguration.current, dark) {
+                ComposeColor(FloatingBarColors.selected(activity, config, dark))
+            }
+            val items = remember(introLabel, commentsLabel, selected, accent) {
+                fun tab(key: String, label: String) = MiuixFloatingTabItem(key, label,
+                    contentColor = if (key == selected) accent else ComposeColor.Unspecified)
+                listOf(tab("0", introLabel), tab("1", commentsLabel))
+            }
             val density = LocalDensity.current
             val h = with(density) { barHeight.toDp() }
             val w = with(density) { inputWidth.toDp() }

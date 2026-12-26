@@ -686,8 +686,7 @@ class InAppSettings {
         if (SettingsPages.pageFor(f) == SettingsPages.FLOATING_TABS) {
             return Build.VERSION.SDK_INT < 33 || SettingsPages.floatingTabDisabled(config!!, f.key)
         }
-        return dependent(f) || (f.key == "HOME_BOTTOM_ITEMS" && !config!!.b("HOME_CUSTOM_BOTTOM_BAR")) ||
-            (f.key == "HOME_GLASS_COLOR" && config!!.s("HOME_GLASS_COLOR_MODE") != "custom")
+        return dependent(f) || (f.key == "HOME_BOTTOM_ITEMS" && !config!!.b("HOME_CUSTOM_BOTTOM_BAR"))
     }
 
     private fun help(f: Config.Field): String {
@@ -733,14 +732,8 @@ class InAppSettings {
             "HOME_GLASS_ACTION" -> (if ((value.equals("none") || !BottomBarPolicy.actionKeys().contains(value))) "关闭" else BottomBarPolicy.name(value))
             "HOME_GLASS_DISPLAY" -> if (value == "icons") "仅显示图标" else "同时显示图标和文字"
             "HOME_GLASS_ICON_STYLE" -> when(value) { "bilibili_default" -> "B 站默认图标"; "bilibili" -> "B 站当前图标（含装扮）"; else -> "HyperModifier 图标" }
-            "HOME_GLASS_COLOR_MODE" -> when (value) {
-                "pink" -> "Bilibili 粉"
-                "custom" -> "自定义"
-                else -> "跟随装扮"
-            }
-            "HOME_GLASS_COLOR" -> value
-            "HOME_GLASS_ACTION_COLOR_MODE" -> FloatingActionStyle.labels[FloatingActionStyle.modes.indexOf(value)]
-            "HOME_GLASS_ACTION_COLOR" -> value
+            "HOME_GLASS_COLOR_MODE" -> if (value == "custom") "自定义颜色 · ${config!!.s("HOME_GLASS_COLOR")}"
+                else FloatingAccent.options.getValue(value)
             else -> (if (f.key.endsWith("_ITEMS")) "${BottomBarPolicy.displayedCount(value)} 项" else (if (f.value is String) ((if (value.isEmpty()) "未设置" else "已设置")) else value))
         }
     }
@@ -927,16 +920,14 @@ class InAppSettings {
             choices(f,arrayOf("bilibili_default","bilibili","hypermodifier"),arrayOf("B 站默认图标","B 站当前图标（含装扮）","HyperModifier 图标"))
             return
         }
-        if (f.key.equals("HOME_GLASS_COLOR_MODE")) {
-            choices(f, arrayOf("theme", "pink", "custom"), arrayOf("跟随装扮", "Bilibili 粉 · #FB7299", "自定义颜色"))
-            return
-        }
-        if (f.key == "HOME_GLASS_ACTION_COLOR_MODE") {
-            choices(f, FloatingActionStyle.modes.toTypedArray(), FloatingActionStyle.labels.toTypedArray())
-            return
-        }
-        if (f.key.equals("HOME_GLASS_COLOR") || f.key == "HOME_GLASS_ACTION_COLOR") {
-            colorPicker(f)
+        if (f.key == "HOME_GLASS_COLOR_MODE") {
+            val modes = FloatingAccent.options.keys.toList()
+            val labels = FloatingAccent.options.values.toTypedArray()
+            showEditor(SettingsDialogBuilder(context, language).setTitle(f.label)
+                .setSingleChoiceItems(labels, modes.indexOf(config!!.s(f.key))) { dialog, i ->
+                    dialog.dismiss()
+                    if (modes[i] == "custom") colorPicker() else save(f.key, modes[i])
+                }.setNegativeButton("取消", null).create())
             return
         }
         if (f.key.equals("APP_THEME")) {
@@ -1116,7 +1107,8 @@ class InAppSettings {
         showEditor(editor)
     }
 
-    private fun colorPicker(f: Config.Field) {
+    private fun colorPicker() {
+        val f = Config.FIELDS.single { it.key == "HOME_GLASS_COLOR" }
         var content: LinearLayout = LinearLayout(context)
         content.setOrientation(LinearLayout.VERTICAL)
         content.setPadding(dp(20), dp(8), dp(20), dp(8))
@@ -1128,7 +1120,7 @@ class InAppSettings {
         code.setSingleLine(true)
         code.setTextColor(ink)
         code.setHint("#RRGGBB")
-        code.setContentDescription(f.label + "代码")
+        code.contentDescription = tr("颜色代码")
         content.addView(code)
         var hsv: FloatArray = FloatArray(3)
         Color.colorToHSV(config!!.s(f.key).toColorInt(), hsv)
@@ -1267,8 +1259,8 @@ class InAppSettings {
                 value = ("#" + value)
             }
             try {
-                (config)!!.with(f.key, value)
-                save(f.key, (value)!!.uppercase(java.util.Locale.ROOT))
+                // Cancel leaves both the previous mode and its saved swatch untouched.
+                if (save(FloatingAccent.custom(config!!, value))) refreshBindings()
                 editor.dismiss()
             } catch (e: Exception) {
                 code.setError(e.message?.let(::tr))

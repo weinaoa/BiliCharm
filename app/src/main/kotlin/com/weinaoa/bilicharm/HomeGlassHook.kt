@@ -271,7 +271,8 @@ internal class HomeGlassHook(private val settings: Supplier<Config>) {
                 val nativeIcon = resolveNativeIcon(source) ?: glyph?.let { drawable -> ImageView(activity).apply { setImageDrawable(drawable) } }
                 val icon = nativeIcon?.drawable ?: glyph
                 val defaultIcons = runCatching { model?.let { iconFields?.urls(it) } }.getOrNull()
-                out.add(SoftDockItem(key,name,icon,find(source,"bili_badge_view"),source.isEnabled,
+                val badge = HomeBadges.label(find(source,"bili_badge_view"))
+                out.add(SoftDockItem(key,name,icon,badge,source.isEnabled,
                     publish == null && (if (current != null) current == i else source.isSelected || label?.isSelected == true),
                     source, nativeIcon,defaultIcons) {
                     if (!eligible() || !decor.hasWindowFocus()) return@SoftDockItem

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * AritxOnly/HyperModifier @ c733d97fc29b0e6f46a3675dce571381c0f7aa4e; package relocation; optional host geometry and text-only tabs.
+ * AritxOnly/HyperModifier @ c733d97fc29b0e6f46a3675dce571381c0f7aa4e; package relocation; host geometry, badge colors and text-only tabs.
  */
 package com.weinaoa.bilicharm.hypermodifier.ui.navigation
 
@@ -101,6 +101,8 @@ data class MiuixFloatingTabItem(
     val preserveOriginalIconColors: Boolean = false,
     /** Null hides the badge; an empty label draws the red-dot variant. */
     val badge: String? = null,
+    val badgeColor: Color = Color.Unspecified,
+    val badgeContentColor: Color = Color.Unspecified,
     /** Optional live renderer for sources such as an app-owned LottieAnimationView. */
     val iconContent: (@Composable (selected: Boolean, tint: Color) -> Unit)? = null,
     /** Override the shared foreground for both the icon and its label. */
@@ -492,6 +494,8 @@ private fun FloatingTabItemContent(
             item.badge?.let { label ->
                 FloatingTabBadge(
                     label = label,
+                    background = item.badgeColor,
+                    foreground = item.badgeContentColor,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 4.dp, y = (-3).dp),
@@ -550,18 +554,20 @@ private fun FloatingTabItemContent(
 }
 
 @Composable
-private fun FloatingTabBadge(
+internal fun FloatingTabBadge(
     label: String,
+    background: Color,
+    foreground: Color,
     modifier: Modifier = Modifier,
 ) {
     val shape = MiuixFloatingTabBarDefaults.IndicatorShape
-    val colors = MaterialTheme.colorScheme
+    val fill = if (background == Color.Unspecified) MaterialTheme.colorScheme.error else background
     if (label.isEmpty()) {
         Box(
             modifier = modifier
                 .size(8.dp)
                 .clip(shape)
-                .background(colors.error),
+                .background(fill),
         )
         return
     }
@@ -571,13 +577,13 @@ private fun FloatingTabBadge(
             .heightIn(min = 15.dp)
             .widthIn(min = 15.dp)
             .clip(shape)
-            .background(colors.error)
+            .background(fill)
             .padding(horizontal = 4.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = colors.onError,
+            color = if (foreground == Color.Unspecified) MaterialTheme.colorScheme.onError else foreground,
             fontSize = 9.sp,
             lineHeight = 11.sp,
             fontWeight = FontWeight.SemiBold,

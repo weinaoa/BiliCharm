@@ -38,10 +38,9 @@
 选择主界面底栏是否显示图标下方的文字	選擇主介面底欄是否顯示圖示下方的文字	Show or hide text below the main navigation icons
 仅显示图标	僅顯示圖示	Icons only
 同时显示图标和文字	同時顯示圖示和文字	Icons and text
-独立按钮背景颜色	獨立按鈕背景顏色	Separate button background
-默认使用 HyperModifier 的粉色背景，也可跟随装扮或自定义；需启用右侧独立按钮	預設使用 HyperModifier 的粉色背景，也可跟隨裝扮或自定義；需啟用右側獨立按鈕	Use HyperModifier pink, the Bilibili skin, or a custom color; requires the separate button
-自定义独立按钮背景颜色	自定義獨立按鈕背景顏色	Custom separate button background
-用调色盘或 #RRGGBB 色号选择颜色，需选择自定义颜色并启用右侧独立按钮	用調色盤或 #RRGGBB 色號選擇顏色，需選擇自定義顏色並啟用右側獨立按鈕	Choose a color or enter #RRGGBB; requires a custom background and the separate button
+强调颜色	強調顏色	Accent color
+用于悬浮控件的选中状态、独立按钮背景和消息角标	用於懸浮控制項的選取狀態、獨立按鈕背景和訊息角標	Applies to selected items, the separate button background and notification badges on floating controls
+颜色代码	顏色代碼	Color code
 详情选中颜色	詳情選中顏色	Detail-page selection color
 用于动态详情的选中图文；主界面颜色遵循所选图标方案	用於動態詳情的選中圖文；主介面顏色遵循所選圖示方案	Colors selected actions in dynamic details; main-screen colors follow the icon scheme
 自定义选中颜色	自定義選中顏色	Custom selection color
@@ -344,6 +343,7 @@ HyperModifier 图标	HyperModifier 圖示	HyperModifier icons
 Bilibili 粉	Bilibili 粉	Bilibili pink
 自定义	自定義	Custom
 跟随装扮	跟隨裝扮	Follow Bilibili skin
+莫奈取色	莫奈取色	Dynamic color (Monet)
  项	 項	 items
 未设置	未設定	Not configured
 已设置	已設定	Configured
@@ -620,8 +620,7 @@ HyperModifier 默认	HyperModifier 預設	HyperModifier default
 独立按钮无效	獨立按鈕無效	Invalid separate button
 图标颜色模式无效	圖示顏色模式無效	Invalid icon color mode
 颜色格式为 #RRGGBB	顏色格式為 #RRGGBB	Color format is #RRGGBB
-独立按钮背景颜色模式无效	獨立按鈕背景顏色模式無效	Invalid separate button background mode
-独立按钮背景颜色格式为 #RRGGBB	獨立按鈕背景顏色格式為 #RRGGBB	Separate button background format is #RRGGBB
+强调颜色模式无效	強調顏色模式無效	Invalid accent color mode
 响应过大	響應過大	Response too large
 发布信息格式无效	釋出資訊格式無效	Invalid release information
 更新源	更新源	Update source
