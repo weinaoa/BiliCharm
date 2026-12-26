@@ -17,17 +17,24 @@
 </div>
 
 ## Feature Overview
-|    Feature     |                                                                                            Description                                                                                            |
-| :------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|     System     |                                                            Immersive status/navigation bars; drag-and-share via Xiaomi "Super Island"                                                             |
-|   Appearance   |                                                               Customizable bottom bar; floating controls; swipe-to-hide bottom bar                                                                |
-|   "My" Page    |                                                                                 Button / list style customization                                                                                 |
-| Home feed | Enable “Keep previous recommendations” under Video to remove the refresh limit on older cards and keep them in their original order. |
-|     Video      |                                               Custom playback speeds; swipe to lock speed; disable the Story long-press menu; full-screen gestures                                                |
-|  Live Stream   | Pinch to zoom and reset the picture in fullscreen, hide site-wide gift announcements and other live room components (the hidden fullscreen icon remains tappable), show and hide the fullscreen button with the danmaku button, fix the danmaku button position after leaving fullscreen, enable media notifications on Xiaomi devices, activate fan badges, disable gestures and adjust player brightness and volume |
-|    Danmaku     |                                                                    Danmaku navigation (jumping to specific points) and merging                                                                    |
-|    Comments    |                                                                           Precise timestamp display; comment filtering                                                                            |
-| Other Features |                                                                                       Under development...                                                                                        |
+
+### Appearance
+
+- **Floating controls** · Top and bottom bars, back-to-top button, soft glass material
+- **Top and bottom bars** · Remove the top bar background, customize the bottom bar, hide it on scroll
+- **My** · Button or list layout
+
+### System
+
+- **System bars** · Immersive status and navigation bars
+- **Media notification** · Live stream media notifications, drag to share from Xiaomi HyperIsland
+
+### Enhancements
+
+- **Video** · Keep recommendations after refresh, customize playback speed, swipe up to lock speed, fullscreen gestures, disable the Story long-press menu
+- **Live** · Gesture controls, zoom, hide live room components, activate fan badges
+- **Danmaku** · Merging, timestamp jumps
+- **Comments** · Precise timestamps, comment filters
 
 **TIPs**:
 > 1. Features are developed based on personal needs and specific requirements; I do not aim to replicate the feature sets of other similar modules.
@@ -39,7 +46,7 @@
 
 | Item      | Requirements                                                           |
 | --------- | ---------------------------------------------------------------------- |
-| Client    | Official Bilibili app v9.10.0                                          |
+| Client    | Official Bilibili app (v9.10.0 recommended)                            |
 | Android   | Android 8.0+ (Android 13 or later for floating controls)               |
 | Framework | LSPosed (root) or NPatch (no root, Android 9+), with libxposed API 102 |
 | Scope     | Bilibili (`tv.danmaku.bili`)                                           |
@@ -62,7 +69,13 @@
 3. In NPatch, go to "Manage" → "Apps" → "Bilibili" → "Module Scope," check "BiliCharm," and tap the ✓ icon in the bottom-right corner to save. Keep both the NPatch Manager and the BiliCharm module app installed.
 4. Force-stop and relaunch Bilibili. Navigate to "My" → "Settings" → "BiliCharm," adjust your preferred options, and tap "Save and Restart."
 
-## Project Structure
+## Development and Contributions
+
+The author is currently occupied with heavy academic and research commitments; please understand that updates and maintenance for this project may be slower than usual.
+
+Contributions via Pull Requests (PRs)—including feature enhancements, bug fixes, and code optimizations—are welcome. Let’s work together to improve BiliCharm!
+
+### Project Structure
 
 - `app/src/main/`: Contains the Android module and the LSPosed entry point.
 - `app/src/test/kotlin/`: Contains JVM-based checks.
@@ -71,7 +84,7 @@
 - `third_party/miuix-glass/`: Contains source code for the "glass" (frosted glass) effect used in the project.
 - `tools/`: Contains scripts for packaging source code, exporting icons, and performing APK checks.
 
-## Local Build
+### Local Build
 
 Before building, ensure you have the following installed:
 
@@ -112,11 +125,8 @@ python tools/package_source.py
 
 For information on the on-device testing process, please refer to [device-tests/README.md](device-tests/README.md).
 
-## Development and Contributions
+## Reporting Issues
 
-The author is currently occupied with heavy academic and research commitments; please understand that updates and maintenance for this project may be slower than usual.
-
-Contributions via Pull Requests (PRs)—including feature enhancements, bug fixes, and code optimizations—are welcome. Let’s work together to improve BiliCharm! ## Reporting Issues
 1. Before submitting an issue, please take at least 5 minutes to review and organize your report. Ensure you are using the latest version of BiliCharm and verify that your current Bilibili client version is supported by the module.
 2. When submitting an issue, please provide as much of the following information as possible:
 
