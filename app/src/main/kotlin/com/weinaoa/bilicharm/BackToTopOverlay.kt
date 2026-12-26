@@ -11,12 +11,14 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
@@ -33,6 +35,20 @@ import com.weinaoa.bilicharm.hypermodifier.runtime.NativeGpuBackdrop
 import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationBarGeometryTargets
 import com.weinaoa.bilicharm.hypermodifier.ui.material.glass.SoftGlassIconButton
 import kotlin.math.roundToInt
+
+private val BackToTopIcon by lazy {
+    ImageVector.Builder("BackToTop", 22.dp, 22.dp, 22f, 22f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            moveTo(4f, 3f)
+            lineTo(18f, 3f)
+            moveTo(4.5f, 13.5f)
+            lineTo(11f, 7f)
+            lineTo(17.5f, 13.5f)
+            moveTo(11f, 7f)
+            lineTo(11f, 20f)
+        }
+    }.build()
+}
 
 /** Neutral HyperModifier icon control with the same backdrop as the floating navigation. */
 @RequiresApi(33)
@@ -60,7 +76,6 @@ internal class BackToTopOverlay(
             Reflector.callStaticMethod(Class.forName("com.bilibili.lib.ui.util.MultipleThemeUtils", false,
                 activity.classLoader), "isNightTheme", activity) == true
         }.getOrElse { activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
-        val ink = Color(FloatingBarColors.normal(dark))
         val label = SettingsText.text("回顶", config.s("APP_LANGUAGE"))
         root.addView(compose, FrameLayout.LayoutParams(-1, -1))
         compose.setViewTreeLifecycleOwner(owner)
@@ -72,7 +87,6 @@ internal class BackToTopOverlay(
             HyperModifierNavigationHost(dark, effects, key, NavigationHostInsets(), scene) { backdrop, bounds, bar ->
                 SoftGlassIconButton(
                     onClick = click, size = minOf(44.dp, bar), backdrop = backdrop,
-                    materialAlpha = if (effects) 1f else 0f,
                     modifier = bounds.onGloballyPositioned { item ->
                         val pos = item.positionInRoot()
                         val rect = Rect(0, 0, item.size.width, item.size.height)
@@ -80,20 +94,7 @@ internal class BackToTopOverlay(
                         GlassTouchRegions.publishLocal(compose, "top", rect)
                     }.semantics { contentDescription = label }
                 ) {
-                    Canvas(Modifier.size(22.dp)) {
-                        fun arrow(color: Color, width: Float) {
-                            fun line(x: Float, y: Float, u: Float, v: Float) =
-                                drawLine(color, Offset(size.width*x, size.height*y), Offset(size.width*u, size.height*v),
-                                    strokeWidth = width, cap = StrokeCap.Round)
-                            line(.19f, .14f, .81f, .14f)
-                            line(.21f, .61f, .5f, .32f)
-                            line(.5f, .32f, .79f, .61f)
-                            line(.5f, .32f, .5f, .9f)
-                        }
-                        // Keep the bare arrow readable over photos when the material is disabled.
-                        if (!effects) arrow(Color(FloatingBarColors.normal(!dark)).copy(alpha = .75f), 3.5.dp.toPx())
-                        arrow(ink, 2.dp.toPx())
-                    }
+                    Icon(BackToTopIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

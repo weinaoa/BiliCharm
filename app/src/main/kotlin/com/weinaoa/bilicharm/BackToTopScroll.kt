@@ -13,7 +13,9 @@ internal class BackToTopScroll(
     val view: View,
     val identity: Any = view,
     private val atStart: () -> Boolean = { !view.canScrollVertically(-1) },
-    private val offset: () -> Int = { view.scrollY },
+    // Read-only. The animation's offset calculation may jump a long list closer to the top.
+    val currentDepth: () -> Int = { view.scrollY },
+    private val offset: () -> Int = currentDepth,
     private val step: (Int) -> Unit = { view.scrollBy(0, -it) },
     private val stop: () -> Unit = {},
     private val finish: () -> Unit = { view.scrollTo(view.scrollX, 0) },
@@ -56,6 +58,7 @@ internal class BackToTopScroll(
         private val position = type.getMethod("scrollToPosition", Integer.TYPE)
         private val pixels = type.getMethod("computeVerticalScrollOffset")
         fun target(view: View) = BackToTopScroll(view,
+            currentDepth = { pixels.invoke(view) as Int },
             stop = { halt.invoke(view) },
             offset = {
                 val remaining = pixels.invoke(view) as Int
@@ -82,6 +85,7 @@ internal class BackToTopScroll(
             val layout = info.invoke(state) ?: return null
             if ((orientation.invoke(layout) as? Enum<*>)?.name != "Vertical" || reverse.invoke(layout) != false) return null
             return BackToTopScroll(view, state, atStart = { backwards.invoke(state) == false },
+                currentDepth = { if (index.invoke(state) == 0) pixels.invoke(state) as Int else view.height },
                 offset = {
                     val first = index.invoke(state) as Int
                     if (first > 8) jump.invoke(state, 1, 0)
@@ -94,7 +98,10 @@ internal class BackToTopScroll(
 
     companion object {
         fun list(view: AbsListView) = BackToTopScroll(view,
-            offset = { if (view.firstVisiblePosition == 0) view.paddingTop - view.getChildAt(0).top else view.height * 2 },
+            currentDepth = {
+                if (view.firstVisiblePosition == 0) view.paddingTop - (view.getChildAt(0)?.top ?: view.paddingTop)
+                else view.height * 2
+            },
             step = { view.scrollListBy(-it) }, stop = { view.fling(0) }, finish = { view.setSelection(0) })
 
         /** Only expand an app bar in the same coordinator as the list. */

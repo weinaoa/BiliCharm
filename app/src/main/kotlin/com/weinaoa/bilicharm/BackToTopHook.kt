@@ -172,7 +172,7 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
                         if (maxOf(dx, dy) < slop) return
                         pending = false
                         vertical = dy > dx
-                        if (!vertical || event.rawY > y) hide()
+                        if (vertical) resumeDrag() else hide()
                     }
                     if (vertical) until = event.eventTime + BackToTop.IDLE_MS
                 }
@@ -191,6 +191,22 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
 
         fun owns(view: View): Boolean = view.rootView === root && view.isShown &&
             view.getGlobalVisibleRect(bounds) && bounds.contains((x - origin[0]).toInt(), (y - origin[1]).toInt())
+
+        // The app bar can consume a short drag before RecyclerView dispatches any scroll.
+        // Compose and web panels share a host view, so wait for their actual list callback.
+        private fun resumeDrag() {
+            val list = target ?: return
+            if (list.identity !== list.view || list.view is WebView || !motion.canReveal(list.identity)) return
+            try {
+                if (!root.hasWindowFocus() || !owns(list.view)) return
+                if (list.top()) {
+                    motion.reset()
+                    hide()
+                } else show()
+            } catch (error: Exception) {
+                fail(error)
+            }
+        }
 
         private fun collect(view: View) {
             if (view !is ViewGroup || view is GlassTouchFrame || view.alpha <= 0f || !owns(view)) return
@@ -232,24 +248,29 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
                 if (!next.visible(root) || !root.hasWindowFocus()) return
                 target = next
                 until = SystemClock.uptimeMillis() + BackToTop.IDLE_MS
-                if (!motion.moved(if (key is BackToTopWeb) next.view else key, distance, next.top())) return hide()
-                val config = settings.get()
-                if (!config.b(BackToTop.KEY)) return hide()
-                if (overlay?.config !== config) {
-                    overlay?.release()
-                    overlay = BackToTopOverlay(host, root, config, ::returnToTop)
-                }
-                overlay?.show()
-                deferHide()
+                val source = if (key is BackToTopWeb) next.view else key
+                if (!motion.moved(source, distance, next.top(), next.currentDepth)) return hide()
+                show()
             } catch (error: Exception) {
                 fail(error)
             }
         }
 
+        private fun show() {
+            val config = settings.get()
+            if (!config.b(BackToTop.KEY)) return hide()
+            if (overlay?.config !== config) {
+                overlay?.release()
+                overlay = BackToTopOverlay(host, root, config, ::returnToTop)
+            }
+            overlay?.show()
+            deferHide()
+        }
+
         private fun returnToTop() {
             val list = target ?: return
             vertical = false
-            motion.moved(list.identity, 0f, true)
+            motion.reset()
             hide()
             if (!list.visible(root) || !root.hasWindowFocus()) return
             try {

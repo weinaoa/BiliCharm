@@ -891,7 +891,7 @@ B站	B站	Bilibili
 调整水平和垂直位置	調整水平和垂直位置	Adjust horizontal and vertical position
 开启回顶按钮后可设置	開啟回頂按鈕後可設定	Enable the back-to-top button to configure its position
 按钮位置	按鈕位置	Button position
-向下浏览时显示，点击平滑返回顶部，停止滚动后自动隐藏	向下瀏覽時顯示，點擊平滑返回頂部，停止捲動後自動隱藏	Scroll down to show the button. Tap to scroll smoothly to the top. It hides when scrolling stops.
+离开顶部一段距离后，上下滑动均可显示，停滑后自动隐藏	離開頂部一段距離後，上下滑動均可顯示，停滑後自動隱藏	Once you scroll away from the top, scrolling either way shows the button. It hides when scrolling stops.
 水平位置	水平位置	Horizontal position
 垂直位置	垂直位置	Vertical position
 从左到右	從左到右	Left to right

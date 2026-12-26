@@ -13,7 +13,7 @@ internal class BackToTopWeb(
     private val location = IntArray(2).also(view::getLocationOnScreen)
     private val nx = ((x - location[0]) / view.width).coerceIn(0f, 1f)
     private val ny = ((y - location[1]) / view.height).coerceIn(0f, 1f)
-    private val target = BackToTopScroll(view, this, atStart = { previous == 0 }, webReturn = {
+    private val target = BackToTopScroll(view, this, atStart = { previous == 0 }, currentDepth = { previous ?: 0 }, webReturn = {
         view.evaluateJavascript(script("panels.forEach(p => p.scrollTo({top:0,behavior:'smooth'}))"), null)
     })
 
