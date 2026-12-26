@@ -98,10 +98,10 @@ macOS / Linux：
 
 两个渠道都使用 Release 构建，启用 R8 和资源裁剪。原始 APK 位于 `app/build/outputs/apk/release/`。配置正式签名后，构建会在 `app/build/outputs/distribution/` 下额外输出带版本号的 APK。
 
-| 渠道    | 本地构建参数                 | 签名包路径示例                       |
-| ------- | ---------------------------- | ------------------------------------ |
-| 正式版  | 默认                         | `release/BiliCharm-1.3.1.apk`        |
-| 日常 CI | 追加 `-PbilicharmChannel=ci` | `ci/BiliCharm-1.0.0-c146851-r10.apk` |
+| 渠道    | 本地构建参数                 | 签名包路径格式                               |
+| ------- | ---------------------------- | -------------------------------------------- |
+| 正式版  | 默认                         | `release/BiliCharm-<version>.apk`            |
+| 日常 CI | 追加 `-PbilicharmChannel=ci` | `ci/BiliCharm-<version>-<hash>-r<count>.apk` |
 
 推送到 `main` 时自动构建 CI 版，版本名包含提交哈希前 7 位和提交数。正式发布前手动更新基础版本号，在 GitHub Actions 的 Build APK 中选择 `main` 和 `release` 即可生成正式包。工作流只上传构建产物，不创建 GitHub Release。
 

@@ -17,6 +17,8 @@ internal class LynxRankBindings(dex: HostDex) {
             addInvoke { declaredClass("java.lang.Float"); name("compare"); paramTypes("float", "float") }
         }
     }
+    private val sizeFields = layoutWriter.usingFields.filter { it.usingType.isWrite() }
+        .map { it.field }.filter { it.className == base && it.typeName == "int" }.distinctBy { it.descriptor }
     private val dimensions = resolveDimensions(dex)
     private val labelWriter = named(dex, base, "setAccessibilityLabel", "void")
     private val label = reader(dex, labelWriter.writtenField(base, "java.lang.String"), "java.lang.CharSequence")
@@ -35,6 +37,33 @@ internal class LynxRankBindings(dex: HostDex) {
             it.field.typeName == Layout::class.java.name }.map { it.field }.distinctBy { it.descriptor }
             .single().getFieldInstance(dex.loader).apply { isAccessible = true }
     }
+    val anchorSource = runCatching { LiveAnchorSource(dex) }
+        .onFailure { HookRuntime.log("LIVE_ANCHOR_SOURCE_UNSUPPORTED: $it") }.getOrNull()
+
+    // setWidth is obfuscated in older Lynx builds. Match the field verified by resolveDimensions.
+    val widthWriter = runCatching {
+        val matches = mutableListOf<MethodRef>()
+        dex.each { reader ->
+            matches += reader.findMethod("Lynx width setter") {
+                matcher {
+                    declaredClass(base); paramTypes("int"); returnType("void")
+                    opNames(listOf("iput", "invoke-virtual", "return-void"))
+                }
+            }.filter { method ->
+                method.usingFields.singleOrNull()?.let {
+                    it.usingType.isWrite() && it.field.descriptor == sizeFields.first().descriptor
+                } == true && method.invokes.singleOrNull()?.let {
+                    it.className == base && it.paramCount == 0 && it.returnTypeName == "void"
+                } == true
+            }
+        }
+        matches.single().getMethodInstance(dex.loader).apply { isAccessible = true }
+    }.onFailure { HookRuntime.log("LIVE_ANCHOR_WIDTH_UNSUPPORTED: $it") }.getOrNull()
+
+    fun textField() = drawnLayout ?: requireNotNull(textLayout).declaringClass.declaredFields.single {
+        it.type == Layout::class.java && !java.lang.reflect.Modifier.isStatic(it.modifiers)
+    }.apply { isAccessible = true }
+
     private val view = dex.method("Lynx native view") {
         matcher { declaredClass("$uiPackage.LynxUI"); paramTypes(); returnType(View::class.java) }
     }.getMethodInstance(dex.loader)
@@ -65,8 +94,6 @@ internal class LynxRankBindings(dex: HostDex) {
     }
 
     private fun resolveDimensions(dex: HostDex): List<java.lang.reflect.Method> {
-        val sizeFields = layoutWriter.usingFields.filter { it.usingType.isWrite() }
-            .map { it.field }.filter { it.className == base && it.typeName == "int" }.distinctBy { it.descriptor }
         val place = layoutWriter.invokes.single {
             it.className == base && it.paramTypeNames == listOf("int", "int") && it.returnTypeName == "void"
         }

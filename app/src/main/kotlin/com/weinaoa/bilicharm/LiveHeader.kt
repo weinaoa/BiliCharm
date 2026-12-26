@@ -10,11 +10,12 @@ import java.util.WeakHashMap
 internal class LiveHeader {
     private data class State(val alpha: Float, val pointer: Int, val accessibility: Int?, var pass: Int)
     private val states = WeakHashMap<Any, State>()
+    private val names = LiveAnchorName()
     private var pass = 0
     private var failed = false
     private var api: Access? = null
 
-    private class Access(val binding: LynxRankBindings, loader: ClassLoader) {
+    internal class Access(val binding: LynxRankBindings, loader: ClassLoader) {
         private val base = loader.loadClass("com.lynx.tasm.behavior.ui.LynxBaseUI")
         val root = loader.loadClass("com.lynx.tasm.LynxView").getMethod("getLynxUIRoot")
         private val children = base.getMethod("getChildren")
@@ -29,7 +30,7 @@ internal class LiveHeader {
         fun children(node: Any) = (children.invoke(node) as List<*>).filterNotNull()
     }
 
-    fun apply(config: Config, top: View?, ranks: View?, cards: View?) {
+    fun apply(config: Config, top: View?, ranks: View?, cards: View?, player: View?) {
         val binding = LiveMedalRankRow.lynxBindings ?: return
         if (failed) return
         try {
@@ -63,6 +64,8 @@ internal class LiveHeader {
                     } else if (row != 1) access.children(node).forEach(::visit)
                 }
                 nodes.forEach(::visit)
+                if (row == 1 && player != null && (FANS.hidden(config) || VOYAGE.hidden(config)))
+                    names.apply(access, nodes, player, config, view.width, pass)
             }
             if (FANS.hidden(config) || VOYAGE.hidden(config) || AUDIENCE.hidden(config)) scan(top, 1)
             if (HOT.hidden(config) || POPULAR.hidden(config) || MORE.hidden(config) || COMPANION.hidden(config)) scan(ranks, 2)
@@ -89,6 +92,7 @@ internal class LiveHeader {
     }
 
     private fun release(a: Access, all: Boolean) {
+        names.release(if (all) null else pass)
         val iterator = states.entries.iterator()
         while (iterator.hasNext()) {
             val (node, state) = iterator.next()

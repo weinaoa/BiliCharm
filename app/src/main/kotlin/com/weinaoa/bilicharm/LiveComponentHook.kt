@@ -65,8 +65,11 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
                 val pager = root.child("rv_room_list") as? ViewGroup ?: return
                 header.beginLayout()
                 for (i in 0 until pager.childCount) {
-                    val room = pager.getChildAt(i).child("business_container") ?: continue
-                    applyRoom(room, config)
+                    val page = pager.getChildAt(i)
+                    val room = page.child("business_container") ?: continue
+                    val player = if (FANS.hidden(config) || VOYAGE.hidden(config))
+                        page.child("player_biz_container") else null
+                    applyRoom(room, config, player)
                 }
                 header.endLayout()
             } catch (error: Exception) {
@@ -76,7 +79,7 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
             }
         }
 
-        private fun applyController(controller: View, config: Config) {
+        private fun applyController(controller: View, config: Config, player: View?) {
             val bar = controller.child("ll_bottom_area") as? ViewGroup
             if (bar?.child("live_room_landscape_input_view") != null) {
                 // The landscape buttons have generated IDs. Resolve each direct wrapper by its content.
@@ -86,12 +89,12 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
                 if (QUICK_GIFT.hidden(config)) hide(button("v_speedy_send_progress"), QUICK_GIFT)
                 if (GIFT.hidden(config)) hide(button("send_gift_layout"), GIFT)
             }
-            header.apply(config, controller.child("fl_rank_lynx"), controller.child("ll_left_area"), null)
+            header.apply(config, controller.child("fl_rank_lynx"), controller.child("ll_left_area"), null, player)
         }
 
-        private fun applyRoom(room: View, config: Config) {
+        private fun applyRoom(room: View, config: Config, player: View?) {
             val controller = room.child("player_controller")?.child("rl_widget")
-            if (controller != null) applyController(controller, config)
+            if (controller != null) applyController(controller, config, player)
             val bar = room.child("bottom_controllers_group")
             if (bar?.child("input_layout") != null) {
                 if (PANEL.hidden(config)) hide(bar.child("live_outer_panel"), PANEL)
@@ -110,7 +113,7 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
             if (POPULAR.hidden(config)) hide(room.child("pop_rank_view"), POPULAR)
             if (AUDIENCE.hidden(config)) hide(room.child("fl_rank"), AUDIENCE)
             header.apply(config, room.child("fl_rank_lynx"), room.child("ll_lynx_top_left_second_line"),
-                room.child("top_operation_right_lynx_container"))
+                room.child("top_operation_right_lynx_container"), player)
         }
 
         private fun hideGiftBroadcast(view: View) {
