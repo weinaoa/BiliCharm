@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** One set of installation evidence per adapter. Shared adapters do not share execution results. */
 internal enum class FeatureAdapter {
     HOME, HISTORY, DETAIL, SCROLL, TOP, CUSTOM, MINE, STATUS, NAV, MEDIA, ISLAND,
-    MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE, LIVE_PINCH,
+    MENU, SPEED, LOCK, STORY, STORY_MENU, TIP, VIDEO_GESTURE, LIVE_GESTURE, LIVE_PINCH, LIVE_SC,
     DRAWER, DIRECT, LEVELS, CHAT, DANMAKU_BUTTON, COMPONENTS, GUARD_STICKER, JOIN, LIKE, MEDAL, MERGE, SEEK, FPS, TIME, FILTER;
 
     val located = AtomicInteger()
@@ -79,6 +79,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     VIDEO_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.VIDEO_GESTURE, "视频"),
     LIVE_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.LIVE_GESTURE, "直播"),
     LIVE_PINCH("LIVE_FULLSCREEN_PINCH", FeatureAdapter.LIVE_PINCH),
+    LIVE_SC("LIVE_SC_PANEL", FeatureAdapter.LIVE_SC),
     SWIPE("LIVE_DISABLE_VERTICAL_SWIPE", FeatureAdapter.LIVE_GESTURE),
     DRAWER("LIVE_DISABLE_MORE_DRAWER", FeatureAdapter.DRAWER),
     DIRECT("LIVE_TABLET_DIRECT_FULLSCREEN", FeatureAdapter.DIRECT),
@@ -185,6 +186,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
                     STORY, LOCK -> add("长按上滑锁定，下滑恢复")
                     LIVE_GESTURE, VIDEO_GESTURE -> add("在画面中部滑动切换全屏")
                     LIVE_PINCH -> add("在全屏直播画面上双指缩放")
+                    LIVE_SC -> add("在直播间接收醒目留言")
                     DANMAKU_BUTTON -> add("退出直播全屏后，出现错位时自动修复")
                     FULLSCREEN_BUTTON -> add("点击直播画面收起控制栏")
                     TIME, FILTER -> add("进入评论区后刷新检测")

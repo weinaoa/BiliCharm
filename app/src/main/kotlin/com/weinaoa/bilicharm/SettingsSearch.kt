@@ -63,6 +63,7 @@ internal object SettingsSearch {
         "LIVE_MEDIA_NOTIFICATION" to "直播媒体通知 媒体卡片 HyperOS 小米 澎湃 通知栏 后台播放 暂停 恢复",
         "LIVE_TABLET_DIRECT_FULLSCREEN" to "平板直播 直接全屏 跳过窗口全屏 自动收起弹幕区 铺满屏幕",
         "LIVE_TABLET_LEVELS" to "手机竖屏 平板直播 分屏 窗口全屏 平板亮度和音量手势 左侧亮度 右侧音量 滑动调节",
+        "LIVE_SC_PANEL" to "SC面板 Super Chat SuperChat 醒目留言 付费留言 历史记录 过期回看",
         "LIVE_FULLSCREEN_PINCH" to "双指捏合 放大 缩小 调整画面大小 恢复屏幕 还原屏幕 画面复位",
         "LIVE_DISABLE_MORE_DRAWER" to "禁止左滑 关闭左滑 更多直播 更多界面 直播推荐 侧栏 抽屉",
         "FULLSCREEN_GESTURE_REVERSE" to "反向手势 全屏方向 上下滑",

@@ -163,6 +163,7 @@ def checkClasses = ['com.weinaoa.bilicharm.MainContentSafeAreaTest', 'com.weinao
 checkClasses.add('com.weinaoa.bilicharm.FeatureDiagnosticsTest')
 checkClasses.add('com.weinaoa.bilicharm.RecommendationHistoryTest')
 checkClasses.add('com.weinaoa.bilicharm.LiveNameFitTest')
+checkClasses.add('com.weinaoa.bilicharm.SuperChatHistoryTest')
 checkClasses.add('com.weinaoa.bilicharm.FloatingActionStyleTest')
 checkClasses.add('com.weinaoa.bilicharm.DetailDockVisibilityTest')
 checkClasses.add('com.weinaoa.bilicharm.BottomSheetInsetStateTest')

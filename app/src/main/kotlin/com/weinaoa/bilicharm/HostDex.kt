@@ -30,6 +30,8 @@ internal class HostDex(private val context: Context, private val moduleApk: Stri
     fun ready(config: Config) = index.restored && backToTopReady(config) && (process != context.packageName ||
         ((DanmakuFps.target(config) == null || index.contains("0:method:${DanmakuFpsHook.QUERY}")) &&
             (!config.b(RecommendationHistory.KEY) || index.contains("0:method:${RecommendationHook.QUERY}")) &&
+            (!config.b("LIVE_SC_PANEL") || listOf(LiveSuperChatHook.ADD, LiveSuperChatHook.INIT, LiveSuperChatHook.DELETE)
+                .all { index.contains("0:method:live SC $it") }) &&
             (!config.b("PLAYER_LONG_PRESS_SPEED_LOCK") || index.contains("0:method:story slide lock UI")) &&
             (!config.b("STORY_DISABLE_LONG_PRESS_MENU") || index.contains("0:method:story menu dispatch"))))
     private fun backToTopReady(config: Config) = Build.VERSION.SDK_INT < 33 || !config.b(BackToTop.KEY) ||

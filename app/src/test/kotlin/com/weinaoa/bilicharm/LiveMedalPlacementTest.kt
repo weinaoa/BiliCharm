@@ -22,6 +22,17 @@ object LiveMedalPlacementTest {
         check(LiveMedalPlacement.place(more, 0, 219, 11, true, 950) == LiveMedalPlacement.Box(720, 3, 939, 63))
         check(LiveMedalPlacement.place(more, 0, 219, 11, false, 950) == LiveMedalPlacement.Box(652, 3, 871, 63))
         check(LiveMedalPlacement.place(more, 0, 219, 11, true, 229) == null)
-        println("Live medal rank-row placement tests passed: 14")
+        val full = LiveMedalPlacement.slots(more, 460, 1080, 11, false, 219, 99)
+        check(full.medal == LiveMedalPlacement.Box(652, 3, 871, 63))
+        check(full.sc == LiveMedalPlacement.Box(542, 3, 641, 63))
+        val hidden = LiveMedalPlacement.slots(more, 0, 1080, 11, true, 219, 99)
+        check(hidden.medal == end && hidden.sc?.right == 839)
+        check(LiveMedalPlacement.slots(more, 0, 950, 11, true, 0, 99).sc?.right == 939)
+        check(LiveMedalPlacement.slots(more, 543, 1080, 11, false, 219, 99).sc == null)
+        check(LiveMedalPlacement.slots(more, 660, 1080, 11, false, 219, 99).sc?.right == 871)
+        // The row begins at y=222 on screen inside a header starting below a 90px inset.
+        check(full.sc?.offset(0, 222 - 90) == LiveMedalPlacement.Box(542, 135, 641, 195))
+        check(full.medal?.offset(90, 192) == LiveMedalPlacement.Box(742, 195, 961, 255))
+        println("Live medal rank-row placement tests passed: 22")
     }
 }

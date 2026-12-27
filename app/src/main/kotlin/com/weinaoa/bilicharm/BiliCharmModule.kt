@@ -154,6 +154,14 @@ class BiliCharmModule : XposedModule() {
         // A room deep link can initialize its scale limits before the first full dex scan finishes.
         val earlyPinch = FeatureProbe.LIVE_PINCH.enabled(options.config)
         if (earlyPinch) installLivePinch(dex)
+        // Capture the initial SC delivery early. Bind its UI only once the header hooks
+        // have caught up with an already resumed room on an uncached launch.
+        val scReady = HostSettings.isMainProcess() && FeatureProbe.LIVE_SC.enabled(options.config) &&
+            runCatching {
+                FeatureAdapter.LIVE_SC.install {
+                    LiveSuperChatHook.install(dex) { options.config }
+                }
+            }.onFailure { log("LIVE_SC_UNSUPPORTED: ${it.javaClass.simpleName}") }.isSuccess
         try {
             FeatureAdapter.GUARD_STICKER.install { LiveGuardSticker.install(dex) { options.config } }
         } catch (error: Throwable) {
@@ -252,6 +260,9 @@ class BiliCharmModule : XposedModule() {
         } catch (e: Throwable) {
             log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
+        if (scReady) runCatching {
+            FeatureAdapter.LIVE_SC.install(observer = true) { StartupActivities.attach(application, LiveSuperChatHook) }
+        }.onFailure { log("LIVE_SC_ENTRY_UNSUPPORTED: ${it.javaClass.simpleName}") }
         try {
             FeatureAdapter.JOIN.install { LiveJoinMessages.install(dex) { options.config } }
         } catch (error: Throwable) {
@@ -378,6 +389,7 @@ class BiliCharmModule : XposedModule() {
         if (json.equals(previousConfig)) {
             return
         }
+        val stopSC = options.config.b("LIVE_SC_PANEL") && !config.b("LIVE_SC_PANEL")
         options = Merger.Options(config)
         runningConfig = config
         previousConfig = json
@@ -386,6 +398,7 @@ class BiliCharmModule : XposedModule() {
             reports.clear()
         }
         AirborneHook.onConfigChanged(config)
+        if (stopSC) LiveSuperChatHook.clear()
         log("CONFIG_UPDATED")
     }
 

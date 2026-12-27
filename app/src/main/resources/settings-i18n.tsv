@@ -100,6 +100,17 @@
 直播后台播放使用系统媒体卡片，支持暂停和恢复	直播後臺播放使用系統媒體卡片，支援暫停和恢復	Use a system media card for background live playback, with pause and resume
 平板直播直接全屏	平板直播直接全螢幕	Go straight to fullscreen on tablets
 进入全屏时自动收起右侧弹幕区，仍可手动展开	進入全螢幕時自動收合右側彈幕區，仍可手動展開	Collapse live chat when entering fullscreen. You can still reopen it manually.
+SC 面板	SC 面板	Super Chat
+点击直播间的 SC 回看醒目留言，全屏时轻点画面显示入口。每个房间暂存最近 200 条，关闭功能或重启客户端后清空	點選直播間的 SC 回看醒目留言，全螢幕時輕點畫面顯示入口。每個房間暫存最近 200 則，關閉功能或重新啟動用戶端後清空	Tap SC to review Super Chats. In fullscreen, tap the video to show SC. Keeps the latest 200 per room until you turn this off or restart the app.
+还没有醒目留言	還沒有醒目留言	No Super Chats yet
+本房间收到的 SC 会留在这里，展示结束后也能回看	本房間收到的 SC 會留在這裡，展示結束後也能回看	Super Chats received in this room stay here after they expire.
+匿名观众	匿名觀眾	Anonymous
+清空本房间的 SC 记录？	清空本房間的 SC 記錄？	Clear Super Chats for this room?
+回到最新	回到最新	Latest
+展示中	展示中	Active
+总督	總督	Governor
+提督	提督	Admiral
+舰长	艦長	Captain
 直播全屏双指缩放	直播全螢幕雙指縮放	Pinch to zoom in fullscreen live streams
 双指缩放直播画面，松手后保持大小。轻点画面，选择「还原屏幕」恢复原大小和位置	雙指縮放直播畫面，放開後保持大小。輕點畫面，選擇「還原螢幕」恢復原始大小和位置	Pinch to resize the live stream and keep the new size. Tap the picture and choose “Reset screen” to restore its size and position
 播放器亮度和音量调节	播放器亮度與音量調整	Player brightness and volume controls

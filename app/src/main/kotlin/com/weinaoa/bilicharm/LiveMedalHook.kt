@@ -2,15 +2,12 @@ package com.weinaoa.bilicharm
 
 import android.app.*
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.os.*
 import android.view.*
 import android.widget.*
 import java.util.*
 import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicBoolean
-import androidx.core.view.isVisible
 import androidx.core.net.toUri
 import androidx.core.content.withStyledAttributes
 
@@ -26,19 +23,6 @@ class LiveMedalHook {
         @JvmField val handler: Handler = Handler(Looper.getMainLooper())
 
         @JvmField var button: TextView? = null
-
-        @JvmField var parent: ViewGroup? = null
-        private var rank: LiveMedalRankRow? = null
-        private var styledRank: LiveMedalRankRow? = null
-        private var enabled = false
-        private var drawer: View? = null
-        private var observer: ViewTreeObserver? = null
-        private val preDraw = ViewTreeObserver.OnPreDrawListener {
-            // Discover newly published Lynx chips before their first visible frame.
-            // A newly added/sized entry needs one layout pass; draw the row and entry together.
-            try { if (enabled) place() else true }
-            catch (ignored: Throwable) { button?.visibility = View.GONE; true }
-        }
 
         @JvmField var closed: Boolean = false
         @JvmField var refreshing: Boolean = false
@@ -62,7 +46,7 @@ class LiveMedalHook {
                 }
                 try {
                     val config = HostSettings.read(activity)
-                    enabled = config.b("LIVE_MEDAL") && !LiveComponent.MEDAL.hidden(config)
+                    val enabled = config.b("LIVE_MEDAL") && !LiveComponent.MEDAL.hidden(config)
                     if (config.b("LIVE_MEDAL") && !enabled) LiveComponent.MEDAL.applied()
                     if (enabled) observe() else removeUi()
                 } catch (ignored: Throwable) {
@@ -80,10 +64,14 @@ class LiveMedalHook {
         }
 
         private fun observe() {
-            if (observer?.isAlive == true) return
-            val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-            observer = content.viewTreeObserver.also { it.addOnPreDrawListener(preDraw) }
-            content.invalidate()
+            if (button != null) return
+            val entry = TextView(activity).apply {
+                text = "☆ 点亮勋章"
+                contentDescription = "一键点亮当前直播间粉丝勋章"
+                setOnClickListener { open() }
+            }
+            LiveRankEntries.attach(activity, entry, medal = true)
+            button = entry
         }
 
         fun close() {
@@ -93,92 +81,13 @@ class LiveMedalHook {
         }
 
         fun removeUi() {
-            observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDraw)
-            observer = null
-            drawer = null
-            rank = null
-            styledRank = null
-            if (((button != null) && (parent != null))) {
-                (button?.parent as? ViewGroup)?.removeView(button)
-            }
+            button?.let { LiveRankEntries.detach(activity, it) }
             button = null
             if ((panel != null)) {
                 (panel)!!.dismiss()
             }
             panel = null
             status = null
-        }
-
-        private fun alignRank() {
-            val target = rank ?: return
-            val entry = button ?: return
-            if (!target.row.isShown || !target.row.isAttachedToWindow ||
-                LiveMoreDrawerHook.visible(drawer)) {
-                entry.visibility = View.GONE
-                return
-            }
-            val rect = target.position(entry.measuredWidth) ?: run {
-                entry.visibility = View.GONE
-                return
-            }
-            // Coordinates belong to the native rank header, never the activity's top layer.
-            // In landscape the host already lays out the child after the cutout inset.
-            entry.x = rect.left.toFloat()
-            entry.y = rect.top.toFloat()
-            entry.visibility = View.VISIBLE
-            FeatureProbe.MEDAL.applied()
-        }
-
-        @Throws(Exception::class)
-        fun place(): Boolean {
-            val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return true
-            drawer = LiveMoreDrawerHook.find(content)
-            val target = LiveMedalRankRow.find(content) ?: run {
-                rank = null
-                button?.visibility = View.GONE
-                return true
-            }
-            rank = target
-            parent = target.host
-            val entry = button ?: TextView(activity).apply {
-                text = "☆ 点亮勋章"
-                gravity = Gravity.CENTER
-                setSingleLine(true)
-                includeFontPadding = false
-                contentDescription = "一键点亮当前直播间粉丝勋章"
-                elevation = 0F
-                visibility = View.GONE
-                setOnClickListener { open() }
-            }.also { button = it }
-            if (!target.sameStyle(styledRank)) {
-                entry.setTextSize(TypedValue.COMPLEX_UNIT_PX, target.paint.textSize)
-                entry.setTextColor(target.paint.color)
-                entry.typeface = target.paint.typeface
-                entry.letterSpacing = target.paint.letterSpacing
-                entry.setPadding(target.padding, 0, target.padding, 0)
-                entry.background = GradientDrawable().apply {
-                    setColor(target.color)
-                    cornerRadius = target.radius
-                }
-                styledRank = target
-            }
-            val height = target.height
-            if (entry.parent !== target.host) {
-                (entry.parent as? ViewGroup)?.removeView(entry)
-                target.host.addView(entry, RelativeLayout.LayoutParams(-2, height))
-            } else if (entry.layoutParams.height != height) {
-                entry.layoutParams = entry.layoutParams.apply { this.height = height }
-            }
-            entry.measure(View.MeasureSpec.makeMeasureSpec(target.row.width, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-            alignRank()
-            // GONE children keep their layout flag until shown again; they must never hold
-            // the native drawer, keyboard or landscape window's drawing hostage.
-            if (entry.isVisible && entry.isLayoutRequested) {
-                target.host.requestLayout()
-                return false
-            }
-            return true
         }
 
         fun open() {
@@ -373,8 +282,8 @@ class LiveMedalHook {
         internal fun install(dex: HostDex) {
             fallbackRoom = runCatching { resolveRoomFallback(dex) }
                 .onFailure { HookRuntime.log("LIVE_MEDAL_ROOM_FALLBACK_UNAVAILABLE: $it") }.getOrNull()
-            LiveMedalApi.bind(dex)
             LiveMedalRankRow.bind(dex)
+            LiveMedalApi.bind(dex)
             val resume = dex.method("live room resume") {
                 searchPackages("com.bilibili.bililive.room")
                 matcher { name("onPostResume"); paramTypes(); returnType("void"); usingStrings("onPostResume(), hashCode = ", "LiveLog") }

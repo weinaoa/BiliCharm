@@ -14,7 +14,7 @@ internal class LiveMedalRankRow private constructor(
     val row: ViewGroup, val host: RelativeLayout, private val lynx: View,
     private val bounds: () -> Rect, private val moreHidden: Boolean,
     val paint: TextPaint, val color: Int, val radius: Float, val padding: Int,
-    val height: Int
+    val height: Int, private val leftLimit: Int, private val confirmed: Boolean = true
 ) {
     fun sameStyle(other: LiveMedalRankRow?): Boolean = other != null &&
         height == other.height && padding == other.padding && color == other.color &&
@@ -22,8 +22,8 @@ internal class LiveMedalRankRow private constructor(
         paint.color == other.paint.color && paint.typeface == other.paint.typeface &&
         paint.letterSpacing == other.paint.letterSpacing
 
-    fun position(width: Int): Rect? {
-        if (!lynx.isShown || lynx.width <= 0 || width <= 0) return null
+    fun positions(medalWidth: Int, scWidth: Int): LiveMedalPlacement.Slots? {
+        if (!lynx.isShown || lynx.width <= 0) return null
         val anchor = bounds()
         val gap = Math.round(4 * row.resources.displayMetrics.density)
         fun Rect.box() = LiveMedalPlacement.Box(left, top, right, bottom)
@@ -43,9 +43,12 @@ internal class LiveMedalRankRow private constructor(
             }
         }
         if (anchor.height() != height) return null
-        val result = LiveMedalPlacement.place(anchor.box(), 0, width, gap, moreHidden, rightLimit) ?: return null
-        return Rect(result.left + origin[0] - parent[0], result.top + origin[1] - parent[1],
-            result.right + origin[0] - parent[0], result.bottom + origin[1] - parent[1])
+        // Don't display SC against the provisional right edge before Lynx publishes the row.
+        val slots = LiveMedalPlacement.slots(anchor.box(), leftLimit, rightLimit, gap, moreHidden,
+            medalWidth, if (confirmed) scWidth else 0)
+        val dx = origin[0] - parent[0]
+        val dy = origin[1] - parent[1]
+        return LiveMedalPlacement.Slots(slots.medal?.offset(dx, dy), slots.sc?.offset(dx, dy))
     }
 
     companion object {
@@ -60,6 +63,26 @@ internal class LiveMedalRankRow private constructor(
         }
 
         private fun children(node: Any) = (call(node, "getChildren") as? List<*>)?.filterNotNull().orEmpty()
+
+        // Ranks can be flattened even when the right-hand shortcut has a native view.
+        private fun occupied(view: View, anchor: Rect, density: Float): Int {
+            val binding = lynxBindings ?: return 0
+            val root = call(view, "getLynxUIRoot") ?: return 0
+            // The left flex container stretches all the way to "More". Only its actual
+            // rank chips and visible text occupy space, never the container's empty tail.
+            fun edge(node: Any): Int {
+                val box = binding.bounds(node)
+                if (box.left >= anchor.left || box.isEmpty || box.bottom <= anchor.top ||
+                    box.top >= anchor.bottom || binding.nativeView(node)?.alpha == 0f ||
+                    call(node, "getAlpha") == 0f) return 0
+                val entry = LiveComponent.header(2, binding.label(node))
+                if (entry == LiveComponent.HOT || entry == LiveComponent.POPULAR ||
+                    binding.layout(node) != null) return box.right
+                return children(node).maxOfOrNull(::edge) ?: 0
+            }
+            val end = children(root).maxOfOrNull(::edge) ?: 0
+            return if (end > 0) end + Math.round(4 * density) else 0
+        }
         private fun label(lynx: LynxRankBindings, node: Any, text: String): Any? {
             if (lynx.label(node) == text) return node
             return children(node).firstNotNullOfOrNull { label(lynx, it, text) }
@@ -135,7 +158,8 @@ internal class LiveMedalRankRow private constructor(
                     color = android.graphics.Color.WHITE
                 }
                 return LiveMedalRankRow(row, host, view, { anchor }, chip?.alpha == 0f, paint,
-                    chip?.let(::surface) ?: DEFAULT_FILL, anchor.height() / 2f, (7 * density).toInt(), anchor.height())
+                    chip?.let(::surface) ?: DEFAULT_FILL, anchor.height() / 2f, (7 * density).toInt(), anchor.height(),
+                    occupied(view, anchor, density), confirmed = chip != null)
             }
             return findFlattened(row, host, view)
         }
@@ -161,7 +185,7 @@ internal class LiveMedalRankRow private constructor(
             LiveMedalRankRow(row, host, view, { lynx.bounds(chip) }, captionHidden(lynx, chip, text) == true,
                 TextPaint(layout.paint), color.takeIf { android.graphics.Color.alpha(it) > 0 } ?: DEFAULT_FILL,
                 outline.radius.takeIf { it > 0F } ?: anchor.height() / 2F,
-                padding, anchor.height())
+                padding, anchor.height(), occupied(view, anchor, row.resources.displayMetrics.density))
         }.getOrNull()
     }
 }
