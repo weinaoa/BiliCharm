@@ -18,9 +18,10 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
     override fun onActivityResumed(activity: Activity) {
         if (activity.javaClass.name != "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3") return
         val config = settings()
-        if (!config.b(LiveComponent.ENABLED) || config.liveComponents.none {
-                it != JOIN && it != LIKE && it != CHAT_TOGGLE && it != MEDAL && it != GUARD_STICKER && it != FULLSCREEN
-            }) return
+        val hide = config.b(LiveComponent.ENABLED) && config.liveComponents.any {
+            it != JOIN && it != LIKE && it != CHAT_TOGGLE && it != MEDAL && it != GUARD_STICKER && it != FULLSCREEN
+        }
+        if (!hide && !config.b(LiveNameFit.MARQUEE)) return
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         rooms.getOrPut(activity) { Room(content) }.refresh()
     }
@@ -62,12 +63,12 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
                     if (previous?.values != config.values) restore()
                     previous = config
                 }
-                val pager = root.child("rv_room_list") as? ViewGroup ?: return
                 header.beginLayout()
+                val pager = root.child("rv_room_list") as? ViewGroup ?: return header.endLayout()
                 for (i in 0 until pager.childCount) {
                     val page = pager.getChildAt(i)
                     val room = page.child("business_container") ?: continue
-                    val player = if (FANS.hidden(config) || VOYAGE.hidden(config))
+                    val player = if (LiveNameFit.needed(config))
                         page.child("player_biz_container") else null
                     applyRoom(room, config, player)
                 }

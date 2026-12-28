@@ -846,6 +846,9 @@ B站	B站	Bilibili
 请在平板直播间测试	請在平板直播間測試	Test in a live room on a tablet
 直播交互 • 组件隐藏 • 粉丝勋章	直播互動 • 元件隱藏 • 粉絲勳章	Interactions • Hidden components • Medals
 直播间布局	直播間版面	Live room layout
+主播昵称走马灯	主播暱稱跑馬燈	Scrolling streamer name
+无法更新主播昵称	無法更新主播暱稱	Unable to update streamer name
+进入主播昵称显示不全的直播间	進入主播暱稱顯示不全的直播間	Open a live room with a truncated streamer name
 直播间组件隐藏	直播間元件隱藏	Hide live room components
 修复弹幕按钮错位	修復彈幕按鈕錯位	Fix misplaced danmaku button
 全屏按钮随弹幕按钮显隐	全螢幕按鈕隨彈幕按鈕顯示或隱藏	Show and hide the fullscreen button with the danmaku button

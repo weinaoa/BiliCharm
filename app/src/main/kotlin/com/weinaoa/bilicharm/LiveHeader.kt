@@ -67,10 +67,10 @@ internal class LiveHeader {
                 nodes.forEach(::visit)
                 if (fullscreen && row == 2 && (HOT.hidden(config) || POPULAR.hidden(config)))
                     angles.apply(access, view, nodes, config, pass)
-                if (row == 1 && player != null && (FANS.hidden(config) || VOYAGE.hidden(config)))
+                if (row == 1 && player != null)
                     names.apply(access, nodes, player, config, view.width, pass)
             }
-            if (FANS.hidden(config) || VOYAGE.hidden(config) || AUDIENCE.hidden(config)) scan(top, 1)
+            if (LiveNameFit.needed(config) || AUDIENCE.hidden(config)) scan(top, 1)
             if (HOT.hidden(config) || POPULAR.hidden(config) || MORE.hidden(config) || COMPANION.hidden(config)) scan(ranks, 2)
             if (PLANET.hidden(config) || WISHLIST.hidden(config) || BANNER.hidden(config)) scan(cards, 3)
 

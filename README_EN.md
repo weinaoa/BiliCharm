@@ -32,9 +32,7 @@
 ### Enhancements
 
 - **Video** · Keep recommendations after refresh, customize playback speed, swipe up to lock speed, fullscreen gestures, disable the Story long-press menu
-- **Live** · Gesture controls, zoom, hide live room components, activate fan badges, review expired Super Chats
-  - Enable Super Chat under Live, then save and restart. Tap SC in the top ranking row to read messages. A red dot indicates unread messages. In fullscreen, tap the video to show the controls first.
-  - Holds up to 200 received messages per room for up to 8 rooms in memory. Withdrawals remove individual messages. Disabling the feature or restarting the client clears all history.
+- **Live** · Gesture controls, zoom, scrolling streamer name, hide live room components, activate fan badges, Super Chat panel
 - **Danmaku** · Merging, timestamp jumps, frame rate
 - **Comments** · Precise timestamps, comment filters
 

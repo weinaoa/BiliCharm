@@ -229,14 +229,15 @@ class InAppSettings {
 
     private fun rowLayout(): LinearLayout = widgets.row()
 
-    private fun rowLabels(row: LinearLayout, title: String, summary: String?) {
+    private fun rowLabels(row: LinearLayout, title: String, summary: String?): TextView? {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         row.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
         column.addView(widgets.label(title, 16).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         })
-        if (!summary.isNullOrEmpty()) {
-            column.addView(widgets.label(summary, 13, muted), LinearLayout.LayoutParams(-1, -2).apply {
+        if (summary.isNullOrEmpty()) return null
+        return widgets.label(summary, 13, muted).also {
+            column.addView(it, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(4)
             })
         }
@@ -355,7 +356,7 @@ class InAppSettings {
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setPadding(0, dp(4), 0, 0)
                     })
-                    addView(widgets.label(entry.field.help, 13, muted).apply {
+                    if (entry.field.help.isNotEmpty()) addView(widgets.label(entry.field.help, 13, muted).apply {
                         setPadding(0, dp(4), 0, 0)
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
@@ -747,8 +748,7 @@ class InAppSettings {
     private fun field(f: Config.Field) {
         if (f.key == BackToTop.X || f.key == BackToTop.Y) return positionSlider(f)
         var box: LinearLayout = rowLayout()
-        rowLabels(box, f.label, fieldSummary(f))
-        var description: TextView = (((box.getChildAt(0) as LinearLayout)).getChildAt(1) as TextView)
+        val description = rowLabels(box, f.label, fieldSummary(f))
         if (f.value is Boolean) {
             var toggle: Switch = SettingsWidgets(context, dark, language).switch(f.label, (config)!!.b(f.key))
             toggle.setContentDescription(tr(f.label))
@@ -767,7 +767,7 @@ class InAppSettings {
                 box.setEnabled(!off)
                 toggle.setEnabled(!off)
                 toggle.setChecked((config)!!.b(f.key))
-                description.setText(tr(help(f))) })
+                description?.text = tr(help(f)) })
         } else {
             var arrow: TextView = label("›", 22, muted)
             arrow.setPadding(dp(8), 0, 0, 0)
@@ -778,7 +778,7 @@ class InAppSettings {
             bindings.put(f.key, lambda@ { var off: Boolean = disabled(f)
                 box.setAlpha((if (off) .4F else 1F))
                 box.setEnabled(!off)
-                description.setText(fieldSummary(f)) })
+                description?.text = fieldSummary(f) })
         }
         addRow(box)
         fieldRows[f.key] = box

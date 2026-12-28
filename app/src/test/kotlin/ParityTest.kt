@@ -60,7 +60,7 @@ class ParityTest {
 
         @JvmStatic fun main(args: Array<String>) {
             var c: Config = exact()
-            check((Config.FIELDS.size == 116), "schema option count")
+            check((Config.FIELDS.size == 117), "schema option count")
             check(!Config().b("HOME_RECOMMENDATION_HISTORY"), "home recommendation history defaults off")
             check(!Config().b("STORY_DISABLE_LONG_PRESS_MENU"), "Story long-press menu stays available by default")
             check(!Config().b("LIVE_DISABLE_MORE_DRAWER"), "live recommendation drawer opt-in")

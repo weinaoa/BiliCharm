@@ -29,11 +29,18 @@ object SettingsPagesTest {
         check("直播间组件隐藏" !in pages)
         val fix = "LIVE_DANMAKU_BUTTON_FIX"
         val sync = "LIVE_FULLSCREEN_BUTTON_SYNC"
-        check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(sync, fix, masterKey, items))
+        val marquee = LiveNameFit.MARQUEE
+        check(SettingsPages.groups("直播").single { masterKey in it.keys }.keys == listOf(marquee, sync, fix, masterKey, items))
+        check(SettingsSearch.find("昵称滚动").any { it.field.key == marquee && it.page == "直播" })
+        check(!LiveNameFit.needed(Config()))
+        val scrolling = SettingsStore.decode(SettingsStore.encode(Config().with(marquee, true)), Config()).config
+        check(LiveNameFit.needed(scrolling) && !scrolling.b(masterKey) && FeatureProbe.ANCHOR_MARQUEE.enabled(scrolling))
         check(!Config().b(sync))
         check(SettingsSearch.find("隐藏全屏按钮").any { it.field.key == sync && it.page == "直播" })
         check(SettingsSearch.find("隐藏全屏按钮").any { it.field.key == items && it.page == "直播" })
         val previous = SettingsStore.decode("""{"$masterKey":true,"$items":"FANS","$sync":true}""", Config()).config
+        check(!previous.b(marquee) && LiveNameFit.needed(previous))
+        check(!LiveNameFit.needed(previous.with(masterKey, false)))
         check(!LiveComponent.FULLSCREEN.hidden(previous) && FeatureProbe.FULLSCREEN_BUTTON.enabled(previous))
         for (follow in listOf(false, true)) {
             val chosen = previous.with(sync, follow).with(items, "FANS,FULLSCREEN")

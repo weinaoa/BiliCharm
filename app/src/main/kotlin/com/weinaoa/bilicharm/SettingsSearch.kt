@@ -58,6 +58,7 @@ internal object SettingsSearch {
         "IGNORED_UPDATE" to "忽略 更新 版本 update ignore version",
         "FULLSCREEN_GESTURE" to "视频全屏 直播全屏 直播间全屏 上下滑 横屏 竖屏 横屏直播 播放器",
         "LIVE_DISABLE_VERTICAL_SWIPE" to "禁止上下滑切换直播间 禁止切房 关闭切房 禁用切房 滑动切房",
+        LiveNameFit.MARQUEE to "直播间 主播名字 主播名称 昵称滚动 滚动显示",
         "LIVE_DANMAKU_BUTTON_FIX" to "直播弹幕按钮 弹幕开关 弹幕按钮错位 退出全屏 位置偏移 间距",
         "LIVE_FULLSCREEN_BUTTON_SYNC" to "直播全屏按钮 隐藏全屏按钮 全屏键 常驻 自动隐藏 点击显隐 播放器控制栏",
         "LIVE_MEDIA_NOTIFICATION" to "直播媒体通知 媒体卡片 HyperOS 小米 澎湃 通知栏 后台播放 暂停 恢复",

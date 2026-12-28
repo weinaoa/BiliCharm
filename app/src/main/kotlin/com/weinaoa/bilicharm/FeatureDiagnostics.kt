@@ -80,6 +80,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
     LIVE_GESTURE("FULLSCREEN_GESTURE", FeatureAdapter.LIVE_GESTURE, "直播"),
     LIVE_PINCH("LIVE_FULLSCREEN_PINCH", FeatureAdapter.LIVE_PINCH),
     LIVE_SC("LIVE_SC_PANEL", FeatureAdapter.LIVE_SC),
+    ANCHOR_MARQUEE(LiveNameFit.MARQUEE, FeatureAdapter.COMPONENTS),
     SWIPE("LIVE_DISABLE_VERTICAL_SWIPE", FeatureAdapter.LIVE_GESTURE),
     DRAWER("LIVE_DISABLE_MORE_DRAWER", FeatureAdapter.DRAWER),
     DIRECT("LIVE_TABLET_DIRECT_FULLSCREEN", FeatureAdapter.DIRECT),
@@ -187,6 +188,7 @@ internal enum class FeatureProbe(val key: String, val adapter: FeatureAdapter, v
                     LIVE_GESTURE, VIDEO_GESTURE -> add("在画面中部滑动切换全屏")
                     LIVE_PINCH -> add("在全屏直播画面上双指缩放")
                     LIVE_SC -> add("在直播间接收醒目留言")
+                    ANCHOR_MARQUEE -> add("进入主播昵称显示不全的直播间")
                     DANMAKU_BUTTON -> add("退出直播全屏后，出现错位时自动修复")
                     FULLSCREEN_BUTTON -> add("点击直播画面收起控制栏")
                     TIME, FILTER -> add("进入评论区后刷新检测")

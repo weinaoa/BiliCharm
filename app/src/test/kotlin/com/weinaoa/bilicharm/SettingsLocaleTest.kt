@@ -4,7 +4,7 @@ package com.weinaoa.bilicharm
 object SettingsLocaleTest {
     @JvmStatic fun main(args: Array<String>) {
         check(SettingsText.sources().size > 650)
-        val ui = Config.FIELDS.flatMap { listOf(it.label, it.help) } +
+        val ui = Config.FIELDS.flatMap { listOfNotNull(it.label, it.help.takeIf(String::isNotEmpty)) } +
             SettingsPages.categories.flatMap { listOf(it.title, it.summary) } +
             SettingsPages.allPages().flatMap { page -> SettingsPages.groups(page).flatMap { spec ->
                 listOf(spec.title) + spec.links.flatMap { listOf(it.title, it.summary) }
@@ -35,6 +35,8 @@ object SettingsLocaleTest {
         check(SettingsSearch.find("播放器亮度與音量調整", language = "zh-TW").any { it.field.key == "LIVE_TABLET_LEVELS" })
         for (language in listOf("zh-CN", "zh-TW", "en")) check(Config().with("APP_LANGUAGE", language).s("APP_LANGUAGE") == language)
         check(runCatching { Config().with("APP_LANGUAGE", "xx") }.isFailure)
+        check(SettingsSearch.find("scrolling streamer", language = "en").any { it.field.key == LiveNameFit.MARQUEE })
+        check(SettingsSearch.find("跑馬燈", language = "zh-TW").any { it.field.key == LiveNameFit.MARQUEE })
         val raw = "评论区 /测试词/\n123456"
         val config = Config().with(CommentFilterOptions.TEXT, raw).with("APP_LANGUAGE", "en")
         check(config.s(CommentFilterOptions.TEXT) == raw) // UI language never rewrites stored rules.
