@@ -89,7 +89,8 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
                 if (QUICK_GIFT.hidden(config)) hide(button("v_speedy_send_progress"), QUICK_GIFT)
                 if (GIFT.hidden(config)) hide(button("send_gift_layout"), GIFT)
             }
-            header.apply(config, controller.child("fl_rank_lynx"), controller.child("ll_left_area"), null, player)
+            header.apply(config, controller.child("fl_rank_lynx"), controller.child("ll_left_area"), null, player,
+                fullscreen = true)
         }
 
         private fun applyRoom(room: View, config: Config, player: View?) {

@@ -72,9 +72,13 @@ internal class LiveMedalRankRow private constructor(
             // rank chips and visible text occupy space, never the container's empty tail.
             fun edge(node: Any): Int {
                 val box = binding.bounds(node)
+                val native = binding.nativeView(node)
                 if (box.left >= anchor.left || box.isEmpty || box.bottom <= anchor.top ||
-                    box.top >= anchor.bottom || binding.nativeView(node)?.alpha == 0f ||
+                    box.top >= anchor.bottom || native?.alpha == 0f ||
                     call(node, "getAlpha") == 0f) return 0
+                // Native groups like the camera picker draw their children in local coordinates.
+                if (native?.parent === view && native.isShown && box.right <= anchor.left)
+                    return Math.round(native.x + native.width)
                 val entry = LiveComponent.header(2, binding.label(node))
                 if (entry == LiveComponent.HOT || entry == LiveComponent.POPULAR ||
                     binding.layout(node) != null) return box.right

@@ -124,6 +124,32 @@ internal class SuperChatReader(private val item: Class<*>) {
     private val translated = runCatching { item.field("messageTrans", String::class.java) }.getOrNull()
     private val mystery = item.getMethod("isMystery").also { require(it.returnType == java.lang.Boolean.TYPE) }
     private val info = runCatching { item.field("uinfo") }.getOrNull()
+    // Use the host's display getters, which filter medal types. Older clients may
+    // lack these methods. Never retain the account or the host's medal object.
+    private val medal = runCatching {
+        val primary = item.getMethod("getMedalInfo").also { require(!Modifier.isStatic(it.modifiers)) }
+        val type = primary.returnType
+        val group = runCatching { item.getMethod("getGroupMedal") }.getOrNull()
+            ?.takeIf { !Modifier.isStatic(it.modifiers) && it.returnType == type }
+        val label = type.field("medalName", String::class.java)
+        val level = type.field("medalLevel", Integer.TYPE)
+        fun color(method: String) = type.getMethod(method).also {
+            require(!Modifier.isStatic(it.modifiers) && it.returnType == Integer.TYPE)
+        }
+        val startColor = color("getMedalColorStart")
+        val endColor = color("getMedalColorEnd")
+        val textColor = color("getMedalColorText")
+        fun readMedal(value: Any): SuperChatMedal? {
+            val badge = primary.invoke(value) ?: group?.invoke(value) ?: return null
+            val text = (label.get(badge) as? String)?.takeIf { it.isNotBlank() } ?: return null
+            val number = level.getInt(badge).takeIf { it > 0 } ?: return null
+            fun tint(method: java.lang.reflect.Method, fallback: Int) =
+                (method.invoke(badge) as Int).takeIf { it ushr 24 != 0 } ?: fallback
+            val start = tint(startColor, 0xff546b86.toInt())
+            return SuperChatMedal(text, number, start, tint(endColor, start), tint(textColor, -1))
+        }
+        ::readMedal
+    }.getOrNull()
     private val displayName = info?.let {
         runCatching {
             item.classLoader!!.loadClass("com.bilibili.bililive.uinfo.LiveUserInfoKt")
@@ -154,7 +180,8 @@ internal class SuperChatReader(private val item: Class<*>) {
         }.getOrNull()
         val level = if (anonymous) 0 else runCatching { guard?.invoke(value) as? Int }.getOrNull() ?: 0
         val translation = (translated?.get(value) as? String)?.takeIf { it.isNotBlank() && it != text }
-        return SuperChat(id.getLong(value), sender, text, price.getInt(value), sent, expires, avatar, level, translation)
+        val badge = if (anonymous) null else runCatching { medal?.invoke(value) }.getOrNull()
+        return SuperChat(id.getLong(value), sender, text, price.getInt(value), sent, expires, avatar, level, translation, badge)
     }
 
     private companion object { const val MAX_SECONDS = 253402300799L }

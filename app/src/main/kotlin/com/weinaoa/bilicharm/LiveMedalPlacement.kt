@@ -8,6 +8,21 @@ internal object LiveMedalPlacement {
     }
     data class Slots(val medal: Box?, val sc: Box?)
 
+    /** Use actual starts, including the host's gap after each chip. */
+    data class RankShifts(val rank: Int, val camera: Int)
+
+    fun rankShifts(ranks: List<IntRange>, hidden: List<Boolean>, cameraLeft: Int): RankShifts? {
+        if (ranks.size !in 1..2 || hidden.size != ranks.size || hidden.none { it }) return null
+        var removed = 0
+        var shift = 0
+        for ((index, rank) in ranks.withIndex()) {
+            val next = ranks.getOrNull(index + 1)?.first ?: cameraLeft
+            if (rank.first < 0 || rank.isEmpty() || rank.last >= next) return null
+            if (hidden[index]) removed += next - rank.first else shift = -removed
+        }
+        return RankShifts(shift, -removed)
+    }
+
     fun slots(
         more: Box, leftLimit: Int, rightLimit: Int, gap: Int, moreHidden: Boolean,
         medalWidth: Int, scWidth: Int

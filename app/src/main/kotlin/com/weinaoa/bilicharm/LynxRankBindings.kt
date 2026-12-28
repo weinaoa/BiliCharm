@@ -19,7 +19,8 @@ internal class LynxRankBindings(dex: HostDex) {
     }
     private val sizeFields = layoutWriter.usingFields.filter { it.usingType.isWrite() }
         .map { it.field }.filter { it.className == base && it.typeName == "int" }.distinctBy { it.descriptor }
-    private val dimensions = resolveDimensions(dex)
+    private val originFields = resolveOrigins()
+    private val dimensions = (originFields.take(2) + sizeFields.take(2)).map { reader(dex, it, "int") }
     private val labelWriter = named(dex, base, "setAccessibilityLabel", "void")
     private val label = reader(dex, labelWriter.writtenField(base, "java.lang.String"), "java.lang.CharSequence")
     private val flatText = "$uiPackage.text.FlattenUIText"
@@ -40,7 +41,7 @@ internal class LynxRankBindings(dex: HostDex) {
     val anchorSource = runCatching { LiveAnchorSource(dex) }
         .onFailure { HookRuntime.log("LIVE_ANCHOR_SOURCE_UNSUPPORTED: $it") }.getOrNull()
 
-    // setWidth is obfuscated in older Lynx builds. Match the field verified by resolveDimensions.
+    // setWidth is obfuscated in older Lynx builds. Match the field verified by resolveOrigins.
     val widthWriter = runCatching {
         val matches = mutableListOf<MethodRef>()
         dex.each { reader ->
@@ -59,6 +60,35 @@ internal class LynxRankBindings(dex: HostDex) {
         }
         matches.single().getMethodInstance(dex.loader).apply { isAccessible = true }
     }.onFailure { HookRuntime.log("LIVE_ANCHOR_WIDTH_UNSUPPORTED: $it") }.getOrNull()
+
+    // setPosition writes drawing X, drawing Y, local Y, local X. The local X field
+    // and the pair of writes in setLeft distinguish the setter from setTop.
+    class RankPosition(private val origin: java.lang.reflect.Field, private val setter: java.lang.reflect.Method) {
+        fun left(node: Any) = origin.getInt(node)
+        fun move(node: Any, x: Int) { setter.invoke(node, x) }
+    }
+
+    val rankPosition = runCatching {
+        val matches = mutableListOf<MethodRef>()
+        dex.each { reader ->
+            matches += reader.findMethod("Lynx rank left setter") {
+                matcher {
+                    declaredClass(base); paramTypes("int"); returnType("void")
+                    opNames(listOf("iput", "iput", "invoke-virtual", "return-void"))
+                }
+            }.filter { method ->
+                val fields = method.usingFields
+                fields.size == 2 && fields.all { it.usingType.isWrite() } &&
+                    fields.first().field.descriptor == originFields.first().descriptor &&
+                    fields.last().field.descriptor == originFields.last().descriptor &&
+                    method.invokes.singleOrNull()?.let {
+                        it.className == base && it.paramCount == 0 && it.returnTypeName == "void"
+                    } == true
+            }
+        }
+        val origin = originFields.last().getFieldInstance(dex.loader).apply { isAccessible = true }
+        RankPosition(origin, matches.single().getMethodInstance(dex.loader).apply { isAccessible = true })
+    }.onFailure { HookRuntime.log("LIVE_RANK_LEFT_UNSUPPORTED: $it") }.getOrNull()
 
     fun textField() = drawnLayout ?: requireNotNull(textLayout).declaringClass.declaredFields.single {
         it.type == Layout::class.java && !java.lang.reflect.Modifier.isStatic(it.modifiers)
@@ -93,7 +123,7 @@ internal class LynxRankBindings(dex: HostDex) {
         }.field.getFieldInstance(dex.loader).apply { isAccessible = true }
     }
 
-    private fun resolveDimensions(dex: HostDex): List<java.lang.reflect.Method> {
+    private fun resolveOrigins(): List<FieldRef> {
         val place = layoutWriter.invokes.single {
             it.className == base && it.paramTypeNames == listOf("int", "int") && it.returnTypeName == "void"
         }
@@ -104,7 +134,7 @@ internal class LynxRankBindings(dex: HostDex) {
             .map { it.field }.filter { it.className == base && it.typeName == "int" }.take(4)
         require(sizeFields.size >= 2 && originFields.size == 4 &&
             compared.map { it.descriptor } == (sizeFields.take(2) + originFields.take(2)).map { it.descriptor })
-        return (originFields.take(2) + sizeFields.take(2)).map { reader(dex, it, "int") }
+        return originFields
     }
 
     private fun reader(dex: HostDex, field: FieldRef, type: String): java.lang.reflect.Method {

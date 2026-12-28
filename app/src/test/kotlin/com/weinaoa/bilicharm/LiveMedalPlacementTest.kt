@@ -33,6 +33,17 @@ object LiveMedalPlacementTest {
         // The row begins at y=222 on screen inside a header starting below a 90px inset.
         check(full.sc?.offset(0, 222 - 90) == LiveMedalPlacement.Box(542, 135, 641, 195))
         check(full.medal?.offset(90, 192) == LiveMedalPlacement.Box(742, 195, 961, 255))
-        println("Live medal rank-row placement tests passed: 22")
+        val ranks = listOf(33 until 176, 187 until 330)
+        fun shift(hot: Boolean, popular: Boolean) = LiveMedalPlacement.rankShifts(ranks, listOf(hot, popular), 341)
+        check(shift(false, false) == null)
+        check(shift(true, true) == LiveMedalPlacement.RankShifts(0, -308))
+        check(shift(true, false) == LiveMedalPlacement.RankShifts(-154, -154))
+        check(shift(false, true) == LiveMedalPlacement.RankShifts(0, -154))
+        check(LiveMedalPlacement.rankShifts(listOf(33..175, 187..447), listOf(false, true), 459) ==
+            LiveMedalPlacement.RankShifts(0, -272))
+        check(LiveMedalPlacement.rankShifts(listOf(33..175), listOf(true), 187)?.camera == -154)
+        check(LiveMedalPlacement.rankShifts(ranks, listOf(true, true), 260) == null)
+        check(LiveMedalPlacement.rankShifts(emptyList(), emptyList(), 33) == null)
+        println("Live rank-row placement tests passed: 30")
     }
 }

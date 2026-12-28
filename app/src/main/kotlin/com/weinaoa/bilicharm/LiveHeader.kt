@@ -12,6 +12,7 @@ internal class LiveHeader {
     private val states = WeakHashMap<Any, State>()
     private val names = LiveAnchorName()
     private var pass = 0
+    private val angles = LiveMultiview()
     private var failed = false
     private var api: Access? = null
 
@@ -30,7 +31,7 @@ internal class LiveHeader {
         fun children(node: Any) = (children.invoke(node) as List<*>).filterNotNull()
     }
 
-    fun apply(config: Config, top: View?, ranks: View?, cards: View?, player: View?) {
+    fun apply(config: Config, top: View?, ranks: View?, cards: View?, player: View?, fullscreen: Boolean = false) {
         val binding = LiveMedalRankRow.lynxBindings ?: return
         if (failed) return
         try {
@@ -64,6 +65,8 @@ internal class LiveHeader {
                     } else if (row != 1) access.children(node).forEach(::visit)
                 }
                 nodes.forEach(::visit)
+                if (fullscreen && row == 2 && (HOT.hidden(config) || POPULAR.hidden(config)))
+                    angles.apply(access, view, nodes, config, pass)
                 if (row == 1 && player != null && (FANS.hidden(config) || VOYAGE.hidden(config)))
                     names.apply(access, nodes, player, config, view.width, pass)
             }
@@ -93,6 +96,7 @@ internal class LiveHeader {
 
     private fun release(a: Access, all: Boolean) {
         names.release(if (all) null else pass)
+        angles.release(a, if (all) null else pass)
         val iterator = states.entries.iterator()
         while (iterator.hasNext()) {
             val (node, state) = iterator.next()

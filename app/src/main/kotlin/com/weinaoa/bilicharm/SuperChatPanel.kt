@@ -113,7 +113,7 @@ internal class SuperChatPanel(
             addView(rank, FrameLayout.LayoutParams(-2, dp(13), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
 
-        fun bind(item: SuperChat, tier: SuperChatTier) {
+        fun bind(item: SuperChat, colors: SuperChatTier.Colors) {
             initial.text = if (item.sender.isBlank()) "?" else item.sender.take(Character.charCount(item.sender.codePointAt(0)))
             val role = when (item.guard) {
                 1 -> "总督" to 0xffc73b4e.toInt()
@@ -123,7 +123,7 @@ internal class SuperChatPanel(
             }
             initial.setTextColor(0xff1a1b1e.toInt())
             background = role?.let { background(it.second, 24) }
-            portrait.background = background(tier.header, 24)
+            portrait.background = background(colors.header, 24)
             initial.setBackgroundColor(0x261a1b1e)
             rank.isVisible = role != null
             if (role != null) {
@@ -147,6 +147,13 @@ internal class SuperChatPanel(
         private val avatar = Avatar()
         private val ink = 0xff1a1b1e.toInt()
         private val price = label("", 16f, ink)
+        private val medal = label("", 11f).apply {
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = dp(88)
+            setPadding(dp(5), 0, dp(5), 0)
+            gravity = Gravity.CENTER
+        }
         private val sender = label("", 16f, ink).apply {
             setTypeface(null, Typeface.BOLD)
             setSingleLine()
@@ -165,10 +172,17 @@ internal class SuperChatPanel(
             addView(LinearLayout(activity).apply {
                 orientation = VERTICAL
                 setPadding(dp(6), 0, 0, 0)
-                addView(sender, -1, -2)
-                addView(price, -1, -2)
+                addView(LinearLayout(activity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(medal, LayoutParams(-2, -2).apply { marginEnd = dp(4) })
+                    addView(sender, LayoutParams(0, -2, 1f))
+                }, -1, -2)
+                addView(LinearLayout(activity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(price, LayoutParams(0, -2, 1f))
+                    addView(stamp)
+                }, -1, -2)
             }, LayoutParams(0, -2, 1f))
-            addView(stamp)
         }
         init {
             orientation = VERTICAL
@@ -178,19 +192,31 @@ internal class SuperChatPanel(
             addView(message, -1, -2)
         }
         fun bind(item: SuperChat) {
-            val tier = SuperChatTier.forPrice(item.price)
-            header.setBackgroundColor(tier.header)
-            message.setBackgroundColor(tier.body)
-            avatar.bind(item, tier)
+            val now = System.currentTimeMillis() / 1000
+            val colors = item.colorsAt(now)
+            header.setBackgroundColor(colors.header)
+            message.setBackgroundColor(colors.body)
+            message.setTextColor(colors.text)
+            avatar.bind(item, colors)
+            medal.isVisible = item.medal != null
+            item.medal?.let { badge ->
+                medal.text = buildSpannedString {
+                    append(badge.name)
+                    bold { append(" ").append(badge.level.toString()) }
+                }
+                medal.setTextColor(badge.text)
+                medal.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(badge.start, badge.end)).apply { cornerRadius = dp(12).toFloat() }
+            }
             price.text = buildSpannedString {
                 append("CN¥")
                 bold { append(amount.format(item.price)) }
             }
             sender.text = item.sender.ifBlank { tr("匿名观众") }
-            val active = item.expires > System.currentTimeMillis() / 1000
+            val active = item.activeAt(now)
             val clock = time.format(Instant.ofEpochSecond(item.sent))
             stamp.gravity = Gravity.END
-            stamp.text = if (active) "$clock\n${tr("展示中")}" else clock
+            stamp.text = if (active) "${tr("展示中")} · $clock" else clock
             message.text = item.translation?.let { "${item.message}\n🌐 $it" } ?: item.message
         }
     }

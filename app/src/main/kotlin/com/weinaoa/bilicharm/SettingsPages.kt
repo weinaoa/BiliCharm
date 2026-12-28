@@ -127,7 +127,7 @@ internal object SettingsPages {
         ),
         "直播" to listOf(
             section("直播交互",
-                toggle("LIVE_SC_PANEL", "SC 面板", "点击直播间的 SC 回看醒目留言，全屏时轻点画面显示入口。每个房间暂存最近 200 条，关闭功能或重启客户端后清空"),
+                toggle("LIVE_SC_PANEL", "SC 面板", "查看醒目留言记录"),
                 toggle("LIVE_DISABLE_VERTICAL_SWIPE", "禁止上下滑切换直播间", "关闭滑动切房，保留弹幕列表滚动"),
                 toggle("LIVE_DISABLE_MORE_DRAWER", "禁止左滑打开更多直播", "禁止左滑入口，仍可点击打开更多直播"),
                 toggle("LIVE_FULLSCREEN_PINCH", "直播全屏双指缩放", "双指缩放直播画面，松手后保持大小。轻点画面，选择「还原屏幕」恢复原大小和位置"),
