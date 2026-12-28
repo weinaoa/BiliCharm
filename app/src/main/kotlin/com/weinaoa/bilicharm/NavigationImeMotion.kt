@@ -3,6 +3,7 @@ package com.weinaoa.bilicharm
 
 import android.app.Activity
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -57,9 +58,26 @@ internal class VideoEditorStatus(private val window: Window) {
     }
 }
 
-internal fun replyDialogResizesForIme(owner: String, height: Int, softInputMode: Int): Boolean =
-    owner == COMPOSE_VERTEX && height == LayoutParams.MATCH_PARENT &&
-        softInputMode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+internal fun composeCommentEditorWindow(owner: String, width: Int, height: Int, gravity: Int, mode: Int): Boolean =
+    owner == COMPOSE_VERTEX && width == LayoutParams.MATCH_PARENT && height == LayoutParams.MATCH_PARENT &&
+        gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM &&
+        mode and LayoutParams.SOFT_INPUT_MASK_ADJUST == LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
+// A cold deep link can compose the toolbar before the Opus hook finishes installing.
+internal fun Activity.isOpusDetail(): Boolean {
+    val route = intent?.data ?: intent?.getStringExtra("blrouter.pureurl")?.let(Uri::parse) ?: return false
+    return isOpusDetailRoute(route.scheme, route.host, route.path)
+}
+
+internal fun isOpusDetailRoute(scheme: String?, host: String?, path: String?): Boolean {
+    if (scheme != "bilibili" || path == null) return false
+    val matches = when (path.substringBeforeLast('/')) {
+        "/detail" -> host == "following" || host == "opus"
+        "/cmp/detail" -> host == "opus"
+        else -> false
+    }
+    return matches && (path.substringAfterLast('/').toLongOrNull() ?: 0L) > 0L
+}
 
 internal fun supportsContinuousKeyboard(activity: Activity): Boolean {
     if (Build.VERSION.SDK_INT < 30) return false

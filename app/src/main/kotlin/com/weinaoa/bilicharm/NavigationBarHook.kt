@@ -300,6 +300,7 @@ internal class NavigationBarHook(
         private var videoEditor = false
         private var editorStatus: VideoEditorStatus? = null
         private val messageDialog: Boolean
+        private val opusDetailDialog: Boolean
         private var keyboard: NavigationImeMotion? = null
         private var replyEditorId = View.NO_ID
         private val statusPadding = NativeStatusPadding()
@@ -346,6 +347,7 @@ internal class NavigationBarHook(
             }
             requireBottomWindow = requireBottom
             this.messageDialog = messageDialog
+            opusDetailDialog = requireBottom && a.javaClass.name == COMPOSE_VERTEX && a.isOpusDetail()
             messageInsets = if (dialogWindow) null else MessageNavigationInsets.forActivity(a)
             if (!dialogWindow && a.javaClass.name == "com.bilibili.lib.ui.GeneralActivity") {
                 replyEditorId = a.resources.externalIdentifier("fake_input_layout", "id", a.packageName)
@@ -413,6 +415,13 @@ internal class NavigationBarHook(
         fun insetsForDispatch(insets: WindowInsets): WindowInsets? {
             captureInsets(insets)
             val contentOwnsBottom = applied && eligible()
+            if (Build.VERSION.SDK_INT >= 30 && requireBottomWindow && imeVisible && isComposeResizeDialog()) {
+                val ime = WindowInsets.Type.ime()
+                val pageIme = activity.window.decorView.rootWindowInsets?.getInsets(ime)?.bottom
+                CompatibilityDiagnostics.record("NAVIGATION_OPUS_EDITOR_IME dock=${hasComposeCommentDock()} " +
+                    "opus=$opusDetailDialog applied=$applied " +
+                    "height=${decor.height} pageIme=$pageIme dialogIme=${insets.getInsets(ime).bottom}")
+            }
             // The Story sheet never owns the editor's IME. Passing navigation
             // insets back to it during dismissal briefly exposes the black player.
             val editorOwnsBottom = !storySheet && (imeVisible || isKeyboardAnimating)
@@ -473,6 +482,13 @@ internal class NavigationBarHook(
             saved.apply()
         }
 
+        private fun hasComposeCommentDock(): Boolean =
+            composeDockOwnsInsets(activity) || ComposeCommentHook.ownsReply(activity)
+
+        private fun isComposeResizeDialog(): Boolean = with(window.attributes) {
+            !messageDialog && composeCommentEditorWindow(activity.javaClass.name, width, height, gravity, softInputMode)
+        }
+
         fun eligible(): Boolean {
             if (videoEditor) return false
             if (waitingForHome()) return false
@@ -485,10 +501,9 @@ internal class NavigationBarHook(
                 val fillsScreen = messageDialog && attributes.height == WindowManager.LayoutParams.MATCH_PARENT
                 val atBottom = attributes.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM
                 if (attributes.width != WindowManager.LayoutParams.MATCH_PARENT || (!atBottom && !fillsScreen)) return false
-                // The reply editor is a separate resize window. Keep its original
-                // insets from the first frame, before Android reports a visible IME.
-                if (atBottom && ComposeCommentHook.ownsReply(activity) &&
-                    replyDialogResizesForIme(activity.javaClass.name, attributes.height, attributes.softInputMode)) return false
+                // Opus and reply pages use the same resize dialog. Even a temporary
+                // fitInsetsTypes write disables Android's implicit IME fit on this window.
+                if (isComposeResizeDialog() && (opusDetailDialog || hasComposeCommentDock())) return false
                 // The video comment dialog relies on adjustResize. Extending it behind the
                 // navigation bar leaves its editor at the screen bottom under the IME.
                 if ((imeVisible || activity.javaClass.name == STORY_ACTIVITY) && atBottom && videoDialogResizesForIme(
@@ -762,7 +777,7 @@ internal class NavigationBarHook(
             val settingsPage = !nativeHome && !composeHome && settingsInsets.bind(view)
             val details = !nativeHome && !composeHome && !settingsPage && detailInsets.bind(view)
             val quickConsume = activity.javaClass.name == "com.bilibili.bplus.followinglist.quick.consume.QuickConsumeActivity"
-            val opusDock = composeDockOwnsInsets(activity) || ComposeCommentHook.ownsReply(activity)
+            val opusDock = hasComposeCommentDock()
             if (!quickConsume && !composeHome && !opusDock &&
                 !nativeHome && !settingsPage && !details) {
                 return pageInsets.apply(view, bottomInset, window)

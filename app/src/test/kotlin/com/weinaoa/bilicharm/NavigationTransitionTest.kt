@@ -16,6 +16,16 @@ object NavigationTransitionTest {
             check(!isMessageRoute("https", "im", "/chat/personal/1"))
             check(!isMessageRoute(null, null, null))
         }
+        check(isOpusDetailRoute("bilibili", "following", "/detail/1269809284382720000"))
+        check(isOpusDetailRoute("bilibili", "opus", "/detail/123"))
+        check(isOpusDetailRoute("bilibili", "opus", "/cmp/detail/123"))
+        check(!isOpusDetailRoute("bilibili", "following", "/cmp/detail/123"))
+        check(!isOpusDetailRoute("bilibili", "opus", "/collection/123"))
+        check(!isOpusDetailRoute("bilibili", "opus", "/detail/123/extra"))
+        check(!isOpusDetailRoute("bilibili", "opus", "/detail/"))
+        check(!isOpusDetailRoute("bilibili", "im", "/detail/123"))
+        check(!isOpusDetailRoute("https", "following", "/detail/123"))
+        check(!isOpusDetailRoute(null, null, null))
         val full = LayoutParams.MATCH_PARENT
         val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY)) {
@@ -35,10 +45,17 @@ object NavigationTransitionTest {
             check(!videoDialogResizesForIme(owner, full, LayoutParams.SOFT_INPUT_ADJUST_NOTHING))
         }
         check(!videoDialogResizesForIme(COMPOSE_VERTEX, full, resize))
-        check(replyDialogResizesForIme(COMPOSE_VERTEX, full, resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
-        check(!replyDialogResizesForIme(COMPOSE_VERTEX, LayoutParams.WRAP_CONTENT, resize))
-        check(!replyDialogResizesForIme(COMPOSE_VERTEX, full, LayoutParams.SOFT_INPUT_ADJUST_PAN))
-        check(!replyDialogResizesForIme(UNITED_VIDEO, full, resize))
+        val bottom = android.view.Gravity.BOTTOM
+        // The Opus editor starts with adjustResize before the IME reports visible.
+        check(composeCommentEditorWindow(COMPOSE_VERTEX, full, full, bottom, resize))
+        check(composeCommentEditorWindow(COMPOSE_VERTEX, full, full, bottom or android.view.Gravity.CENTER_HORIZONTAL,
+            resize or LayoutParams.SOFT_INPUT_STATE_VISIBLE))
+        check(!composeCommentEditorWindow(COMPOSE_VERTEX, full, full, bottom, LayoutParams.SOFT_INPUT_ADJUST_PAN))
+        check(!composeCommentEditorWindow(COMPOSE_VERTEX, full, full, bottom, LayoutParams.SOFT_INPUT_ADJUST_NOTHING))
+        check(!composeCommentEditorWindow(COMPOSE_VERTEX, full, full, android.view.Gravity.CENTER, resize))
+        check(!composeCommentEditorWindow(COMPOSE_VERTEX, 800, full, bottom, resize))
+        check(!composeCommentEditorWindow(COMPOSE_VERTEX, full, LayoutParams.WRAP_CONTENT, bottom, resize))
+        check(!composeCommentEditorWindow(UNITED_VIDEO, full, full, bottom, resize))
 
         val windows = List(2) { NavigationVisibility() }
         val outgoing = windows.first()
