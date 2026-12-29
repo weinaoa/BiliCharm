@@ -10,11 +10,15 @@ import android.view.Window
 import android.view.WindowManager
 import android.view.WindowInsets
 
+// Story opens a translucent subclass of the regular live room during the player transition.
+internal fun Class<*>.isLiveRoomActivity(): Boolean =
+    generateSequence<Class<*>>(this) { it.superclass }
+        .any { it.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" }
+
 // A screen-off stop can keep the same live player surface. Releasing its insets
 // would enqueue a second, unshifted Chronos geometry while the host is asleep.
 internal fun Activity.retainLiveLayoutOnStop(): Boolean =
-    javaClass.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" &&
-        acceptsPortraitInsets() && !isChangingConfigurations &&
+    javaClass.isLiveRoomActivity() && acceptsPortraitInsets() && !isChangingConfigurations &&
         (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false ||
             getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true)
 

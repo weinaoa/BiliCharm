@@ -8,6 +8,13 @@ import java.lang.reflect.Modifier
 internal object StoryPlayerCompat {
     data class Binding(val viewport: TopInset, val context: Field)
 
+    // A landscape live preview is anchored to the room's top. The player offset is relative
+    // to the frame center, which moves down by half the restored bottom reservation.
+    fun liveOffset(native: Int, extension: Int, frameHeight: Int, pageHeight: Int): Int {
+        if (native >= 0 || frameHeight != pageHeight || extension <= 0 || extension >= frameHeight) return native
+        return native - extension / 2
+    }
+
     class TopInset(val method: Method, val topIndex: Int) {
         fun withoutSystemTop(values: Array<Any?>, nativeTop: Int): Array<Any?>? {
             if (nativeTop <= 0 || values.size != method.parameterCount || values.getOrNull(topIndex) != nativeTop) {

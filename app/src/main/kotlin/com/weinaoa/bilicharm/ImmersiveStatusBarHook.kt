@@ -112,8 +112,9 @@ class ImmersiveStatusBarHook {
         }
         StartupActivities.attach(application, object : HookActivityLifecycle() {
             override fun onActivityCreated(a: Activity, b: Bundle?) {
-                if (a.javaClass.name !in supportedActivities) return
-                val status = State(a, livePage, chronos, wallpaper)
+                val live = a.javaClass.isLiveRoomActivity()
+                if (!live && a.javaClass.name != STORY_ACTIVITY && a.javaClass.name !in videoDetailActivities) return
+                val status = State(a, live, livePage, chronos, wallpaper)
                 activities[a] = status
                 decors[status.decor] = status
                 windows[status.window] = status
@@ -138,13 +139,13 @@ class ImmersiveStatusBarHook {
 
     private inner class State(
         private val activity: Activity,
+        val live: Boolean,
         livePage: Class<out android.widget.FrameLayout>?,
         chronos: LiveRoomChronosLayout?,
         wallpaper: LiveRoomWallpaper?,
     ) {
         val window: Window = activity.window
         val decor: View = window.decorView
-        val live = activity.javaClass.name == LIVE_ACTIVITY
         private val videoDetails = activity.javaClass.name in videoDetailActivities
         val followsVisibility = live || videoDetails
         private val liveLayout = if (live) livePage?.let { LiveRoomStatusLayout(decor, it, chronos, wallpaper) } else null
@@ -554,9 +555,7 @@ class ImmersiveStatusBarHook {
     }
 
     companion object {
-        private const val LIVE_ACTIVITY = "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3"
         private val videoDetailActivities = setOf(UNITED_VIDEO, UNITED_PLAYLIST)
-        private val supportedActivities = videoDetailActivities + setOf("com.bilibili.video.story.StoryVideoActivity", LIVE_ACTIVITY)
         @androidx.annotation.RequiresApi(30)
         private const val LIGHT_STATUS_ICONS = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
         private val STATUS_LAYOUT = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE

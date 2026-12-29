@@ -2,9 +2,15 @@
 package com.weinaoa.bilicharm
 
 import android.view.WindowManager.LayoutParams
+import com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3
+import com.bilibili.bililive.room.ui.roomv3.LiveRoomTranslucentActivity
 
 object NavigationTransitionTest {
     @JvmStatic fun main(args: Array<String>) {
+        check(LiveRoomActivityV3::class.java.isLiveRoomActivity())
+        check(LiveRoomTranslucentActivity::class.java.isLiveRoomActivity())
+        check(!Any::class.java.isLiveRoomActivity())
+
         with(MessageNavigationInsets) {
             for (prefix in listOf("", "/compose")) {
                 check(isMessageRoute("bilibili", "link", "$prefix/im_home"))

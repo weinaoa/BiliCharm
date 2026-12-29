@@ -49,6 +49,14 @@ object StoryPlayerCompatTest {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        check(StoryPlayerCompat.liveOffset(-324, 168, 2340, 2340) == -408)
+        check(StoryPlayerCompat.liveOffset(-100, 121, 1920, 1920) == -160)
+        check(StoryPlayerCompat.liveOffset(0, 168, 2340, 2340) == 0)
+        check(StoryPlayerCompat.liveOffset(12, 168, 2340, 2340) == 12)
+        check(StoryPlayerCompat.liveOffset(-324, 168, 2172, 2340) == -324)
+        check(StoryPlayerCompat.liveOffset(-324, 0, 2340, 2340) == -324)
+        check(StoryPlayerCompat.liveOffset(-324, 168, 0, 0) == -324)
+
         val topViewport = TopViewport()
         val edgesViewport = EdgeViewport()
         verify(topViewport, "a1", listOf(9, 32), 1, topViewport::applied)

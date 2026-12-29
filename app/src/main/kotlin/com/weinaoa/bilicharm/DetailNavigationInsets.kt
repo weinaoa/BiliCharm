@@ -23,7 +23,7 @@ internal class DetailNavigationInsets(private val activity: Activity, private va
     }
 
     private val host = activity.javaClass.name
-    private val live = host == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3"
+    private val live = activity.javaClass.isLiveRoomActivity()
     private val video = host in setOf(UNITED_VIDEO, UNITED_PLAYLIST, "com.bilibili.video.videodetail.VideoDetailsActivity")
     private val controls = id("bottom_controllers_group")
     private val interactions = id("interaction_container")
