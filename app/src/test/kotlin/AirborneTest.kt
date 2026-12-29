@@ -1,4 +1,5 @@
 import com.weinaoa.bilicharm.AirborneTime
+import com.weinaoa.bilicharm.AirbornePoint
 
 /**
 
@@ -25,6 +26,18 @@ class AirborneTest {
         }
 
         @JvmStatic fun main(args: Array<String>) {
+            val core = Any()
+            val item = Any()
+            val point = AirbornePoint(core, item, 12_345, 75_000)
+            check(point.resolve(core, item, 75_000) == 12_345)
+            check(AirbornePoint(core, item, 0, 75_000).resolve(core, item, 75_000) == 0)
+            check(point.resolve(Any(), item, 75_000) == null)
+            check(point.resolve(core, Any(), 75_000) == null)
+            check(point.resolve(core, null, 75_000) == null)
+            check(point.resolve(core, item, 80_000) == null)
+            check(AirbornePoint(core, item, -1, 75_000).resolve(core, item, 75_000) == null)
+            check(AirbornePoint(core, item, 75_000, 75_000).resolve(core, item, 75_000) == null)
+            checks += 8
             time("4.12", 252)
             time("空降 01:23", 83)
             time("空降到1：23", 83)

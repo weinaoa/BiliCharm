@@ -3,6 +3,7 @@ package com.weinaoa.bilicharm
 import android.content.Context
 import android.os.*
 import android.widget.Toast
+import java.lang.ref.WeakReference
 import java.lang.reflect.Method
 import java.util.*
 import java.util.function.Supplier
@@ -29,6 +30,7 @@ class AirborneHook {
         @JvmStatic fun onConfigChanged(config: Config) {
             if (!enabled(config)) {
                 targets.clear()
+                AirborneReturn.clear()
             }
         }
 
@@ -119,59 +121,22 @@ class AirborneHook {
             }
             HookRuntime.hookMethod(receive, object : MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
-                    if ((!enabled(settings.get()) || (param.args[0] == null))) {
-                        return
-                    }
+                    if (!enabled(settings.get())) return
                     try {
-                        var req: Any? = param.args[0]
-                        if (!"player.player.dm-menu.0.player".equals(Reflector.callMethod(req, "getName"))) {
-                            return
-                        }
-                        var args: MutableMap<*, *> = (Reflector.callMethod(req, "getExtendsArgs") as MutableMap<*, *>)
-                        if ((args == null)) {
-                            return
-                        }
-                        var id: Any? = args.get("dmid")
-                        var key: String = (if (id is Number) java.lang.String.valueOf(((id as Number)).toLong()) else java.lang.String.valueOf(id))
-                        var seconds: Int? = targets.get(key)
-                        if ((seconds == null)) {
-                            return
-                        }
+                        val request = param.args[0] ?: return
+                        if (Reflector.callMethod(request, "getName") != "player.player.dm-menu.0.player") return
+                        val args = Reflector.callMethod(request, "getExtendsArgs") as? Map<*, *> ?: return
+                        val id = args["dmid"] ?: return
+                        val key = if (id is Number) id.toLong().toString() else id.toString()
+                        val seconds = targets[key] ?: return
                         val source = playerGetter.invoke(param.thisObject) ?: return
                         val player = if (delegate == null) source else {
                             if (!delegate.declaringClass.isInstance(source)) return
                             delegate.get(source) ?: return
                         }
-                        var core: Any? = Reflector.callMethod(player, "getPlayerCoreService")
-                        var duration: Int = ((Reflector.callMethod(core, "getDuration") as Number)).toInt()
-                        var target: Int = (seconds * 1000)
-                        if (((duration <= 0) || (target >= duration))) {
-                            return
-                        }
-                        var control: Any? = Reflector.callMethod(player, "getControlContainerService")
-                        if (!true.equals(Reflector.callMethod(control, "isControllerEnable"))) {
-                            return
-                        }
-                        var context: Context = (Reflector.callMethod(player, "getContext") as Context)
-                        var jump: Runnable = Runnable(lambda@ { try {
-                                if (!enabled(settings.get())) {
-                                    return@lambda
-                                }
-                                Reflector.callMethod(core, "seekTo", target)
-                                FeatureProbe.SEEK.applied()
-                                lastTrace = (("已请求空降到 " + seconds) + " 秒")
-                                android.util.Log.i("BiliCharmAirborne", lastTrace)
-                                Toast.makeText(context, ("空降到 " + String.format(Locale.ROOT, "%d:%02d", (seconds / 60), (seconds % 60))), Toast.LENGTH_SHORT).show()
-                            } catch (e: Throwable) {
-                                lastTrace = "空降接口调用失败"
-                                FeatureProbe.SEEK.failed("跳转失败")
-                                android.util.Log.i("BiliCharmAirborne", lastTrace)
-                            } })
-                        if ((Looper.myLooper() == Looper.getMainLooper())) {
-                            jump.run()
-                        } else {
-                            Handler(Looper.getMainLooper()).post(jump)
-                        }
+                        val jump = Runnable { jump(player, seconds, settings) }
+                        if (Looper.myLooper() == Looper.getMainLooper()) jump.run()
+                        else Handler(Looper.getMainLooper()).post(jump)
                     } catch (e: Throwable) {
                         lastTrace = ("空降接口未匹配：" + e.javaClass.getSimpleName())
                         android.util.Log.i("BiliCharmAirborne", lastTrace)
@@ -179,6 +144,57 @@ class AirborneHook {
                 }
             })
             HookRuntime.log("AIRBORNE_READY delegated=${delegate != null}")
+        }
+
+        private fun controllable(player: Any): Boolean {
+            val control = Reflector.callMethod(player, "getControlContainerService") ?: return false
+            return Reflector.callMethod(control, "isControllerEnable") == true
+        }
+
+        private fun jump(player: Any, seconds: Int, settings: Supplier<Config>) {
+            val config = settings.get()
+            if (!enabled(config)) return
+            try {
+                val core = Reflector.callMethod(player, "getPlayerCoreService") ?: return
+                val duration = Reflector.callMethod(core, "getDuration") as Int
+                val target = seconds * 1000
+                if (target !in 0 until duration || !controllable(player)) return
+                val context = Reflector.callMethod(player, "getContext") as Context
+                val point = runCatching {
+                    val item = Reflector.callMethod(core, "getCurrentMediaItem") ?: return@runCatching null
+                    val before = Reflector.callMethod(core, "getCurrentPosition") as Int
+                    if (before == target || before !in 0 until duration) null
+                    else AirbornePoint(core, item, before, duration)
+                }.onFailure { HookRuntime.log("AIRBORNE_POSITION_UNAVAILABLE: ${it.javaClass.simpleName}") }.getOrNull()
+                Reflector.callMethod(core, "seekTo", target)
+                AirborneReturn.clear()
+                FeatureProbe.SEEK.applied()
+                lastTrace = "已请求空降到 $seconds 秒"
+                android.util.Log.i("BiliCharmAirborne", lastTrace)
+
+                val language = config.s("APP_LANGUAGE")
+                val time = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+                val title = SettingsText.text("空降到 %s", language).format(time)
+                val shown = point != null && runCatching {
+                    val owner = WeakReference(player)
+                    AirborneReturn.show(player, title, SettingsText.text("返航", language)) {
+                        val current = owner.get() ?: return@show
+                        if (!enabled(settings.get()) || !controllable(current)) return@show
+                        val active = Reflector.callMethod(current, "getPlayerCoreService") ?: return@show
+                        val position = point.resolve(active, Reflector.callMethod(active, "getCurrentMediaItem"),
+                            Reflector.callMethod(active, "getDuration") as Int) ?: return@show
+                        Reflector.callMethod(active, "seekTo", position)
+                        lastTrace = "已请求返航到 $position 毫秒"
+                        android.util.Log.i("BiliCharmAirborne", lastTrace)
+                    }
+                }.onFailure { HookRuntime.log("AIRBORNE_RETURN_UNAVAILABLE: ${it.javaClass.simpleName}") }
+                    .getOrDefault(false)
+                if (!shown) Toast.makeText(context, title, Toast.LENGTH_SHORT).show()
+            } catch (error: Throwable) {
+                lastTrace = "空降接口调用失败"
+                FeatureProbe.SEEK.failed("跳转失败")
+                HookRuntime.log("AIRBORNE_SEEK_FAILED: ${error.javaClass.simpleName}")
+            }
         }
     }
 }

@@ -153,7 +153,7 @@ internal object SettingsPages {
             feature("弹幕合并", "弹幕合并设置", "匹配规则、显示样式与处理统计",
                 toggle("ENABLED", "弹幕合并总开关", "合并重复弹幕")),
             section("弹幕时间跳转",
-                toggle("DANMAKU_AIRBORNE", "弹幕时间跳转（空降）", "点击带下划线的时间点，跳到对应进度"))
+                toggle("DANMAKU_AIRBORNE", "弹幕时间跳转（空降）", "点击带下划线的时间点跳转，点「返航」回到原进度"))
         ),
         "弹幕合并设置" to listOf(
             section("设置模式",

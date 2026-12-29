@@ -85,7 +85,9 @@
 收起时仍使用已保存的高级参数	收起時仍使用已儲存的高階引數	Saved advanced parameters still apply when hidden
 空降	空降	Timestamp jump
 弹幕时间跳转（空降）	彈幕時間跳轉（空降）	Danmaku timestamp jump
-点击带下划线的时间点，跳到对应进度	點選帶下劃線的時間點，跳到對應進度	Tap an underlined timestamp to seek to that position
+点击带下划线的时间点跳转，点「返航」回到原进度	點選帶下劃線的時間點跳轉，點「返航」回到原進度	Tap an underlined timestamp to jump, then tap “Go back” to resume where you left off.
+空降到 %s	空降到 %s	Jumped to %s
+返航	返航	Go back
 手势	手勢	Gestures
 滑动切换全屏	滑動切換全屏	Swipe to toggle fullscreen
 视频及横屏开播的直播：画面中部单指上滑进入全屏，下滑退出。直播全屏手势需要配合禁止上下滑切换直播间	影片及橫屏開播的直播：畫面中部單指上滑進入全屏，下滑退出。直播全屏手勢需要配合禁止上下滑切換直播間	Videos and landscape live rooms: swipe up in the middle to enter fullscreen and down to exit. Live rooms also require disabling vertical room switching

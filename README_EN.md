@@ -33,7 +33,7 @@
 
 - **Video** · Keep recommendations after refresh, customize playback speed, swipe up to lock speed, fullscreen gestures, disable the Story long-press menu
 - **Live** · Gesture controls, zoom, scrolling streamer name, hide live room components, activate fan badges, Super Chat panel
-- **Danmaku** · Merging, timestamp jumps, frame rate
+- **Danmaku** · Merging, timestamp jumps, return after a jump, frame rate
 - **Comments** · Precise timestamps, comment filters
 
 **TIPs**:

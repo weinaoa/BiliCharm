@@ -292,6 +292,7 @@ object SettingsPagesTest {
         check("原生底栏设置" !in pages && "全屏手势设置" !in pages)
         check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "APP_THEME" }) == "home")
         check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "DANMAKU_AIRBORNE" }) == "弹幕合并")
+        check(SettingsSearch.find("空降返航").any { it.field.key == "DANMAKU_AIRBORNE" })
         check(SettingsPages.pageFor(Config.FIELDS.single { it.key == "REPORT_STATS" }) == "弹幕合并设置")
         check(SettingsPages.path("弹幕合并设置") == "优化 › 弹幕 › 弹幕合并设置")
         check(SettingsPages.path("评论过滤设置") == "优化 › 评论区 › 评论过滤设置")
