@@ -906,12 +906,13 @@ B站	B站	Bilibili
 礼物入口	禮物入口	Gift panel
 隐藏打开礼物面板的按钮	隱藏開啟禮物面板的按鈕	Hide the button that opens the gift panel
 回顶	回頂	Back to top
+返回刚才位置	返回剛才位置	Return to previous position
 回顶按钮	回頂按鈕	Back-to-top button
 回顶按钮高级设置	回頂按鈕進階設定	Advanced back-to-top button settings
 调整水平和垂直位置	調整水平和垂直位置	Adjust horizontal and vertical position
 开启回顶按钮后可设置	開啟回頂按鈕後可設定	Enable the back-to-top button to configure its position
 按钮位置	按鈕位置	Button position
-离开顶部一段距离后，上下滑动均可显示，停滑后自动隐藏	離開頂部一段距離後，上下滑動均可顯示，停滑後自動隱藏	Once you scroll away from the top, scrolling either way shows the button. It hides when scrolling stops.
+回顶后，点向下箭头可返回刚才的位置	回頂後，點向下箭頭可返回剛才的位置	After going to the top, tap the down arrow to return to your previous position.
 水平位置	水平位置	Horizontal position
 垂直位置	垂直位置	Vertical position
 从左到右	從左到右	Left to right

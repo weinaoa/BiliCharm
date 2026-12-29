@@ -13,9 +13,26 @@ internal class BackToTopWeb(
     private val location = IntArray(2).also(view::getLocationOnScreen)
     private val nx = ((x - location[0]) / view.width).coerceIn(0f, 1f)
     private val ny = ((y - location[1]) / view.height).coerceIn(0f, 1f)
+    private var offsets: List<Int> = emptyList()
     private val target = BackToTopScroll(view, this, atStart = { previous == 0 }, currentDepth = { previous ?: 0 }, webReturn = {
         view.evaluateJavascript(script("panels.forEach(p => p.scrollTo({top:0,behavior:'smooth'}))"), null)
-    })
+    }, save = ::bookmark)
+
+    private fun bookmark(): (() -> Boolean)? {
+        val url = view.url ?: return null
+        val saved = offsets.takeIf { list -> list.any { it > 0 } } ?: return null
+        // Only interpolate validated numeric offsets, never page-provided script or text.
+        val restore = script("""
+            const saved = [${saved.joinToString(",")}];
+            if (panels.length === saved.length)
+                panels.forEach((p,i) => p.scrollTo({top:saved[i],behavior:'instant'}));
+        """)
+        return {
+            val same = view.url == url
+            if (same) view.evaluateJavascript(restore, null)
+            same
+        }
+    }
 
     // Only inspect the touched element's scrollable ancestors. No DOM mutations or JS bridge.
     private fun script(action: String) = """
@@ -30,14 +47,21 @@ internal class BackToTopWeb(
         })()
     """.trimIndent()
 
-    private val measure = script("return Math.round(panels.reduce((sum,p) => sum + p.scrollTop, 0) * devicePixelRatio)")
+    private val measure = script("""
+        const offsets = panels.map(p => Math.round(p.scrollTop));
+        return [Math.round(offsets.reduce((sum,y) => sum + y, 0) * devicePixelRatio), ...offsets];
+    """)
 
     override fun run() {
         if (closed || !view.isAttachedToWindow || !view.isShown || !active()) return
         try {
             view.evaluateJavascript(measure) { result ->
                 if (closed || !active()) return@evaluateJavascript
-                val next = result?.toIntOrNull() ?: return@evaluateJavascript
+                val values = result?.removeSurrounding("[", "]")?.split(',')?.map {
+                    it.trim().toIntOrNull() ?: return@evaluateJavascript
+                } ?: return@evaluateJavascript
+                val next = values.first()
+                offsets = values.drop(1)
                 val last = previous
                 previous = next
                 if (last != null && next != last && view.scrollY == 0) moved(target, (next - last).toFloat())

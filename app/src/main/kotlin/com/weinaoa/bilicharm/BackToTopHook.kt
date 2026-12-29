@@ -32,6 +32,7 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
         val touch = object : MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val current = activity ?: return
+                if (current.javaClass.name == STORY_ACTIVITY) return
                 val window = when (val owner = param.thisObject) {
                     current -> current.window
                     is Dialog -> owner.window
@@ -42,7 +43,7 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     if (session?.root !== root) release()
                     if (!settings.get().b(BackToTop.KEY) || current.isFinishing ||
-                        current.isInPictureInPictureMode || !root.hasWindowFocus()) return
+                        current.isInPictureInPictureMode || !root.hasWindowFocus()) return release()
                     if (session == null) session = Session(current, root)
                 }
                 session?.takeIf { it.root === root }?.touch(event)
@@ -111,6 +112,8 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
         ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
         private val slop = ViewConfiguration.get(host).scaledTouchSlop
         private val motion = BackToTop((96 * host.resources.displayMetrics.density).roundToInt())
+        private val previous = ScrollReturn()
+        private val scope = BackToTopPages(host, root)
         private var x = 0f
         private var y = 0f
         private var vertical = false
@@ -149,6 +152,8 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
                         root.removeCallbacks(timeout)
                         return
                     }
+                    if (target?.let { previous.available(it.identity) } == true) hide()
+                    if (scope.onMine()) return hide()
                     if (root.rootWindowInsets?.let(root::keyboardIsVisible) != false) return hide()
                     x = event.rawX
                     y = event.rawY
@@ -198,7 +203,7 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
             val list = target ?: return
             if (list.identity !== list.view || list.view is WebView || !motion.canReveal(list.identity)) return
             try {
-                if (!root.hasWindowFocus() || !owns(list.view)) return
+                if (!root.hasWindowFocus() || !owns(list.view) || scope.excluded(list.view)) return
                 if (list.top()) {
                     motion.reset()
                     hide()
@@ -246,6 +251,11 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
             try {
                 val next = target?.takeIf { it.identity === key } ?: resolve() ?: return
                 if (!next.visible(root) || !root.hasWindowFocus()) return
+                if (scope.excluded(next.view) || scope.onMine()) {
+                    motion.reset()
+                    target = null
+                    return hide()
+                }
                 target = next
                 until = SystemClock.uptimeMillis() + BackToTop.IDLE_MS
                 val source = if (key is BackToTopWeb) next.view else key
@@ -261,22 +271,34 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
             if (!config.b(BackToTop.KEY)) return hide()
             if (overlay?.config !== config) {
                 overlay?.release()
-                overlay = BackToTopOverlay(host, root, config, ::returnToTop)
+                overlay = BackToTopOverlay(host, root, config, ::onButton)
             }
-            overlay?.show()
+            val list = target ?: return
+            overlay?.show(previous.available(list.identity))
+            if (overlay?.shown == true) scope.onShown(list.view)
             deferHide()
         }
 
-        private fun returnToTop() {
+        private fun onButton() {
             val list = target ?: return
             vertical = false
             motion.reset()
-            hide()
-            if (!list.visible(root) || !root.hasWindowFocus()) return
+            if (!list.visible(root) || !root.hasWindowFocus() || scope.onMine() ||
+                scope.excluded(list.view) || !settings.get().b(BackToTop.KEY)) return hide()
             try {
+                if (previous.available(list.identity)) {
+                    animator?.cancel()
+                    if (previous.consume(list.identity)) show() else hide()
+                    return
+                }
+                val action = runCatching { list.bookmark() }.onFailure {
+                    HookRuntime.log("BACK_TO_TOP_BOOKMARK_UNAVAILABLE: $it")
+                }.getOrNull()
+                previous.remember(list.identity, action)
                 animator = list.animate(root, ::fail)
                 runCatching { BackToTopScroll.expandHeader(list.view) }
                     .onFailure { HookRuntime.log("BACK_TO_TOP_HEADER_UNAVAILABLE: $it") }
+                if (previous.available(list.identity)) show() else hide()
                 FeatureProbe.TOP.applied()
             } catch (error: Exception) {
                 fail(error)
@@ -285,22 +307,35 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
 
         private fun deferHide() {
             root.removeCallbacks(timeout)
-            root.postDelayed(timeout, BackToTop.IDLE_MS)
+            val returning = target?.let { previous.available(it.identity) } == true
+            root.postDelayed(timeout, if (returning) BackToTop.RETURN_MS else BackToTop.IDLE_MS)
         }
 
         private fun hide() {
+            previous.clear()
             root.removeCallbacks(timeout)
             overlay?.hide()
         }
 
         override fun onPreDraw(): Boolean {
-            if (overlay?.shown == true && (!root.hasWindowFocus() || target?.visible(root) != true ||
-                    root.rootWindowInsets?.let(root::keyboardIsVisible) == true || !settings.get().b(BackToTop.KEY))) hide()
+            if (failed) return true
+            try {
+                if (!settings.get().b(BackToTop.KEY)) {
+                    if (session === this) release()
+                    return true
+                }
+                scope.sync()
+                if (overlay?.shown == true && (!root.hasWindowFocus() || target?.visible(root) != true ||
+                        root.rootWindowInsets?.let(root::keyboardIsVisible) == true || scope.onMine())) hide()
+            } catch (error: Exception) {
+                fail(error)
+            }
             return true
         }
 
         private fun fail(error: Throwable) {
             failed = true
+            scope.release()
             hide()
             FeatureProbe.TOP.failed(error.javaClass.simpleName)
             HookRuntime.log("BACK_TO_TOP_BYPASS: $error")
@@ -313,6 +348,8 @@ internal class BackToTopHook(private val settings: Supplier<Config>) : HookActiv
 
         fun close() {
             web?.close()
+            previous.clear()
+            scope.release()
             root.removeCallbacks(timeout)
             root.removeOnAttachStateChangeListener(this)
             root.viewTreeObserver.takeIf { it.isAlive }?.run {

@@ -13,7 +13,11 @@ import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -69,6 +73,7 @@ internal class BackToTopOverlay(
     private fun px(dp: Float) = (dp * density).roundToInt()
     var shown = false
         private set
+    private var returning by mutableStateOf(false)
 
     init {
         SoftGlassRuntime.update(config)
@@ -77,6 +82,7 @@ internal class BackToTopOverlay(
                 activity.classLoader), "isNightTheme", activity) == true
         }.getOrElse { activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
         val label = SettingsText.text("回顶", config.s("APP_LANGUAGE"))
+        val returnLabel = SettingsText.text("返回刚才位置", config.s("APP_LANGUAGE"))
         root.addView(compose, FrameLayout.LayoutParams(-1, -1))
         compose.setViewTreeLifecycleOwner(owner)
         compose.setViewTreeViewModelStoreOwner(owner)
@@ -92,9 +98,10 @@ internal class BackToTopOverlay(
                         val rect = Rect(0, 0, item.size.width, item.size.height)
                         rect.offset(pos.x.roundToInt(), pos.y.roundToInt())
                         GlassTouchRegions.publishLocal(compose, "top", rect)
-                    }.semantics { contentDescription = label }
+                    }.semantics { contentDescription = if (returning) returnLabel else label }
                 ) {
-                    Icon(BackToTopIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(BackToTopIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.rotate(if (returning) 180f else 0f))
                 }
             }
         }
@@ -107,7 +114,8 @@ internal class BackToTopOverlay(
         insideGlassCapsule(event.rawX - it.left, event.rawY - it.top, it.width(), it.height())
     }
 
-    fun show() {
+    fun show(returning: Boolean = false) {
+        this.returning = returning
         if (shown) return
         val insets = decor.rootWindowInsets ?: return
         val safe = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())

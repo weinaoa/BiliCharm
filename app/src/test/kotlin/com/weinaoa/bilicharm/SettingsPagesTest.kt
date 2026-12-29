@@ -214,6 +214,7 @@ object SettingsPagesTest {
         val top = Config().with(BackToTop.KEY, true).with(BackToTop.X, 0).with(BackToTop.Y, 100)
         check(!top.b("HOME_GLASS_BOTTOM_BAR") && SettingsStore.decode(SettingsStore.encode(top), Config()).config.values == top.values)
         check(SettingsSearch.find("返回顶部").any { it.field.key == BackToTop.KEY })
+        check(SettingsSearch.find("刚在看").any { it.field.key == BackToTop.KEY })
         check(runCatching { top.with(BackToTop.X, 101) }.isFailure)
         check(runCatching { top.with(BackToTop.Y, -1) }.isFailure)
         check(floating[1].visibleFields.first().label == "强调颜色")

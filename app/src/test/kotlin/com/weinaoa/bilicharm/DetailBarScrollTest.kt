@@ -44,6 +44,21 @@ class DetailBarScrollTest {
             check(!button.moved(reply, 1f, false), "return to top clears distance")
             check(BackToTop.position(20, 180, 50) == 100, "center on safe width")
             check(BackToTop.position(800, 50, 100) == 50, "upper limit clears system bar")
+            val bookmark = ScrollReturn()
+            var restored = 0
+            bookmark.remember(feed) { restored++; true }
+            check(bookmark.available(feed) && !bookmark.available(reply), "only the original list can return")
+            check(!bookmark.consume(reply) && restored == 0, "switching lists discards the old action")
+            check(!bookmark.available(feed), "no stale action after a page change")
+            bookmark.remember(feed) { restored++; true }
+            check(bookmark.consume(feed) && !bookmark.consume(feed) && restored == 1, "one return per top click")
+            bookmark.remember(reply) { false }
+            check(!bookmark.consume(reply) && !bookmark.available(reply), "changed adapter fails closed")
+            bookmark.remember(feed) { restored++; true }
+            bookmark.clear()
+            check(!bookmark.consume(feed) && restored == 1, "timeout and detach invalidate the bookmark")
+            bookmark.remember(feed, null)
+            check(!bookmark.available(feed), "no down arrow without a supported snapshot")
             val fine = DetailBarScroll()
             fine.bind(Any())
             fine.touch(100)

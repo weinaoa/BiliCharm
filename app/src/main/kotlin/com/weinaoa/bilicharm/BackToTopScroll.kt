@@ -3,6 +3,7 @@ package com.weinaoa.bilicharm
 
 import android.animation.ValueAnimator
 import android.graphics.Rect
+import android.os.Parcelable
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -19,11 +20,34 @@ internal class BackToTopScroll(
     private val step: (Int) -> Unit = { view.scrollBy(0, -it) },
     private val stop: () -> Unit = {},
     private val finish: () -> Unit = { view.scrollTo(view.scrollX, 0) },
-    private val webReturn: (() -> Unit)? = null
+    private val webReturn: (() -> Unit)? = null,
+    private val save: () -> (() -> Boolean)? = {
+        val y = view.scrollY
+        val url = (view as? android.webkit.WebView)?.url
+        if (y <= 0) null else ({
+            val same = (view as? android.webkit.WebView)?.url == url
+            if (same) view.scrollTo(view.scrollX, y)
+            same
+        })
+    }
 ) {
     fun visible(root: View) = view.rootView === root && view.isShown && view.isAttachedToWindow &&
         view.getGlobalVisibleRect(Rect())
     fun top() = atStart()
+
+    // Capture before offset() can fast-forward a distant list to item 1.
+    fun bookmark(): (() -> Boolean)? {
+        stop()
+        val restore = save() ?: return null
+        val bar = runCatching { appBar(view) }.getOrNull()?.takeIf { it.top < 0 }
+        return {
+            stop()
+            restore().also { restored ->
+                if (restored && bar != null && bar.isAttachedToWindow && bar.rootView === view.rootView)
+                    setExpanded(bar, false, false)
+            }
+        }
+    }
 
     fun animate(root: View, failure: (Throwable) -> Unit): ValueAnimator? {
         webReturn?.let { it(); return null }
@@ -57,6 +81,29 @@ internal class BackToTopScroll(
         private val halt = type.getMethod("stopScroll")
         private val position = type.getMethod("scrollToPosition", Integer.TYPE)
         private val pixels = type.getMethod("computeVerticalScrollOffset")
+
+        // Let the host manager account for padding, margins, decorations and grid spans.
+        // A raw child.top passed as an offset would apply the floating header inset twice.
+        private val manager by lazy { type.getMethod("getLayoutManager") }
+        private val adapter by lazy { type.getMethod("getAdapter") }
+        private val snapshot by lazy { manager.returnType.getMethod("onSaveInstanceState") }
+        private val restore by lazy { manager.returnType.getMethod("onRestoreInstanceState", Parcelable::class.java) }
+
+        private fun save(view: View): (() -> Boolean)? {
+            val layout = manager.invoke(view) ?: return null
+            val data = adapter.invoke(view) ?: return null
+            val state = snapshot.invoke(layout) as? Parcelable ?: return null
+            val apply = restore
+            return {
+                val same = manager.invoke(view) === layout && adapter.invoke(view) === data
+                if (same) {
+                    apply.invoke(layout, state)
+                    view.requestLayout()
+                }
+                same
+            }
+        }
+
         fun target(view: View) = BackToTopScroll(view,
             currentDepth = { pixels.invoke(view) as Int },
             stop = { halt.invoke(view) },
@@ -68,7 +115,8 @@ internal class BackToTopScroll(
                     view.height * 2
                 } else remaining.takeIf { it > 0 } ?: view.height
             },
-            finish = { position.invoke(view, 0) })
+            finish = { position.invoke(view, 0) },
+            save = { save(view) })
     }
 
     class Lazy(type: Class<*>) {
@@ -92,7 +140,16 @@ internal class BackToTopScroll(
                     if (first == 0) pixels.invoke(state) as Int else view.height * 2
                 },
                 step = { delta.invoke(state, -it.toFloat()) },
-                finish = { jump.invoke(state, 0, 0) })
+                finish = { jump.invoke(state, 0, 0) },
+                save = {
+                    val first = index.invoke(state) as Int
+                    val offset = pixels.invoke(state) as Int
+                    val restore = {
+                        jump.invoke(state, first, offset)
+                        true
+                    }
+                    restore
+                })
         }
     }
 
@@ -102,10 +159,30 @@ internal class BackToTopScroll(
                 if (view.firstVisiblePosition == 0) view.paddingTop - (view.getChildAt(0)?.top ?: view.paddingTop)
                 else view.height * 2
             },
-            step = { view.scrollListBy(-it) }, stop = { view.fling(0) }, finish = { view.setSelection(0) })
+            step = { view.scrollListBy(-it) }, stop = { view.fling(0) }, finish = { view.setSelection(0) },
+            save = {
+                val adapter = view.adapter
+                val index = view.firstVisiblePosition
+                val offset = (view.getChildAt(0)?.top ?: view.paddingTop) - view.paddingTop
+                val restore = {
+                    val valid = view.adapter === adapter && index in 0 until view.count
+                    if (valid) view.setSelectionFromTop(index, offset)
+                    valid
+                }
+                restore
+            })
 
         /** Only expand an app bar in the same coordinator as the list. */
         fun expandHeader(view: View) {
+            appBar(view)?.let { setExpanded(it, true, true) }
+        }
+
+        private fun setExpanded(bar: View, expanded: Boolean, animate: Boolean) {
+            bar.javaClass.getMethod("setExpanded", java.lang.Boolean.TYPE, java.lang.Boolean.TYPE)
+                .invoke(bar, expanded, animate)
+        }
+
+        private fun appBar(view: View): View? {
             val loader = view.context.classLoader
             val coordinator = loader.loadClass("androidx.coordinatorlayout.widget.CoordinatorLayout")
             val appBar = loader.loadClass("com.google.android.material.appbar.AppBarLayout")
@@ -116,14 +193,11 @@ internal class BackToTopScroll(
                     val bar = (0 until group.childCount).map { group.getChildAt(it) }.singleOrNull {
                         it.isShown && it.height > 0 && appBar.isInstance(it)
                     }
-                    if (bar != null) {
-                        appBar.getMethod("setExpanded", java.lang.Boolean.TYPE, java.lang.Boolean.TYPE)
-                            .invoke(bar, true, true)
-                        return
-                    }
+                    if (bar != null) return bar
                 }
                 parent = parent.parent as? ViewGroup
             }
+            return null
         }
     }
 }

@@ -57,7 +57,7 @@ internal object SettingsPages {
                 toggle("VIDEO_GLASS_TOP_BAR", "视频详情顶栏", "简介与评论、弹幕控件分为两个悬浮胶囊"),
                 toggle("VIDEO_GLASS_BOTTOM_BAR", "视频评论底栏", "视频评论、回复及 Story 评论"),
                 toggle("DYNAMIC_GLASS_BOTTOM_BAR", "动态详情底栏", "动态正文、评论及回复"),
-                toggle(BackToTop.KEY, "回顶按钮", "离开顶部一段距离后，上下滑动均可显示，停滑后自动隐藏"),
+                toggle(BackToTop.KEY, "回顶按钮", "回顶后，点向下箭头可返回刚才的位置"),
                 links = listOf(
                     Link(FLOATING_TABS, FLOATING_TABS, "图标、入口顺序与独立按钮", "HOME_GLASS_BOTTOM_BAR"),
                     Link(BACK_TO_TOP, BACK_TO_TOP, "调整水平和垂直位置", BackToTop.KEY)
