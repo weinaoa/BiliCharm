@@ -1,6 +1,8 @@
 
 <div align="center">
 
+<img src="docs/images/bilicharm.svg" width="112" height="112" alt="BiliCharm" />
+
 # BiliCharm
 
 **为哔哩哔哩 Android 客户端提供界面美化与功能增强的 Xposed 模块**

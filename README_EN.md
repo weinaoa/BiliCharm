@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/bilicharm.svg" width="112" height="112" alt="BiliCharm" />
+
 # BiliCharm
 
 **An Xposed module that enhances the interface and functionality of the Bilibili Android app**
