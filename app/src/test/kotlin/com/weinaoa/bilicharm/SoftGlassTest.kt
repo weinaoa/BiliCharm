@@ -4,7 +4,22 @@ package com.weinaoa.bilicharm
 import com.weinaoa.bilicharm.hypermodifier.runtime.*
 
 object SoftGlassTest {
+    private fun homeHeaderLayers() {
+        // Bilibili 9.10 on MuMu: both skin images are GONE, their rows are measured.
+        check(HomeHeaderLayer.resolve(1, false, 1080, 204, 0, 0) == HomeHeaderLayer.PLAIN)
+        check(HomeHeaderLayer.resolve(1, false, 1080, 108, 0, 0) == HomeHeaderLayer.PLAIN)
+        check(HomeHeaderLayer.resolve(0, false, 1080, 108, 0, 0) == HomeHeaderLayer.PLAIN)
+        check(HomeHeaderLayer.resolve(1, false, 1080, 132, 1080, 108) == HomeHeaderLayer.PLAIN)
+        check(HomeHeaderLayer.resolve(1, true, 1080, 204, 1080, 204) == HomeHeaderLayer.ARTWORK)
+        check(HomeHeaderLayer.resolve(1, true, 1080, 132, 1080, 108) == HomeHeaderLayer.ARTWORK)
+        check(HomeHeaderLayer.resolve(1, true, 1080, 108, 0, 0) == HomeHeaderLayer.WAIT)
+        check(HomeHeaderLayer.resolve(1, false, 1080, 0, 0, 0) == HomeHeaderLayer.WAIT)
+        check(HomeHeaderLayer.resolve(1, true, 1080, 108, 540, 108) == HomeHeaderLayer.UNSUPPORTED)
+        check(HomeHeaderLayer.resolve(2, false, 1080, 108, 0, 0) == HomeHeaderLayer.UNSUPPORTED)
+    }
+
     @JvmStatic fun main(args: Array<String>) {
+        homeHeaderLayers()
         val defaults=SoftGlassParameters.Default
         check(SoftGlassParameters.decode("")==defaults)
         check(SoftGlassParameters.decode(defaults.encode())==defaults)

@@ -8,6 +8,7 @@ import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,7 +18,7 @@ import kotlin.math.roundToInt
 import androidx.annotation.RequiresApi
 import com.weinaoa.bilicharm.hypermodifier.runtime.NavigationGlassParameters
 
-/** The home skin is split across two image planes behind the native controls. */
+/** Home controls outlive the optional artwork behind each row. */
 @RequiresApi(33)
 internal class HomeTopGlass(private val activity: Activity) {
     private val ids = mutableMapOf<String, Int>()
@@ -38,23 +39,47 @@ internal class HomeTopGlass(private val activity: Activity) {
         return found
     }
 
+    private data class Plane(val container: FrameLayout, val image: ImageView?)
+
+    private fun FrameLayout.plane(name: String): Plane? {
+        val target = id(name)
+        var matches = 0
+        var image: ImageView? = null
+        if (target != 0) for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.id != target) continue
+            image = child as? ImageView ?: return null
+            matches++
+        }
+        return when (HomeHeaderLayer.resolve(matches, image?.visibility == View.VISIBLE,
+            width, height, image?.width ?: 0, image?.height ?: 0)) {
+            HomeHeaderLayer.PLAIN -> Plane(this, null)
+            HomeHeaderLayer.ARTWORK -> Plane(this, image)
+            HomeHeaderLayer.WAIT, HomeHeaderLayer.UNSUPPORTED -> null
+        }
+    }
+
     private data class Header(
-        val top: ImageView, val tabs: ImageView, val toolbar: ViewGroup, val title: TextView,
+        val upper: Plane, val lower: Plane, val toolbar: ViewGroup, val title: TextView,
         val avatar: View, val photo: View, val search: View, val actions: List<View>,
-        val strip: ViewGroup, val tools: ViewGroup, val category: View, val compactSearch: View, val pager: ViewGroup?
-    )
+        val strip: ViewGroup, val tools: ViewGroup, val category: View, val compactSearch: View,
+        val pager: ViewGroup?, val divider: View?
+    ) {
+        val top get() = upper.container
+        val tabs get() = lower.container
+    }
     private fun resolve(): Header? {
         val drawer = activity.findViewById<ViewGroup>(id("drawer")) ?: return null
         val content = drawer.uniqueChild("content_layout") as? ViewGroup ?: return null
         val root = content.uniqueChild("coordinatorLayout") as? ViewGroup ?: return null
-        val skin = root.uniqueChild("main_top_layout") as? ViewGroup ?: return null
-        val top = skin.uniqueChild("main_top_bg") as? ImageView ?: return null
+        val skin = root.uniqueChild("main_top_layout") as? FrameLayout ?: return null
+        val top = skin.plane("main_top_bg") ?: return null
         val bar = root.uniqueChild("app_bar") as? ViewGroup ?: return null
         val toolbar = bar.uniqueChild("nav_top_bar") as? ViewGroup ?: return null
         val page = root.uniqueChild("content") as? ViewGroup ?: return null
         val primary = page.uniqueChild("primary_multi_page_layout") as? ViewGroup ?: return null
-        val row = primary.uniqueChild("tabs_layout") as? ViewGroup ?: return null
-        val tabs = row.uniqueChild("tabs_bg_view") as? ImageView ?: return null
+        val row = primary.uniqueChild("tabs_layout") as? FrameLayout ?: return null
+        val tabs = row.plane("tabs_bg_view") ?: return null
         val strip = row.uniqueChild("tabs_shader_container") as? ViewGroup ?: return null
         val title = strip.findViewById<View>(id("tab_title")) as? TextView ?: return null
         val category = row.findViewById<View>(id("category_click_area")) ?: return null
@@ -76,7 +101,13 @@ internal class HomeTopGlass(private val activity: Activity) {
             if (action.findViewById<View>(id("bili_badge_view")) == null &&
                 (action.uniqueChild("lottie_icon") !is ImageView || action.uniqueChild("svga_iv") !is ImageView)) return null
         }
-        return Header(top, tabs, toolbar, title, avatar, photo, search, actions, strip, tools, category, compact, primary.uniqueChild("pager") as? ViewGroup)
+        // The plain row can draw a full-width rule over the floating channel shadow.
+        val divider = if (tabs.image == null) row.uniqueChild("divider")?.takeIf {
+            it !is ViewGroup && !it.isClickable && it.left == 0 && it.right == row.width &&
+                it.bottom == row.height && it.height in 1..row.resources.displayMetrics.density.roundToInt()
+        } else null
+        return Header(top, tabs, toolbar, title, avatar, photo, search, actions, strip, tools, category,
+            compact, primary.uniqueChild("pager") as? ViewGroup, divider)
     }
 
     private class Binding(val view: View, val circle: Boolean, val photo: View?) {
@@ -109,7 +140,7 @@ internal class HomeTopGlass(private val activity: Activity) {
     }
 
     // One window-space scene, blurred before clipping. Never record a control or its overlay.
-    private class Backdrop(val views: Header, val cover: SkinCover?) {
+    private class Backdrop(val views: Header, val cover: SkinCover) {
         val node = RenderNode("Home skin")
         val origin = IntArray(2)
         private val offset = IntArray(2)
@@ -121,43 +152,51 @@ internal class HomeTopGlass(private val activity: Activity) {
         private val topMatrix = Matrix()
         private val tabMatrix = Matrix()
         fun refresh(): Boolean {
-            val (top, tabs) = views
+            val top = views.top
+            val tabs = views.tabs
+            val upper = views.upper.image
+            val lower = views.lower.image
             top.getLocationInWindow(origin)
             tabs.getLocationInWindow(offset)
             val x = offset[0] - origin[0]
             val y = offset[1] - origin[1]
-            val bleed = if (cover == null) 0 else tabs.height
-            val height = maxOf(top.height, y + tabs.height + bleed)
-            val background = cover?.gutter ?: Color.TRANSPARENT
+            val height = maxOf(top.height, y + tabs.height * 2)
+            val background = cover.gutter
             if (node.hasDisplayList() && split == y &&
                 gutter == background &&
                 node.width == top.width && node.height == height &&
-                topImage === top.drawable && tabImage === tabs.drawable && left == x &&
-                topMatrix == top.imageMatrix && tabMatrix == tabs.imageMatrix) return false
+                topImage === upper?.drawable && tabImage === lower?.drawable && left == x &&
+                (upper == null || topMatrix == upper.imageMatrix) &&
+                (lower == null || tabMatrix == lower.imageMatrix)) return false
             split = y
             gutter = background
             left = x
-            topMatrix.set(top.imageMatrix)
-            tabMatrix.set(tabs.imageMatrix)
-            topImage = top.drawable
-            tabImage = tabs.drawable
+            upper?.let { topMatrix.set(it.imageMatrix) }
+            lower?.let { tabMatrix.set(it.imageMatrix) }
+            topImage = upper?.drawable
+            tabImage = lower?.drawable
             node.setPosition(0, 0, top.width, height)
             val canvas = node.beginRecording()
             try {
-                fun plane(view: ImageView, x: Int, y: Int) {
+                fun plane(layer: Plane, x: Int, y: Int) {
                     canvas.withTranslation(x.toFloat(), y.toFloat()) {
-                        clipRect(0, 0, view.width, view.height)
-                        view.background?.draw(this)
-                        withTranslation(view.paddingLeft.toFloat(), view.paddingTop.toFloat()) {
-                            concat(view.imageMatrix)
-                            view.drawable?.draw(this)
+                        clipRect(0, 0, layer.container.width, layer.container.height)
+                        val view = layer.image
+                        if (view == null) {
+                            drawColor(cover.surface)
+                        } else {
+                            view.background?.draw(this)
+                            withTranslation(view.paddingLeft.toFloat(), view.paddingTop.toFloat()) {
+                                concat(view.imageMatrix)
+                                view.drawable?.draw(this)
+                            }
                         }
-                        cover?.draw(view, this)
+                        cover.draw(layer, this)
                     }
                 }
-                plane(top, 0, 0)
-                plane(tabs, x, y)
-                if (cover != null) canvas.withTranslation(x.toFloat(), y.toFloat()) {
+                plane(views.upper, 0, 0)
+                plane(views.lower, x, y)
+                canvas.withTranslation(x.toFloat(), y.toFloat()) {
                     cover.sample(this)
                 }
             } finally {
@@ -314,8 +353,9 @@ internal class HomeTopGlass(private val activity: Activity) {
     private class Channels(var views: Header, val surfaces: HomeGlassSurfaces) {
         private val row = views.tabs
         private val slots = TabSlots(surfaces)
-        private val container = row.parent as ViewGroup
-        private val originalHeight = container.layoutParams.height
+        private val artwork = views.lower.image
+        private val originalArtworkHeight = artwork?.layoutParams?.height
+        private val divider = views.divider?.takeIf { it.alpha == 1f }
         private val originalRowHeight = row.layoutParams.height
         private val stripY = views.strip.translationY
         private val toolsY = views.tools.translationY
@@ -325,13 +365,14 @@ internal class HomeTopGlass(private val activity: Activity) {
         val capsuleHeight = (HomeGlassSurfaces.CAPSULE_HEIGHT_DP * row.resources.displayMetrics.density).roundToInt()
 
         init {
-            if (container.height in 1 until targetHeight) {
-                container.layoutParams = container.layoutParams.apply { height = targetHeight }
-            }
-            // Some versions give the backdrop a fixed height independent of tabs_layout.
             if (row.height in 1 until targetHeight) {
                 row.layoutParams = row.layoutParams.apply { height = targetHeight }
             }
+            // Some versions give the backdrop a fixed height independent of tabs_layout.
+            if (artwork != null && artwork.height in 1 until targetHeight) {
+                artwork.layoutParams = artwork.layoutParams.apply { height = targetHeight }
+            }
+            divider?.alpha = 0f
         }
         private val toolbar = views.toolbar
         private val originalLeft = toolbar.paddingLeft
@@ -457,8 +498,10 @@ internal class HomeTopGlass(private val activity: Activity) {
 
         fun clear() {
             slots.clear()
-            if (container.layoutParams.height == targetHeight && originalHeight != targetHeight) {
-                container.layoutParams = container.layoutParams.apply { height = originalHeight }
+            if (divider?.alpha == 0f) divider.alpha = 1f
+            if (artwork != null && originalArtworkHeight != null &&
+                artwork.layoutParams.height == targetHeight && originalArtworkHeight != targetHeight) {
+                artwork.layoutParams = artwork.layoutParams.apply { height = originalArtworkHeight }
             }
             if (row.layoutParams.height == targetHeight && originalRowHeight != targetHeight) {
                 row.layoutParams = row.layoutParams.apply { height = originalRowHeight }
@@ -529,12 +572,26 @@ internal class HomeTopGlass(private val activity: Activity) {
     }
 
     private inner class SkinCover(val views: Header, val mode: String, val surface: Int) {
+        // Container overlays would cover the controls. Put feed slices at the
+        // artwork's depth, without changing the host's GONE images or hit targets.
+        private fun Plane.host(): View = image ?: View(container.context).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val upperHost = views.upper.host()
+        val lowerHost = views.lower.host()
+
+        fun attach() {
+            if (views.upper.image == null) views.top.addView(upperHost, 0, FrameLayout.LayoutParams(-1, -1))
+            if (views.lower.image == null) views.tabs.addView(lowerHost, 0, FrameLayout.LayoutParams(-1, -1))
+            setVisible(true)
+        }
+
         private val feed = HomeHeaderFeed(views.top, views.tabs, views.pager, ::id, surface, mode)
         private val status = activity.window.insetsController
         private var originalStatus: Int? = null
         // Keep the original upper artwork even when the toolbar has collapsed.
-        private val top = if (mode == TopBackground.ALL) SkinEraser(views.top, mode) else null
-        private val tabs = if (mode != TopBackground.OFF) SkinEraser(views.tabs, mode) else null
+        private val top = views.upper.image?.takeIf { mode == TopBackground.ALL }?.let { SkinEraser(it, mode) }
+        private val tabs = views.lower.image?.takeIf { mode != TopBackground.OFF }?.let { SkinEraser(it, mode) }
         val gutter get() = feed.gutter
 
         private var visible = false
@@ -543,7 +600,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             if (visible == value) return
             visible = value
             if (!value) {
-                feed.setVisible(false)
+                feed.setVisible(false, upperHost, lowerHost)
                 top?.detach()
                 tabs?.detach()
                 originalStatus?.let { status?.setSystemBarsAppearance(it, APPEARANCE_LIGHT_STATUS_BARS) }
@@ -553,7 +610,7 @@ internal class HomeTopGlass(private val activity: Activity) {
             resize()
             top?.attach()
             tabs?.attach()
-            feed.setVisible(true)
+            feed.setVisible(true, upperHost, lowerHost)
             if (status != null && mode != TopBackground.OFF) {
                 val before = status.systemBarsAppearance and APPEARANCE_LIGHT_STATUS_BARS
                 val desired = if (dark) 0 else APPEARANCE_LIGHT_STATUS_BARS
@@ -570,9 +627,11 @@ internal class HomeTopGlass(private val activity: Activity) {
             tabs?.resize(gutter)
         }
 
-        fun draw(view: ImageView, canvas: Canvas) {
-            (if (view === views.top) top else tabs)?.draw(canvas)
-            if (view === views.top) feed.sampleUpper(canvas)
+        fun draw(layer: Plane, canvas: Canvas) {
+            if (layer === views.upper) {
+                top?.draw(canvas)
+                feed.sampleUpper(canvas)
+            } else tabs?.draw(canvas)
         }
 
         fun sample(canvas: Canvas) = feed.sample(canvas)
@@ -580,6 +639,8 @@ internal class HomeTopGlass(private val activity: Activity) {
         fun detach() {
             setVisible(false)
             feed.detach()
+            if (views.upper.image == null) views.top.removeView(upperHost)
+            if (views.lower.image == null) views.tabs.removeView(lowerHost)
         }
     }
 
@@ -717,15 +778,13 @@ internal class HomeTopGlass(private val activity: Activity) {
                 return
             }
             missingSince = 0L
-            val (top, tabs, toolbar) = views
+            val top = views.top
+            val tabs = views.tabs
+            val toolbar = views.toolbar
             if (!top.isShown || !tabs.isShown || !toolbar.isShown || top.width <= 0 ||
                 tabs.width != top.width || tabs.height <= 0 || toolbar.height <= 0 ||
                 !top.isHardwareAccelerated) return clear()
-            if (glass && (top.parent !is android.widget.FrameLayout || tabs.parent !is android.widget.FrameLayout)) {
-                if (!warned) HookRuntime.log("HOME_TOP_GLASS_UNSUPPORTED: unexpected host planes")
-                warned = true
-                return clear()
-            }
+            if (!glass && views.upper.image == null && views.lower.image == null) return clear()
             val material = if (glass && config.b("HOME_FLOATING_GLASS_EFFECTS")) SoftGlassParameters.from(config).navigation else null
             // Skins can use white labels even when the system theme is light.
             val lightText = Color.luminance(views.title.currentTextColor) > .45f
@@ -758,15 +817,16 @@ internal class HomeTopGlass(private val activity: Activity) {
                 }
                 if (!glass && dark != lightText) tintActions(views.actions)
                 // OFF keeps the native artwork but still needs the scrolling feed.
-                cover = SkinCover(views, mode, surface)
-                cover?.setVisible(true)
+                val skin = SkinCover(views, mode, surface)
+                cover = skin
+                skin.attach()
                 if (mode != TopBackground.OFF) FeatureProbe.BACKDROP.applied()
                 if (!glass) return
-                backdrop = material?.let { Backdrop(views, cover).also { scene -> scene.refresh() } }
-                val upper = HomeGlassSurfaces(activity, views.top, backdrop?.node, dark)
+                backdrop = material?.let { Backdrop(views, skin).also { scene -> scene.refresh() } }
+                val upper = HomeGlassSurfaces(activity, skin.upperHost, backdrop?.node, dark)
                 toolbarSurfaces = upper
                 upper.attach()
-                val lower = HomeGlassSurfaces(activity, views.tabs, backdrop?.node, dark)
+                val lower = HomeGlassSurfaces(activity, skin.lowerHost, backdrop?.node, dark)
                 channelSurfaces = lower
                 lower.attach(pager = views.pager)
                 fun bind(view: View, circle: Boolean, photo: View? = null) {

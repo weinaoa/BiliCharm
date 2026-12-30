@@ -293,13 +293,13 @@ internal class HomeHeaderFeed(
     private val lower = Slice(false)
 
     fun sampleUpper(canvas: Canvas) = upper.draw(canvas)
-    fun setVisible(visible: Boolean) {
+    fun setVisible(visible: Boolean, upperHost: View, lowerHost: View) {
         if (visible) {
-            top.overlay.add(upper)
-            tabs.overlay.add(lower)
+            upperHost.overlay.add(upper)
+            lowerHost.overlay.add(lower)
         } else {
-            top.overlay.remove(upper)
-            tabs.overlay.remove(lower)
+            upperHost.overlay.remove(upper)
+            lowerHost.overlay.remove(lower)
         }
     }
 
