@@ -126,6 +126,9 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
 
     /** Defer just the attachment frame so the new Compose layer can be measured. */
     fun update(config: Config): Boolean {
+        // finish() can precede the last draw of the exit animation. Keep the bound
+        // header and pager in place until DetailFloatingBarHook clears them on destroy.
+        if (binding != null && activity.isFinishing) return true
         if (failed || !config.b("VIDEO_GLASS_TOP_BAR") || !activity.acceptsPortraitInsets()) {
             clear()
             return true
