@@ -158,6 +158,9 @@ internal class NavigationImeMotion private constructor(
     }
 }
 
+internal fun isHomeCategoryRoute(url: String?): Boolean =
+    url?.substringBefore('?') == "bilibili://main/top_category"
+
 internal fun hasReplyEditor(root: View, id: Int): Boolean {
     if (id <= 0) return false
     val input = root.findViewById<View>(id) ?: return false

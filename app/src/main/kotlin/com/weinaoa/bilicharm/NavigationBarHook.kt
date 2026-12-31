@@ -303,6 +303,7 @@ internal class NavigationBarHook(
         private val opusDetailDialog: Boolean
         private var keyboard: NavigationImeMotion? = null
         private var replyEditorId = View.NO_ID
+        private var homeCategory = false
         private val statusPadding = NativeStatusPadding()
         val isKeyboardAnimating get() = Build.VERSION.SDK_INT >= 30 && keyboard?.inProgress == true
         val keepKeyboardInsets get() = keyboard != null && (isKeyboardAnimating || imeVisible)
@@ -351,6 +352,8 @@ internal class NavigationBarHook(
             messageInsets = if (dialogWindow) null else MessageNavigationInsets.forActivity(a)
             if (!dialogWindow && a.javaClass.name == "com.bilibili.lib.ui.GeneralActivity") {
                 replyEditorId = a.resources.externalIdentifier("fake_input_layout", "id", a.packageName)
+                val args = a.intent?.getBundleExtra("fragment_args")
+                homeCategory = isHomeCategoryRoute(args?.getString("blrouter.pureurl"))
             }
             sheetInsets = sheet?.let {
                 BottomSheetNavigationInsets(it, !requireBottom && !storySheet && a.javaClass.name == STORY_ACTIVITY)
@@ -556,10 +559,13 @@ internal class NavigationBarHook(
         private fun windowFlagsMask(): Int = FLAGS_MASK or
             (if (dialogWindow) WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN else 0)
 
-        private fun updateStatusPadding(): Boolean {
-            val root = content ?: return false
+        private fun updateStatusPadding(root: View): Boolean {
             val ownsStatusBar = decor.systemUiVisibility and View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN != 0
-            val needsNativeInset = !ownsStatusBar && (detailInsets.videoSurface() || hasReplyEditor(root, replyEditorId))
+            // The category toolbar shares its Compose root with the grid and expects a fitted window.
+            val category = homeCategory && root is ViewGroup && root.childCount == 1 &&
+                root.getChildAt(0).javaClass.name == "androidx.compose.ui.platform.ComposeView"
+            val needsNativeInset = !ownsStatusBar &&
+                (category || detailInsets.videoSurface() || hasReplyEditor(root, replyEditorId))
             return if (needsNativeInset) statusPadding.fit(root, statusInset) else statusPadding.release()
         }
 
@@ -711,7 +717,9 @@ internal class NavigationBarHook(
                 }
                 // Prepare the window before its first layout; defer measured safe distances.
                 val next: View? = decor.findViewById(android.R.id.content)
-                if (next == null || !next.isLaidOut || bottomInset <= 0) return false
+                if (next == null || !next.isLaidOut) return false
+                // LAYOUT_HIDE_NAVIGATION can remove the top fit even on displays without a navigation bar.
+                if (bottomInset <= 0) return homeCategory && updateStatusPadding(next)
                 if (next !== content) {
                     releasePageInsets()
                     content = next
@@ -724,7 +732,7 @@ internal class NavigationBarHook(
                     return sheetInsets!!.apply(if (floatingComment) 0 else bottomInset)
                 }
                 val resized = applyContentInsets(next)
-                return updateStatusPadding() || resized
+                return updateStatusPadding(next) || resized
             } catch (e: Throwable) {
                 restore()
                 restoreEditorStatus()

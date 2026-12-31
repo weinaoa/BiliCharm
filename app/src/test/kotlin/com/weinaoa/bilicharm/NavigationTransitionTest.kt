@@ -32,6 +32,12 @@ object NavigationTransitionTest {
         check(!isOpusDetailRoute("bilibili", "im", "/detail/123"))
         check(!isOpusDetailRoute("https", "following", "/detail/123"))
         check(!isOpusDetailRoute(null, null, null))
+        check(isHomeCategoryRoute("bilibili://main/top_category"))
+        check(isHomeCategoryRoute("bilibili://main/top_category?from=home"))
+        check(!isHomeCategoryRoute("bilibili://main/top_category/edit"))
+        check(!isHomeCategoryRoute("bilibili://main/top_category_extra"))
+        check(!isHomeCategoryRoute("bilibili://other/top_category"))
+        check(!isHomeCategoryRoute(null))
         val full = LayoutParams.MATCH_PARENT
         val resize = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         for (owner in listOf(UNITED_VIDEO, UNITED_PLAYLIST, STORY_ACTIVITY)) {
