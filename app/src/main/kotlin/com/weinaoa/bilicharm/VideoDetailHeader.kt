@@ -41,6 +41,7 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
     private val boardId by lazy { id("tabs_back_board") }
     private val tabId by lazy { id("tabs") }
     private val titleId by lazy { id("tab_title") }
+    private val commentContainerId by lazy { id("container") }
     private val pagerId by lazy { id("pager") }
     private val introId by lazy { id("recycler") }
     private val commentsId by lazy { id("cmt3_recycler") }
@@ -96,6 +97,15 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         release.run()
     }
 
+    private fun commentTitle(tab: View): TextView? {
+        tab.findViewById<View>(titleId)?.let { return it as? TextView }
+        // Without a count the host replaces the title/count row with one unlabelled TextView.
+        // The tab itself also contains a hidden default label, so only inspect its custom container.
+        val container = (tab as? ViewGroup)?.unique(commentContainerId) as? ViewGroup ?: return null
+        if (!container.isVisible || container.childCount != 1) return null
+        return (container.getChildAt(0) as? TextView)?.takeIf { it.id == View.NO_ID && it.isVisible }
+    }
+
     private fun resolve(config: Config): Binding? {
         val board = if (boardId > 0) decor.findViewById<View>(boardId) else null
         val parent = board?.parent as? ViewGroup ?: return null
@@ -105,11 +115,13 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
             parent.indexOfChild(tabs) >= parent.indexOfChild(input) || tabs.childCount != 1 ||
             tabs.alpha != 1f || input.alpha != 1f || titleId <= 0 || onIcon == null || offIcon == null) return null
         val strip = tabs.getChildAt(0) as? ViewGroup ?: return null
-        if (strip.childCount != 2 || strip.children.any { it.findViewById<View>(titleId) !is TextView }) return null
+        if (strip.childCount != 2) return null
+        val intro = strip.getChildAt(0).findViewById<View>(titleId) as? TextView ?: return null
+        val comments = commentTitle(strip.getChildAt(1)) ?: return null
         val pager = parent.unique(pagerId) as? ViewGroup ?: return null
         if (input.translationX != 0f || input.translationY != 0f || input.scaleX != 1f || input.scaleY != 1f) return null
         val viewport = VideoHeaderViewport.bind(pager, tabs, introId, commentsId, dp(52)) ?: return null
-        return Binding(board, tabs, strip, input, parent.unique(shadowId), config, pager, viewport)
+        return Binding(board, tabs, strip, input, parent.unique(shadowId), config, pager, viewport, intro, comments)
     }
 
     /** Defer just the attachment frame so the new Compose layer can be measured. */
@@ -161,7 +173,8 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
 
     private inner class Binding(
         val board: View, val tabs: ViewGroup, val strip: ViewGroup, val input: View,
-        val shadow: View?, val config: Config, val pager: ViewGroup, val viewport: VideoHeaderViewport
+        val shadow: View?, val config: Config, val pager: ViewGroup, val viewport: VideoHeaderViewport,
+        private val intro: TextView, private val comments: TextView
     ) {
         private val boardAlpha = board.alpha
         private val oldAlpha = shadow?.alpha
@@ -181,9 +194,7 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
         private var hidden = false
         private val first = strip.getChildAt(0)
         private val second = strip.getChildAt(1)
-        private val intro = first.findViewById<TextView>(titleId)
-        private val comments = second.findViewById<TextView>(titleId)
-        private val count = if (countId > 0) second.findViewById<TextView>(countId) else null
+        private val count = if (countId > 0) second.findViewById<View>(countId) as? TextView else null
         private var previousCount: String? = null
 
         fun ready(): Boolean {
@@ -197,7 +208,9 @@ internal class VideoDetailHeader(private val activity: Activity, private val dec
             return strip.getChildAt(0) === first && strip.getChildAt(1) === second &&
                 first.isClickable && second.isClickable && first.width > 0 && second.width > 0 &&
                 first.left == 0 && first.right == second.left && input.left > width / 2 &&
-                input.height > 0 && input.right > input.left && intro.text.isNotBlank() && comments.text.isNotBlank()
+                input.height > 0 && input.right > input.left &&
+                intro.isAttachedToWindow && comments.isAttachedToWindow && count?.isAttachedToWindow != false &&
+                intro.text.isNotBlank() && comments.text.isNotBlank()
         }
 
         fun attach() {
