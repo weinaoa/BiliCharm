@@ -49,6 +49,16 @@ object StoryPlayerCompatTest {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        // The 36dp live footer and the 61dp reserved by the media frame differ.
+        for ((top, height, bottom) in listOf(Triple(1484, 688, 2340), Triple(1292, 880, 2340),
+                Triple(1668, 756, 2600))) {
+            val scale = StoryPlayerCompat.shadeScale(top, height, bottom)
+            check(kotlin.math.abs(top + height * scale - bottom) < 0.01f)
+        }
+        check(StoryPlayerCompat.shadeScale(1652, 688, 2340) == 1f)
+        check(StoryPlayerCompat.shadeScale(1652, 688, 2200) == 1f)
+        check(StoryPlayerCompat.shadeScale(0, 0, 2340) == 1f)
+
         check(StoryPlayerCompat.liveOffset(-324, 168, 2340, 2340) == -408)
         check(StoryPlayerCompat.liveOffset(-100, 121, 1920, 1920) == -160)
         check(StoryPlayerCompat.liveOffset(0, 168, 2340, 2340) == 0)

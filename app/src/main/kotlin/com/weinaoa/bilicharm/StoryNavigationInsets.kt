@@ -2,10 +2,14 @@
 package com.weinaoa.bilicharm
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import androidx.core.view.children
 import androidx.core.view.updatePadding
 import kotlin.math.roundToInt
 
@@ -16,8 +20,9 @@ internal class StoryNavigationInsets(activity: Activity) {
     private val bottomShadeId = activity.storyId("story_ctrl_bg_bottom")
     private val controllerId = activity.storyId("video_controller")
     private val bottomRowId = activity.storyId("story_ctrl_bottom_layer")
-    private val controlIds = listOf("story_ctrl_layer_danmaku", "story_ctrl_screen")
-        .map(activity::storyId).filter { it > 0 }.toSet()
+    private val liveGroupId = activity.storyId("story_live_bottom_group")
+    private val controlIds = listOf(activity.storyId("story_ctrl_layer_danmaku"), activity.storyId("story_ctrl_screen"), liveGroupId)
+        .filter { it > 0 }.toSet()
     private val controls = linkedMapOf<View, Control>()
     private val rows = linkedMapOf<View, BottomRow>()
     private val shades = linkedMapOf<View, Shade>()
@@ -74,9 +79,18 @@ internal class StoryNavigationInsets(activity: Activity) {
         val staleShades = shades.keys.toMutableSet()
         fun visit(view: View, controller: View?, bottomRow: BottomRow?) {
             val owner = if (view.id == controllerId) view else controller
-            if (owner != null && view.id == bottomShadeId && view.background is BitmapDrawable) {
-                staleShades.remove(view)
-                shades.getOrPut(view, ::Shade)
+            if (owner != null && bottomShadeId > 0 && view.id == bottomShadeId) {
+                val footer = if (view.background is GradientDrawable && view.parent === owner && owner is ViewGroup) {
+                    liveFooter(owner)
+                } else null
+                if (footer != null || view.background is BitmapDrawable) {
+                    staleShades.remove(view)
+                    val current = shades[view]
+                    if (current == null || current.footer !== footer) {
+                        current?.restore(view)
+                        shades[view] = Shade(footer)
+                    }
+                }
             }
             val row = if (owner != null && bottomRowId > 0 && view.id == bottomRowId && view is ViewGroup) {
                 staleRows.remove(view)
@@ -99,6 +113,20 @@ internal class StoryNavigationInsets(activity: Activity) {
         for (view in staleShades) shades.remove(view)?.restore(view)
     }
 
+    // The live controller puts a separate black filler below its gradient. Match it
+    // only inside the same card, using the live info group's native bottom margin.
+    private fun liveFooter(controller: ViewGroup): View? {
+        if (liveGroupId <= 0) return null
+        val group = controller.children.singleOrNull { it.id == liveGroupId } ?: return null
+        val margin = (group.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: return null
+        if (margin <= 0) return null
+        return controller.children.singleOrNull {
+            it.javaClass == View::class.java && it.id == View.NO_ID && !it.isClickable &&
+                (it.background as? ColorDrawable)?.color == Color.BLACK &&
+                it.width == controller.width && it.height == margin && it.bottom == controller.height
+        }
+    }
+
     private fun bottomOf(view: View): Int {
         view.getLocationInWindow(location)
         return location[1] + view.height
@@ -119,7 +147,8 @@ internal class StoryNavigationInsets(activity: Activity) {
     }
 
     /** Stretch the original scrim behind the controls while keeping its upper edge anchored. */
-    private class Shade {
+    private class Shade(val footer: View?) {
+        private var footerAlpha: Float? = null
         private var nativeScale = 1f
         private var nativeTranslation = 0f
         private var writtenScale: Float? = null
@@ -127,10 +156,17 @@ internal class StoryNavigationInsets(activity: Activity) {
 
         fun extend(view: View) {
             val parent = view.parent as? View ?: return
-            if (view.height <= 0 || view.bottom >= parent.height) return restore(view)
+            if (view.height <= 0 || view.bottom > parent.height || view.visibility != View.VISIBLE) return restore(view)
+            footer?.let {
+                if (it.alpha != 0f) {
+                    footerAlpha = it.alpha
+                    it.alpha = 0f
+                }
+            }
+            if (view.bottom == parent.height) return restoreTransform(view)
             if (view.scaleY != writtenScale) nativeScale = view.scaleY
             if (view.translationY != writtenTranslation) nativeTranslation = view.translationY
-            val scale = nativeScale * (parent.height - view.top) / view.height
+            val scale = nativeScale * StoryPlayerCompat.shadeScale(view.top, view.height, parent.height)
             val translation = nativeTranslation + (scale - nativeScale) * view.pivotY
             writtenScale = scale
             writtenTranslation = translation
@@ -139,6 +175,12 @@ internal class StoryNavigationInsets(activity: Activity) {
         }
 
         fun restore(view: View) {
+            footerAlpha?.let { if (footer != null && footer.alpha == 0f) footer.alpha = it }
+            footerAlpha = null
+            restoreTransform(view)
+        }
+
+        private fun restoreTransform(view: View) {
             if (view.scaleY == writtenScale) view.scaleY = nativeScale
             if (view.translationY == writtenTranslation) view.translationY = nativeTranslation
             writtenScale = null

@@ -8,6 +8,12 @@ import java.lang.reflect.Modifier
 internal object StoryPlayerCompat {
     data class Binding(val viewport: TopInset, val context: Field)
 
+    // The live shader's margin follows the media reservation, not the title's margin.
+    fun shadeScale(top: Int, height: Int, parentHeight: Int): Float {
+        if (height <= 0 || parentHeight <= top + height) return 1f
+        return (parentHeight - top).toFloat() / height
+    }
+
     // A landscape live preview is anchored to the room's top. The player offset is relative
     // to the frame center, which moves down by half the restored bottom reservation.
     fun liveOffset(native: Int, extension: Int, frameHeight: Int, pageHeight: Int): Int {
