@@ -1,6 +1,30 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.weinaoa.bilicharm
 
+import android.view.MotionEvent
+import java.util.WeakHashMap
+
+/** Window ownership outlives the player view and the layout transition, never a new DOWN. */
+internal class LiveFullscreenTouches<Host : Any> {
+    private val claimed = WeakHashMap<Host, Long>()
+
+    fun claim(host: Host, downTime: Long) {
+        claimed[host] = downTime
+    }
+
+    fun owns(host: Host, downTime: Long) = claimed[host] == downTime
+
+    fun consume(host: Host, downTime: Long, action: Int): Boolean {
+        if (action == MotionEvent.ACTION_DOWN) {
+            claimed.remove(host)
+            return false
+        }
+        if (!owns(host, downTime)) return false
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) claimed.remove(host)
+        return true
+    }
+}
+
 internal object LiveGesturePolicy {
     fun pinchReset(mode: String?, controlsShown: Boolean, resized: Boolean): Boolean? =
         if (mode == "LANDSCAPE") controlsShown && resized else null

@@ -9,8 +9,10 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import io.github.libxposed.api.XposedInterface
 import java.util.WeakHashMap
 import java.lang.ref.WeakReference
+import java.util.function.Consumer
 import java.util.function.Supplier
 
 /** Live adapter. BiliRoaming's pager-interception approach; native screen-mode actions. */
@@ -102,33 +104,33 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
         val living = vm.getMethod("isLiving")
         val touch = player.getDeclaredMethod("dispatchTouchEvent", MotionEvent::class.java)
 
-        // Returning to the right pane changes local X while the finger is still down.
-        // The room's horizontal clear-screen handler must not reuse that same swipe.
-        val fullscreenTouches = WeakHashMap<Activity, Long>()
-        runCatching {
-            val clearTouch = dex.method("live room clear screen touch") {
-                searchPackages("com.bilibili.bililive.room")
-                matcher {
-                    name("onTouchEvent")
-                    paramTypes("android.view.MotionEvent")
-                    returnType("boolean")
-                    usingStrings("LiveRoomTouchEventDelegate", "checkShowTopicList event=")
+        // The player can receive CANCEL as the room relayouts, while the window keeps
+        // receiving the same finger's MOVE events in the new coordinate system.
+        val roomActivity = loader.loadClass("com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3")
+            .asSubclass(Activity::class.java)
+        val dispatch = roomActivity.getMethod("dispatchTouchEvent", MotionEvent::class.java)
+        check(dispatch.returnType == Boolean::class.javaPrimitiveType)
+        val fullscreenTouches = LiveFullscreenTouches<Activity>()
+        HookRuntime.hookMethod(dispatch, object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain, logger: Consumer<Throwable>): Any? {
+                val host = chain.thisObject as Activity
+                if (host.javaClass != roomActivity) return chain.proceed()
+                val event = chain.args[0] as MotionEvent
+                if (fullscreenTouches.consume(host, event.downTime, event.actionMasked)) return true
+
+                val handled = chain.proceed()
+                if (event.actionMasked == MotionEvent.ACTION_MOVE && fullscreenTouches.owns(host, event.downTime)) {
+                    // The player claimed this MOVE. End the hierarchy's stream once, before
+                    // the posted mode change, without re-entering the window callback.
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    try { host.window.superDispatchTouchEvent(cancel) }
+                    catch (e: Throwable) { failure(e) }
+                    finally { cancel.recycle() }
+                    return true
                 }
-            }.getMethodInstance(loader)
-            check(android.view.ViewGroup::class.java.isAssignableFrom(clearTouch.declaringClass))
-            HookRuntime.hookMethod(clearTouch, object : MethodHook() {
-                override fun beforeHookedMethod(p: MethodHookParam) {
-                    if (fullscreenTouches.isEmpty()) return
-                    val event = p.args[0] as MotionEvent
-                    val host = (p.thisObject as View).context.activityOwner() ?: return
-                    if (event.actionMasked != MotionEvent.ACTION_DOWN && fullscreenTouches[host] == event.downTime) {
-                        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)
-                            fullscreenTouches.remove(host)
-                        p.setResult(true)
-                    }
-                }
-            })
-        }.onFailure { HookRuntime.log("[BiliCharm] LIVE_CLEAR_TOUCH_UNSUPPORTED: $it") }
+                return handled
+            }
+        })
 
         // The zoom widget's native click requests landscape AND updates room state/analytics.
         // Merely changing the enum leaves the activity orientation unchanged.
@@ -203,7 +205,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     // video/gesture viewport is fl_play_controller, also used by native controls.
                     val bounds = viewport(view) ?: return
                     val active = !locked(activity) && !transitions.containsKey(activity) && view.isShown && view.hasWindowFocus() && !activity.isFinishing && !activity.isDestroyed &&
-                        !activity.isInPictureInPictureMode && activity.javaClass.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" &&
+                        !activity.isInPictureInPictureMode && activity.javaClass == roomActivity &&
                         (android.os.Build.VERSION.SDK_INT < 30 || view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true)
                     if (levels) {
                         val screen = view.resources.configuration
@@ -225,7 +227,6 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     val allowed = LiveGesturePolicy.allowed(config, width, height, mode, living.invoke(state) as Boolean, active, bounds.width(), bounds.height())
                     val full = mode == "LANDSCAPE"
                     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                        fullscreenTouches.remove(activity)
                         val swipe = FullscreenSwipe()
                         gestures[view] = Gesture(swipe, room)
                         swipe.down(event.rawX - bounds.left, event.rawY - bounds.top, bounds.width().toFloat(), bounds.height().toFloat(), view.resources.displayMetrics.density,
@@ -246,7 +247,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                     if (decision.target >= 0) {
                         trace(pending.swipe.diagnostic())
                         if (transitions.containsKey(activity)) return
-                        val downTime = event.downTime
+                        fullscreenTouches.claim(activity, event.downTime)
                         val token = Any()
                         transitions[activity] = token
                         main.post {
@@ -259,8 +260,6 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                                     getHeight.invoke(native) as Int, currentMode, living.invoke(state) as Boolean,
                                     !locked(activity) && view.isAttachedToWindow && view.hasWindowFocus() && !activity.isFinishing && !activity.isDestroyed, currentBounds.width(), currentBounds.height())
                                 if (valid && (getRoom.invoke(state) as Number).toLong() == pending.room && (currentMode == "LANDSCAPE") == full) {
-                                    if (view.resources.configuration.smallestScreenWidthDp >= 600)
-                                        fullscreenTouches[activity] = downTime
                                     if (decision.target == 1) {
                                         val button = nativeFullscreenButtons[activity]?.get()
                                         if (button?.isAttachedToWindow == true && button.isEnabled) requested = button.performClick()
@@ -275,12 +274,7 @@ internal class LiveFullscreenGestureHook(private val settings: Supplier<Config>)
                                     }
                                 }
                             } catch (e: Throwable) { requested = false; failure(e) }
-                            finally {
-                                if (!requested) {
-                                    transitions.remove(activity)
-                                    fullscreenTouches.remove(activity)
-                                }
-                            }
+                            finally { if (!requested) transitions.remove(activity) }
                         }
                     }
                 } catch (e: Throwable) { gestures.remove(view); failure(e) }

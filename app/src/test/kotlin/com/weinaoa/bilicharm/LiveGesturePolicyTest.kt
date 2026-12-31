@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.weinaoa.bilicharm
 
+import android.view.MotionEvent
+
 object LiveGesturePolicyTest {
     @JvmStatic fun main(args: Array<String>) {
         var checks = 0
@@ -8,6 +10,42 @@ object LiveGesturePolicyTest {
             checks++
             kotlin.check(value)
         }
+        val touches = LiveFullscreenTouches<Any>()
+        val room = Any()
+        val other = Any()
+        for (reverse in listOf(false, true)) {
+            val swipe = FullscreenSwipe()
+            val start = if (reverse) 925f else 155f
+            val dy = if (reverse) -40f else 40f
+            val down = 123L
+            check(!touches.consume(room, down, MotionEvent.ACTION_DOWN))
+            swipe.down(785f, start, 2250f, 1080f, 2.75f, true, reverse, true)
+            check(!swipe.move(785f, start + dy, 1, true, true).consume)
+            check(swipe.move(785f, start + 2 * dy, 1, true, true).cancelNative)
+            check(!touches.consume(room, down, MotionEvent.ACTION_MOVE))
+            check(swipe.move(785f, start + 3 * dy, 1, true, true).target == 0)
+            touches.claim(room, down)
+            // The player is cancelled before the window finishes rotating. Later moves
+            // can be horizontal in portrait, even after the mode transition has settled.
+            check(swipe.end().consume)
+            check(touches.owns(room, down))
+            check(!touches.consume(other, down, MotionEvent.ACTION_MOVE))
+            check(!touches.consume(room, down + 1, MotionEvent.ACTION_UP))
+            repeat(32) { check(touches.consume(room, down, MotionEvent.ACTION_MOVE)) }
+            check(touches.consume(room, down, MotionEvent.ACTION_POINTER_DOWN))
+            check(touches.consume(room, down, MotionEvent.ACTION_POINTER_UP))
+            check(touches.consume(room, down, MotionEvent.ACTION_UP))
+            check(!touches.owns(room, down))
+            check(!touches.consume(room, down + 1, MotionEvent.ACTION_DOWN))
+            check(!touches.consume(room, down + 1, MotionEvent.ACTION_MOVE))
+        }
+        touches.claim(room, 200L)
+        check(touches.consume(room, 200L, MotionEvent.ACTION_CANCEL))
+        check(!touches.consume(room, 200L, MotionEvent.ACTION_MOVE))
+        touches.claim(room, 300L)
+        check(!touches.consume(room, 300L, MotionEvent.ACTION_DOWN))
+        check(!touches.owns(room, 300L))
+
         check(LiveGesturePolicy.pinchReset("LANDSCAPE", true, true) == true)
         check(LiveGesturePolicy.pinchReset("LANDSCAPE", false, true) == false)
         check(LiveGesturePolicy.pinchReset("LANDSCAPE", true, false) == false)
