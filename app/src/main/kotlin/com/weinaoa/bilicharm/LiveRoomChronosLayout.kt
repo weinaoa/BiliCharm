@@ -55,13 +55,6 @@ internal class LiveRoomChronosLayout private constructor(
     private fun offset(service: Any?): Int =
         bindings[service]?.view?.get()?.let { offsets[it] } ?: 0
 
-    private fun statusStrip(surface: SurfaceView): Rect? {
-        val inset = generateSequence<View>(surface) { it.parent as? View }
-            .firstNotNullOfOrNull(offsets::get) ?: return null
-        val at = IntArray(2).also(surface::getLocationInWindow)
-        return Rect(at[0], at[1], at[0] + surface.width, at[1] + minOf(inset, surface.height))
-    }
-
     private fun hookDanmaku() {
         HookRuntime.hookMethod(danmaku.calculate, object : MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
@@ -126,8 +119,6 @@ internal class LiveRoomChronosLayout private constructor(
                     returnType("java.lang.Integer")
                 }
             }.getMethodInstance(dex.loader)
-            val gather = SurfaceView::class.java.getMethod("gatherTransparentRegion", Region::class.java)
-
             val layout = LiveRoomChronosLayout(geometrySender, resolveDanmaku(dex, builder.parameterTypes[0]))
             HookRuntime.hookMethod(init, object : MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
@@ -171,23 +162,35 @@ internal class LiveRoomChronosLayout private constructor(
                     if (offset > 0) param.result = top + offset
                 }
             })
+            layout.hookDanmaku()
+            HookRuntime.log("LIVE_STATUS_CHRONOS_READY")
+            return layout
+        }
+
+        // The player surface exists independently of the optional Chronos protocol.
+        fun installSurfaceHook(layout: LiveRoomChronosLayout?) {
+            val gather = SurfaceView::class.java.getMethod("gatherTransparentRegion", Region::class.java)
             HookRuntime.hookMethod(gather, object : MethodHook() {
                 override fun intercept(chain: XposedInterface.Chain, logger: Consumer<Throwable>): Any? {
                     if (!isMainThread()) return chain.proceed()
                     val surface = chain.thisObject as SurfaceView
                     val region = chain.args[0] as? Region ?: return chain.proceed()
-                    val strip = layout.statusStrip(surface) ?: return chain.proceed()
-                    val original = Region(region).apply { op(strip, Region.Op.INTERSECT) }
+                    val playerInset = LiveRoomStatusLayout.playerInset(surface)
+                    val inset = if (playerInset > 0) playerInset else layout?.let {
+                        generateSequence<View>(surface) { view -> view.parent as? View }
+                            .firstNotNullOfOrNull(it.offsets::get)
+                    } ?: return chain.proceed()
+                    val at = IntArray(2).also(surface::getLocationInWindow)
+                    val strip = Rect(at[0], at[1], at[0] + surface.width, at[1] + minOf(inset, surface.height))
+                    val original = if (playerInset > 0) null else Region(region).apply { op(strip, Region.Op.INTERSECT) }
                     val result = chain.proceed()
-                    // SurfaceView reports its entire frame as a hole even when clipped by the room content.
+                    // A SurfaceView can punch through the previous frame before the
+                    // loading cover disappears. Keep that strip in the window buffer.
                     region.op(strip, Region.Op.DIFFERENCE)
-                    region.op(original, Region.Op.UNION)
+                    if (original != null) region.op(original, Region.Op.UNION)
                     return result
                 }
             })
-            layout.hookDanmaku()
-            HookRuntime.log("LIVE_STATUS_CHRONOS_READY")
-            return layout
         }
 
         private fun resolveDanmaku(dex: HostDex, playerSize: Class<*>): DanmakuRegion {

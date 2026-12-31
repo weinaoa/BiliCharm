@@ -66,6 +66,10 @@ class ImmersiveStatusBarHook {
             runCatching { LiveRoomChronosLayout.install(dex) }
                 .onFailure { HookRuntime.log("LIVE_STATUS_CHRONOS_UNAVAILABLE: $it") }.getOrNull()
         }
+        if (livePage != null) {
+            runCatching { LiveRoomChronosLayout.installSurfaceHook(chronos) }
+                .onFailure { HookRuntime.log("LIVE_STATUS_SURFACE_UNAVAILABLE: $it") }
+        }
         val wallpaper = livePage?.let {
             runCatching { LiveRoomWallpaper.install(dex) }
                 .onFailure { HookRuntime.log("LIVE_STATUS_WALLPAPER_UNAVAILABLE: $it") }.getOrNull()
