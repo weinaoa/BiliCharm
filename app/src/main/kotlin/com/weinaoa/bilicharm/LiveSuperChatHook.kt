@@ -94,8 +94,9 @@ internal object LiveSuperChatHook : HookActivityLifecycle() {
         }
     }
 
-    override fun onActivityPaused(activity: Activity) { entries.remove(activity)?.close() }
-    override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
+    override fun onActivityPaused(activity: Activity) { entries[activity]?.dismissPanel() }
+    override fun onActivityStopped(activity: Activity) { entries.remove(activity)?.close() }
+    override fun onActivityDestroyed(activity: Activity) = onActivityStopped(activity)
 
     fun clear() {
         main.post {

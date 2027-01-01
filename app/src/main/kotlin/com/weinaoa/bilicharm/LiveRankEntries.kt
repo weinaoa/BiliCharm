@@ -44,7 +44,9 @@ internal class LiveRankEntries private constructor(private val content: ViewGrou
             if (entry === row.medal) row.medal = null
             (entry.parent as? ViewGroup)?.removeView(entry)
             if (row.sc == null && row.medal == null) {
-                if (row.observer.isAlive) row.observer.removeOnPreDrawListener(row)
+                // Before the first attach, ViewTreeObserver listeners migrate to the window.
+                val observer = if (row.observer.isAlive) row.observer else row.content.viewTreeObserver
+                observer.removeOnPreDrawListener(row)
                 active.remove(activity)
             }
         }

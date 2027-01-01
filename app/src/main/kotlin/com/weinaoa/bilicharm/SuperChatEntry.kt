@@ -101,7 +101,7 @@ internal class SuperChatEntry(
         val number = if (player != null) playerRoom(player) else 0L
         val wide = root.width > root.height
         if (room != number || wide != landscape || page !== currentPage) {
-            panel?.dismiss()
+            dismissPanel()
             room = number
             landscape = wide
             currentPage = page
@@ -116,9 +116,13 @@ internal class SuperChatEntry(
         }
     }
 
-    fun close() {
-        if (observer.isAlive) observer.removeOnGlobalLayoutListener(this)
+    fun dismissPanel() {
         panel?.dismiss()
+    }
+
+    fun close() {
+        (if (observer.isAlive) observer else root.viewTreeObserver).removeOnGlobalLayoutListener(this)
+        dismissPanel()
         LiveRankEntries.detach(activity, button)
         attached = false
         currentPage = null

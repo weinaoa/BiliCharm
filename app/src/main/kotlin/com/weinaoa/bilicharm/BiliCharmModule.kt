@@ -256,7 +256,7 @@ class BiliCharmModule : XposedModule() {
             log(("DETAIL_FLOATING_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }
         try {
-            FeatureAdapter.MEDAL.install { LiveMedalHook.install(dex) }
+            FeatureAdapter.MEDAL.install { LiveMedalHook.install(application, dex) }
         } catch (e: Throwable) {
             log(("LIVE_MEDAL_UNSUPPORTED: " + e.javaClass.getSimpleName()))
         }

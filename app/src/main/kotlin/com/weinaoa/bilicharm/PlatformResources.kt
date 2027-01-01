@@ -15,12 +15,10 @@ internal fun Class<*>.isLiveRoomActivity(): Boolean =
     generateSequence<Class<*>>(this) { it.superclass }
         .any { it.name == "com.bilibili.bililive.room.ui.roomv3.LiveRoomActivityV3" }
 
-// A screen-off stop can keep the same live player surface. Releasing its insets
-// would enqueue a second, unshifted Chronos geometry while the host is asleep.
+// Recents and screen-off can both reuse the same player surface. Resetting the
+// insets on stop queues unshifted Chronos geometry before the next visible frame.
 internal fun Activity.retainLiveLayoutOnStop(): Boolean =
-    javaClass.isLiveRoomActivity() && acceptsPortraitInsets() && !isChangingConfigurations &&
-        (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false ||
-            getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true)
+    javaClass.isLiveRoomActivity() && acceptsPortraitInsets() && !isChangingConfigurations
 
 /** Resource IDs in the injected host and platform are resolved against the installed APKs. */
 @SuppressLint("DiscouragedApi")

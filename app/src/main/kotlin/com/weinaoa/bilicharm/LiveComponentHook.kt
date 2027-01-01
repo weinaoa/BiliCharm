@@ -21,13 +21,14 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
         val hide = config.b(LiveComponent.ENABLED) && config.liveComponents.any {
             it != JOIN && it != LIKE && it != CHAT_TOGGLE && it != MEDAL && it != GUARD_STICKER && it != FULLSCREEN
         }
-        if (!hide && !config.b(LiveNameFit.MARQUEE)) return
+        if (!hide && !config.b(LiveNameFit.MARQUEE)) return onActivityStopped(activity)
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         rooms.getOrPut(activity) { Room(content) }.refresh()
     }
 
-    override fun onActivityPaused(activity: Activity) { rooms.remove(activity)?.close() }
-    override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
+    // Keep the native rank chips in their current slots until the rank entries also detach.
+    override fun onActivityStopped(activity: Activity) { rooms.remove(activity)?.close() }
+    override fun onActivityDestroyed(activity: Activity) = onActivityStopped(activity)
 
     private inner class Room(val root: View) : ViewTreeObserver.OnGlobalLayoutListener {
         private val ids = mutableMapOf<String, Int>()
@@ -141,7 +142,7 @@ internal class LiveComponentHook(private val settings: () -> Config) : HookActiv
         }
 
         fun close() {
-            if (observer.isAlive) observer.removeOnGlobalLayoutListener(this)
+            (if (observer.isAlive) observer else root.viewTreeObserver).removeOnGlobalLayoutListener(this)
             restore()
         }
     }

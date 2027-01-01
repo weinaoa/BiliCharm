@@ -63,6 +63,11 @@ class LiveMedalHook {
             update.run()
         }
 
+        fun pause() {
+            handler.removeCallbacks(update)
+            dismissPanel()
+        }
+
         private fun observe() {
             if (button != null) return
             val entry = TextView(activity).apply {
@@ -83,9 +88,11 @@ class LiveMedalHook {
         fun removeUi() {
             button?.let { LiveRankEntries.detach(activity, it) }
             button = null
-            if ((panel != null)) {
-                (panel)!!.dismiss()
-            }
+            dismissPanel()
+        }
+
+        private fun dismissPanel() {
+            panel?.dismiss()
             panel = null
             status = null
         }
@@ -279,7 +286,7 @@ class LiveMedalHook {
 
         private var fallbackRoom: ((Activity) -> Long)? = null
 
-        internal fun install(dex: HostDex) {
+        internal fun install(application: Application, dex: HostDex) {
             fallbackRoom = runCatching { resolveRoomFallback(dex) }
                 .onFailure { HookRuntime.log("LIVE_MEDAL_ROOM_FALLBACK_UNAVAILABLE: $it") }.getOrNull()
             LiveMedalRankRow.bind(dex)
@@ -288,25 +295,17 @@ class LiveMedalHook {
                 searchPackages("com.bilibili.bililive.room")
                 matcher { name("onPostResume"); paramTypes(); returnType("void"); usingStrings("onPostResume(), hashCode = ", "LiveLog") }
             }.getMethodInstance(dex.loader)
-            val activity = resume.declaringClass.asSubclass(Activity::class.java)
-            fun attach(a: Activity) = entries.getOrPut(a) { Entry(a) }.resume()
-            HookRuntime.hookMethod(resume, object : MethodHook() {
-                override fun afterHookedMethod(p: MethodHookParam) {
-                    attach(p.thisObject as Activity)
+            val roomActivity = resume.declaringClass.asSubclass(Activity::class.java)
+            StartupActivities.attach(application, object : HookActivityLifecycle() {
+                override fun onActivityResumed(activity: Activity) {
+                    if (roomActivity.isInstance(activity)) entries.getOrPut(activity) { Entry(activity) }.resume()
                 }
-            })
-            for (method in arrayOf("onPause", "onDestroy")) {
 
-                Reflector.findAndHookMethod(activity, method, object : MethodHook() {
-                    override fun beforeHookedMethod(p: MethodHookParam) {
-                        var entry: Entry? = entries.remove((p.thisObject as Activity))
-                        if ((entry != null)) {
-                            (entry)!!.close()
-                        }
-                    }
-                })
-            }
-            StartupActivities.onAlreadyResumed { if (activity.isInstance(it) && it !in entries) attach(it) }
+                // Recents still draws the rank row after pause. Stop work without removing its button.
+                override fun onActivityPaused(activity: Activity) { entries[activity]?.pause() }
+                override fun onActivityStopped(activity: Activity) { entries.remove(activity)?.close() }
+                override fun onActivityDestroyed(activity: Activity) = onActivityStopped(activity)
+            })
         }
 
         @JvmStatic @Throws(Exception::class)
